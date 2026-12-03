@@ -242,6 +242,7 @@ for_window [class="Xfce4-appearance-settings|Xfce4-settings-manager"] floating e
 # Mirror to external monitor once at login (exec, not exec_always: a reload must not undo Super+Ctrl+E)
 exec --no-startup-id ~/.config/i3/scripts/display.sh auto
 exec_always --no-startup-id ~/.config/i3/scripts/autostart.sh
+exec_always --no-startup-id setxkbmap -option caps:escape
 # Wallpaper + colours of the current world, once per login
 exec --no-startup-id ~/.local/bin/rice apply
 exec --no-startup-id sleep 3 && notify-send -i face-smile "(=^･ω･^=)ﾉ" "welcome back!"

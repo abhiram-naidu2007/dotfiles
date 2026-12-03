@@ -1,6 +1,6 @@
 # Neovim: map of this config
 
-Config: `~/dotfiles/nvim/.config/nvim` (linked to `~/.config/nvim`). 31 plugins, about 25 ms to start;
+Config: `~/dotfiles/nvim/.config/nvim` (linked to `~/.config/nvim`). 39 plugins, about 55 ms to start (about 200 ms opening a code file);
 almost everything loads on first use. Old config: `~/dotfiles/.backup/2026-11-10/nvim`.
 
 **Lost?** Press `Space` and wait: a popup lists every key that can follow. `Space f k` searches all keys.
@@ -22,10 +22,16 @@ almost everything loads on first use. Old config: `~/dotfiles/.backup/2026-11-10
 | `Space s v` `s h` `s x` `s e` | split right, split below, close split, equal sizes. `Ctrl+h j k l` moves between splits |
 | `s` + two characters | jump anywhere on screen (flash). `S` selects by syntax node |
 | `gd` `grr` `K` `grn` `gra` | definition, references, docs, rename, code action |
-| `Space c f` | format. `Space u f` toggles format-on-save (off at start) |
+| `Space R …` (Rust files) | `r` run a target or test, `d` debug one, `l` run the last again, `t` pick a test, `m` expand macro, `e` explain the error, `D` full compiler message, `c` open Cargo.toml. Clippy checks on every save. In `Cargo.toml`, `K` on a crate shows its versions |
+| `Ctrl+Space` / `Backspace` | select the syntax node under the cursor; again grows it, Backspace shrinks it. Built in: `van`, `]n` `[n` |
+| `Space c f` | format. Files format on save; `Space u f` turns that off and on |
+| `Space S` | search and replace in all files, live preview (grug-far). In visual mode: the selection |
+| `Space x x` `x X` `x s` `x r` | problems in the project, in this file, symbols outline, definitions and references (trouble). `]q` `[q` walk the open list |
 | `Space c d` | explain the problem on this line. `]d` `[d` next / previous problem |
 | `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g r` undo it, `Space g b` blame |
-| `Space d b` `d c` `d o` `d i` | debugger (Python): breakpoint, start / continue, step over, step into |
+| `F9` `F5` `F10` `F11` `Shift+F11` `Shift+F5` | debugger, as in VS Code: breakpoint, start / continue, step over, step into, step out, stop. Same on `Space d b` `d c` `d o` `d i` `d O` `d t`. Python uses debugpy; C, C++ and Rust use gdb. In C / C++, `F5` offers "Build and debug this file" (`-g -O0`), "Debug a program" and "Attach" |
+| `Space T t` `T f` `T a` `T l` `T d` | tests (pytest, cargo): nearest, this file, all, last again, debug nearest. `T s` test tree, `T o` output, `]t` `[t` next / previous failed test |
+| `Space a` then `Alt+1` … `Alt+4` | pin this file, then jump to pinned file 1–4 at once. `Space h` lists and reorders the pins |
 | `Space u …` | toggles: `w` wrap, `s` spelling, `d` diagnostics, `h` inlay hints, `z` zen, `a` animations |
 | `Space q s` | restore the session of this folder |
 
@@ -40,6 +46,13 @@ Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` ope
 | `Space t p` | show where `w b e ^ $ %` and `{ }` would land, as faint marks under the line |
 | `Space t g` | motion practice game (`:VimBeGood`) |
 | `Space t k` | this file |
+
+## Learning plan
+Keep the trainers on: `Space t h` habit hints, `Space t p` motion marks (on at start). Ten minutes a day of `Space t g`.
+Caps Lock is Esc (set in i3). Write all code here, even when slow; the slow part is two to three weeks.
+- Day 1: `nvim +Tutor`, twice.
+- Week 1: rung 1 below. Week 2: rung 2. Week 3: rung 3 and 4. Week 4: rung 5 to 7. Then rung 8.
+- A rung is done when the keys come without thinking; only then take the next.
 
 ## Ladder
 Work one rung at a time; a rung is done when you use it without thinking.
@@ -60,8 +73,9 @@ Work one rung at a time; a rung is done when you use it without thinking.
 | `lua/plugins/ui.lua` | snacks (start screen, pickers, tree, notifications, terminal), which-key, lualine, icons, smear cursor, markdown, drop |
 | `lua/plugins/editor.lua` | mini (text objects, surround, pairs, move, split/join), flash, oil, gitsigns, sessions, the trainers |
 | `lua/plugins/coding.lua` | treesitter, completion (blink), formatting (conform) |
-| `lua/plugins/lsp.lua` | language servers: lua, python (basedpyright + ruff), rust, c/c++, typst, bash |
-| `lua/plugins/tools.lua` | debugger |
+| `lua/plugins/lsp.lua` | language servers: lua, python (ty + ruff), c/c++ (clangd), typst, bash |
+| `lua/plugins/lang.lua` | Rust: rustaceanvim (rust-analyzer from rustup, clippy), crates.nvim |
+| `lua/plugins/tools.lua` | debugger (debugpy, gdb, rust-gdb), tests (neotest) |
 | `lua/rice/` | own code: `run.lua` `evry.lua` `tricks.lua` `typst.lua` |
 | `colors/rice.lua`, `lua/lualine/themes/rice.lua` | generated from the desktop palette by `rice`; follow the world and night / paper live |
 

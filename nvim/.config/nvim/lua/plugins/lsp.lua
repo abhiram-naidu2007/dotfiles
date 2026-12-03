@@ -12,33 +12,33 @@ return {
       "mason-org/mason.nvim",
       {
         "mason-org/mason-lspconfig.nvim",
-        opts = { ensure_installed = { "lua_ls", "ruff", "clangd", "rust_analyzer", "tinymist", "bashls" } },
+        opts = {
+          ensure_installed = { "lua_ls", "ruff", "clangd", "tinymist", "bashls" },
+          automatic_enable = { exclude = { "rust_analyzer" } },
+        },
       },
     },
     config = function()
       vim.lsp.config("lua_ls", {
         settings = { Lua = { workspace = { checkThirdParty = false }, completion = { callSnippet = "Replace" }, hint = { enable = true } } },
       })
-      vim.lsp.config("basedpyright", {
-        settings = { basedpyright = { analysis = { typeCheckingMode = "standard" } } },
-      })
       vim.lsp.config("tinymist", { settings = { formatterMode = "typstyle" } })
-      -- Python types: basedpyright comes from `uv tool install basedpyright` (mason would need
-      -- python3-venv, which Ubuntu does not ship by default)
-      if vim.fn.executable("basedpyright-langserver") == 1 then
-        vim.lsp.enable("basedpyright")
+      if vim.fn.executable("ty") == 1 then
+        vim.lsp.enable("ty")
       end
 
       -- formatters, installed once in the background
-      local registry = require("mason-registry")
-      registry.refresh(function()
-        for _, name in ipairs({ "stylua", "shfmt", "typstyle" }) do
-          local ok, pkg = pcall(registry.get_package, name)
-          if ok and not pkg:is_installed() then
-            pkg:install()
+      vim.defer_fn(function()
+        local registry = require("mason-registry")
+        registry.refresh(function()
+          for _, name in ipairs({ "stylua", "shfmt", "typstyle" }) do
+            local ok, pkg = pcall(registry.get_package, name)
+            if ok and not pkg:is_installed() then
+              pkg:install()
+            end
           end
-        end
-      end)
+        end)
+      end, 3000)
 
       vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("rice_lsp", { clear = true }),

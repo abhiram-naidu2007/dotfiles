@@ -61,6 +61,8 @@ o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 o.foldtext = ""
 o.foldlevel = 99
 
+vim.g.autoformat = true
+
 o.shortmess:append({ I = true, c = true, C = true, W = true })
 o.completeopt = "menu,menuone,noselect"
 o.sessionoptions = { "buffers", "curdir", "tabpages", "winsize", "help", "globals", "skiprtp", "folds" }

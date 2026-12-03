@@ -13,7 +13,7 @@ return {
       notifier = { enabled = true, timeout = 3500 },
       indent = { enabled = true, animate = { duration = { step = 15, total = 200 } } },
       scope = { enabled = true },
-      scroll = { enabled = true },
+      scroll = { enabled = false },
       statuscolumn = { enabled = true },
       words = { enabled = true },        -- other uses of the word under the cursor; ]] and [[ jump
       explorer = { enabled = true, replace_netrw = false },
@@ -138,6 +138,8 @@ return {
         { "<leader>g", group = "git" },
         { "<leader>c", group = "code" },
         { "<leader>d", group = "debug" },
+        { "<leader>T", group = "tests" },
+        { "<leader>R", group = "rust" },
         { "<leader>u", group = "toggle" },
         { "<leader>t", group = "trainer" },
         { "<leader>q", group = "session" },

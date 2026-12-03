@@ -78,6 +78,65 @@ return {
     },
   },
 
+  {
+    "ThePrimeagen/harpoon",
+    branch = "harpoon2",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    opts = {},
+    keys = {
+      { "<leader>a", function() require("harpoon"):list():add() end, desc = "Pin this file" },
+      { "<leader>h", function() local h = require("harpoon") h.ui:toggle_quick_menu(h:list()) end, desc = "Pinned files" },
+      { "<M-1>", function() require("harpoon"):list():select(1) end, desc = "Pinned file 1" },
+      { "<M-2>", function() require("harpoon"):list():select(2) end, desc = "Pinned file 2" },
+      { "<M-3>", function() require("harpoon"):list():select(3) end, desc = "Pinned file 3" },
+      { "<M-4>", function() require("harpoon"):list():select(4) end, desc = "Pinned file 4" },
+    },
+  },
+
+  {
+    "MagicDuck/grug-far.nvim",
+    cmd = "GrugFar",
+    opts = { headerMaxWidth = 80 },
+    keys = {
+      { "<leader>S", function() require("grug-far").open({ prefills = { search = vim.fn.expand("<cword>") } }) end, desc = "Search and replace in all files" },
+      { "<leader>S", function() require("grug-far").with_visual_selection() end, mode = "x", desc = "Search and replace the selection in all files" },
+    },
+  },
+
+  {
+    "folke/trouble.nvim",
+    cmd = "Trouble",
+    opts = {},
+    keys = {
+      { "<leader>xx", "<cmd>Trouble diagnostics toggle<cr>", desc = "Problems in the project" },
+      { "<leader>xX", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", desc = "Problems in this file" },
+      { "<leader>xs", "<cmd>Trouble symbols toggle<cr>", desc = "Symbols outline" },
+      { "<leader>xr", "<cmd>Trouble lsp toggle win.position=right<cr>", desc = "Definitions and references" },
+      {
+        "]q",
+        function()
+          if require("trouble").is_open() then
+            require("trouble").next({ skip_groups = true, jump = true })
+          else
+            pcall(vim.cmd.cnext)
+          end
+        end,
+        desc = "Next item in the list",
+      },
+      {
+        "[q",
+        function()
+          if require("trouble").is_open() then
+            require("trouble").prev({ skip_groups = true, jump = true })
+          else
+            pcall(vim.cmd.cprev)
+          end
+        end,
+        desc = "Previous item in the list",
+      },
+    },
+  },
+
   -- follow each file's own indentation (tabs or spaces, 2 or 4 or 8)
   { "NMAC427/guess-indent.nvim", event = "BufReadPre", opts = {} },
 
@@ -116,7 +175,7 @@ return {
   -- precognition: shows where w b e ^ $ % and { } would land, as faint marks. <Space>tp
   {
     "tris203/precognition.nvim",
-    opts = { startVisible = false },
+    opts = { startVisible = true },
     keys = { { "<leader>tp", function() require("precognition").toggle() end, desc = "Show where motions land" } },
   },
   -- a game for drilling motions: :VimBeGood
