@@ -102,6 +102,12 @@ check_size() {
     return $big
 }
 
+check_paths() {
+    local bad
+    bad=$(grep -E "^'|(^|/)(tmp|scratchpad)/" <<<"$staged")
+    [ -z "$bad" ] || { echo "temp files staged: $bad"; return 1; }
+}
+
 check_install() {
     local tmp broken
     tmp=$(mktemp -d)
@@ -146,5 +152,6 @@ touched '^nvim/' && stage nvim check_nvim
 touched '^install\.sh$|^[a-z0-9]+/\.' && stage install check_install
 [ "$mode" = staged ] || stage speed check_speed
 [ "$mode" = staged ] && stage size check_size
+[ "$mode" = staged ] && stage paths check_paths
 stage secrets check_secrets
 exit $fail
