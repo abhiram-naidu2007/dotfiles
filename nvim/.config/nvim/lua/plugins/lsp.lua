@@ -23,9 +23,7 @@ return {
         settings = { Lua = { workspace = { checkThirdParty = false }, completion = { callSnippet = "Replace" }, hint = { enable = true } } },
       })
       vim.lsp.config("tinymist", { settings = { formatterMode = "typstyle" } })
-      if vim.fn.executable("ty") == 1 then
-        vim.lsp.enable("ty")
-      end
+      if vim.fn.executable("ty") == 1 then vim.lsp.enable("ty") end
 
       -- formatters, installed once in the background
       vim.defer_fn(function()
@@ -33,9 +31,7 @@ return {
         registry.refresh(function()
           for _, name in ipairs({ "stylua", "shfmt", "typstyle" }) do
             local ok, pkg = pcall(registry.get_package, name)
-            if ok and not pkg:is_installed() then
-              pkg:install()
-            end
+            if ok and not pkg:is_installed() then pkg:install() end
           end
         end)
       end, 3000)
@@ -59,5 +55,9 @@ return {
   },
 
   -- completion and docs for the Neovim Lua API while editing this config
-  { "folke/lazydev.nvim", ft = "lua", opts = { library = { { path = "${3rd}/luv/library", words = { "vim%.uv" } }, { path = "snacks.nvim", words = { "Snacks" } } } } },
+  {
+    "folke/lazydev.nvim",
+    ft = "lua",
+    opts = { library = { { path = "${3rd}/luv/library", words = { "vim%.uv" } }, { path = "snacks.nvim", words = { "Snacks" } } } },
+  },
 }

@@ -8,8 +8,29 @@ return {
     config = function()
       local ts = require("nvim-treesitter")
       ts.install({
-        "bash", "c", "cpp", "css", "diff", "gitcommit", "html", "javascript", "json", "lua", "luadoc",
-        "markdown", "markdown_inline", "python", "query", "regex", "rust", "toml", "typescript", "typst", "vim", "vimdoc", "yaml",
+        "bash",
+        "c",
+        "cpp",
+        "css",
+        "diff",
+        "gitcommit",
+        "html",
+        "javascript",
+        "json",
+        "lua",
+        "luadoc",
+        "markdown",
+        "markdown_inline",
+        "python",
+        "query",
+        "regex",
+        "rust",
+        "toml",
+        "typescript",
+        "typst",
+        "vim",
+        "vimdoc",
+        "yaml",
       })
       local available = {}
       for _, lang in ipairs(ts.get_available()) do
@@ -19,9 +40,7 @@ return {
         group = vim.api.nvim_create_augroup("rice_treesitter", { clear = true }),
         callback = function(ev)
           local lang = vim.treesitter.language.get_lang(ev.match)
-          if not lang then
-            return
-          end
+          if not lang then return end
           if pcall(vim.treesitter.start, ev.buf, lang) then
             vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
           elseif available[lang] then
@@ -36,9 +55,7 @@ return {
     "nvim-treesitter/nvim-treesitter-textobjects",
     branch = "main",
     event = { "BufReadPost", "BufNewFile" },
-    init = function()
-      vim.g.no_plugin_maps = true
-    end,
+    init = function() vim.g.no_plugin_maps = true end,
     config = function()
       require("nvim-treesitter-textobjects").setup({ move = { set_jumps = true } })
       local move = require("nvim-treesitter-textobjects.move")
@@ -86,7 +103,14 @@ return {
     "stevearc/conform.nvim",
     event = "BufWritePre",
     cmd = "ConformInfo",
-    keys = { { "<leader>cf", function() require("conform").format({ async = true, lsp_format = "fallback" }) end, mode = { "n", "x" }, desc = "Format file / selection" } },
+    keys = {
+      {
+        "<leader>cf",
+        function() require("conform").format({ async = true, lsp_format = "fallback" }) end,
+        mode = { "n", "x" },
+        desc = "Format file / selection",
+      },
+    },
     opts = {
       formatters_by_ft = {
         lua = { "stylua" },
@@ -99,9 +123,7 @@ return {
         typst = { "typstyle" },
       },
       format_on_save = function()
-        if vim.g.autoformat then
-          return { timeout_ms = 1500, lsp_format = "fallback" }
-        end
+        if vim.g.autoformat then return { timeout_ms = 1500, lsp_format = "fallback" } end
       end,
     },
   },

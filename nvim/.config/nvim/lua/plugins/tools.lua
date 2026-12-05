@@ -80,9 +80,29 @@ return {
         end,
       }
       local gdb_configs = {
-        { type = "gdb", request = "launch", name = "Build and debug this file", program = build_this_file, cwd = "${workspaceFolder}", stopAtBeginningOfMainSubprogram = false },
-        { type = "gdb", request = "launch", name = "Debug a program", program = function() return require("dap.utils").pick_file({ executables = true }) end, cwd = "${workspaceFolder}", stopAtBeginningOfMainSubprogram = false },
-        { type = "gdb", request = "attach", name = "Attach to a running program", pid = function() return require("dap.utils").pick_process() end, cwd = "${workspaceFolder}" },
+        {
+          type = "gdb",
+          request = "launch",
+          name = "Build and debug this file",
+          program = build_this_file,
+          cwd = "${workspaceFolder}",
+          stopAtBeginningOfMainSubprogram = false,
+        },
+        {
+          type = "gdb",
+          request = "launch",
+          name = "Debug a program",
+          program = function() return require("dap.utils").pick_file({ executables = true }) end,
+          cwd = "${workspaceFolder}",
+          stopAtBeginningOfMainSubprogram = false,
+        },
+        {
+          type = "gdb",
+          request = "attach",
+          name = "Attach to a running program",
+          pid = function() return require("dap.utils").pick_process() end,
+          cwd = "${workspaceFolder}",
+        },
       }
       d.configurations.c = gdb_configs
       d.configurations.cpp = gdb_configs

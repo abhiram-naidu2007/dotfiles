@@ -31,24 +31,20 @@ almost everything loads on first use. Old config: `~/dotfiles/.backup/2026-11-10
 | `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g r` undo it, `Space g b` blame |
 | `F9` `F5` `F10` `F11` `Shift+F11` `Shift+F5` | debugger, as in VS Code: breakpoint, start / continue, step over, step into, step out, stop. Same on `Space d b` `d c` `d o` `d i` `d O` `d t`. Python uses debugpy; C, C++ and Rust use gdb. In C / C++, `F5` offers "Build and debug this file" (`-g -O0`), "Debug a program" and "Attach" |
 | `Space T t` `T f` `T a` `T l` `T d` | tests (pytest, cargo): nearest, this file, all, last again, debug nearest. `T s` test tree, `T o` output, `]t` `[t` next / previous failed test |
-| `Space a` then `Alt+1` … `Alt+4` | pin this file, then jump to pinned file 1–4 at once. `Space h` lists and reorders the pins |
 | `Space u …` | toggles: `w` wrap, `s` spelling, `d` diagnostics, `h` inlay hints, `z` zen, `a` animations |
 | `Space q s` | restore the session of this folder |
 
 Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` opens it, `Ctrl+E` closes it.
 
-## Trainers (`Space t`)
+## Tricks (`Space t`)
 | Keys | What |
 |---|---|
 | `Space t t` | one trick to practise (also on the start screen) |
 | `Space t l` | all tricks, searchable (`lua/rice/tricks.lua`: add your own) |
-| `Space t h` | habit hints on / off: after `jjjjj` or arrow keys it suggests the shorter motion. It never blocks a key |
-| `Space t p` | show where `w b e ^ $ %` and `{ }` would land, as faint marks under the line |
-| `Space t g` | motion practice game (`:VimBeGood`) |
 | `Space t k` | this file |
 
 ## Learning plan
-Keep the trainers on: `Space t h` habit hints, `Space t p` motion marks (on at start). Ten minutes a day of `Space t g`.
+One trick a day from `Space t t`; `nvim +Tutor` once a week until it feels slow.
 Caps Lock: tap Esc, hold Ctrl (keyd, docs/keyboard.md). Write all code here, even when slow; the slow part is two to three weeks.
 - Day 1: `nvim +Tutor`, twice.
 - Week 1: rung 1 below. Week 2: rung 2. Week 3: rung 3 and 4. Week 4: rung 5 to 7. Then rung 8.
@@ -71,7 +67,7 @@ Work one rung at a time; a rung is done when you use it without thinking.
 | `init.lua` | entry: loads the four `config` files |
 | `lua/config/options.lua` `keymaps.lua` `autocmds.lua` `lazy.lua` | settings, keys without a plugin, automatic behaviour, plugin manager |
 | `lua/plugins/ui.lua` | snacks (start screen, pickers, tree, notifications, terminal), which-key, lualine, icons, smear cursor, markdown, drop |
-| `lua/plugins/editor.lua` | mini (text objects, surround, pairs, move, split/join), flash, oil, gitsigns, sessions, the trainers |
+| `lua/plugins/editor.lua` | mini (text objects, surround, pairs, move, split/join), flash, oil, gitsigns, sessions, tmux navigation |
 | `lua/plugins/coding.lua` | treesitter, completion (blink), formatting (conform) |
 | `lua/plugins/lsp.lua` | language servers: lua, python (ty + ruff), c/c++ (clangd), typst, bash |
 | `lua/plugins/lang.lua` | Rust: rustaceanvim (rust-analyzer from rustup, clippy), crates.nvim |

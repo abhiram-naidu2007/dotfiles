@@ -23,7 +23,6 @@
     ([#k("Space+w") / #k("Ctrl+S")], [Save file]),
     ([#k("Space+b") #k("d") / #k("o")], [Close buffer / close all others]),
     ([#k("Space+S")], [Project search & replace (`grug-far`); visual = selection]),
-    ([#k("Space+a") / #k("Alt+1..4")], [Pin file / jump to pin 1–4 (`Space+h` list)]),
     ([#k("Space+q") #k("s")], [Restore session for this folder]),
   ))
 ]
@@ -64,11 +63,10 @@
   ))
 ]
 
-#card(title: "Trainers & Learning Plan", tag: "Space t", accent: accent)[
+#card(title: "Tricks & Learning Plan", tag: "Space t", accent: accent)[
   #kv((
     ([#k("Space+t") #k("t") / #k("l")], [One trick to practise / all searchable tricks]),
-    ([#k("Space+t") #k("h") / #k("p")], [Habit hints (on `jjjjj`) / motion landing marks]),
-    ([#k("Space+t") #k("g") / #k("k")], [`:VimBeGood` game (10m/day) / open this sheet]),
+    ([#k("Space+t") #k("k")], [Open this sheet]),
   ))
   #v(2pt)
   *Plan:* Day 1 `nvim +Tutor` (x2) → Week 1 rung 1 → Week 2 rung 2 → Week 3 rungs 3–4 → Week 4 rungs 5–7 → rung 8.
@@ -93,7 +91,7 @@
     ([`init.lua`], [Entry: loads `config/*`]),
     ([`lua/config/`], [`options`, `keymaps`, `autocmds`, `lazy`]),
     ([`lua/plugins/ui.lua`], [`snacks`, `which-key`, `lualine`, icons, markdown]),
-    ([`lua/plugins/editor.lua`], [`mini`, `flash`, `oil`, `gitsigns`, trainers]),
+    ([`lua/plugins/editor.lua`], [`mini`, `flash`, `oil`, `gitsigns`, sessions]),
     ([`lua/plugins/coding.lua`], [`treesitter`, `blink.cmp`, `conform`]),
     ([`lua/plugins/lsp.lua`], [`lua`, `py` (ty+ruff), `c/c++`, `typst`, `bash`]),
     ([`lua/plugins/lang.lua`], [`rustaceanvim`, `crates.nvim`]),
@@ -171,7 +169,7 @@
       )
       #v(3pt)
       #tip(accent: accent)[
-        *Golden Rule:* Never hold `j` or `l`. Use relative line numbers (`5j`), `/word`, `s` + 2 chars, or `Alt+1..4` pinned files.
+        *Golden Rule:* Never hold `j` or `l`. Use relative line numbers (`5j`), `/word`, `s` + 2 chars, or #k("Space") #k(",") open buffers.
       ]
     ]
   ],
@@ -186,10 +184,10 @@
     + #k("Space+x") #k("x") verifies zero remaining diagnostics.
   ]
   #colbreak()
-  #card(title: "Flow 2: Pin, Edit & Run", tag: "fast loop", accent: accent)[
-    + #k("Space") #k("Space") opens file → #k("Space+a") pins it (e.g. `Alt+1`).
-    + Open test file → #k("Space+a") (`Alt+2`) → #k("Space+r") runs it immediately.
-    + Flip between them in 1 keystroke with #k("Alt+1") / #k("Alt+2").
+  #card(title: "Flow 2: Edit & Run", tag: "fast loop", accent: accent)[
+    + #k("Space") #k("Space") opens the file, then the test file.
+    + #k("Space+r") runs the file you are in.
+    + #k("Tab") / #k("Shift+Tab") walk the open buffers; #k("Space") #k(",") lists them all.
   ]
   #colbreak()
   #card(title: "Flow 3: Git Hunk to PR", tag: "lazygit", accent: accent)[

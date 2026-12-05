@@ -7,15 +7,15 @@ return {
     priority = 1000,
     lazy = false,
     opts = {
-      bigfile = { enabled = true },      -- huge files open without syntax work
-      quickfile = { enabled = true },    -- `nvim file` paints the file before plugins load
+      bigfile = { enabled = true }, -- huge files open without syntax work
+      quickfile = { enabled = true }, -- `nvim file` paints the file before plugins load
       input = { enabled = true },
       notifier = { enabled = true, timeout = 3500 },
       indent = { enabled = true, animate = { duration = { step = 15, total = 200 } } },
       scope = { enabled = true },
       scroll = { enabled = false },
       statuscolumn = { enabled = true },
-      words = { enabled = true },        -- other uses of the word under the cursor; ]] and [[ jump
+      words = { enabled = true }, -- other uses of the word under the cursor; ]] and [[ jump
       explorer = { enabled = true, replace_netrw = false },
       picker = {
         enabled = true,
@@ -71,7 +71,11 @@ return {
       { "<leader>fd", function() Snacks.picker.diagnostics() end, desc = "Diagnostics" },
       { "<leader>fs", function() Snacks.picker.lsp_symbols() end, desc = "Symbols in this file" },
       { "<leader>fS", function() Snacks.picker.lsp_workspace_symbols() end, desc = "Symbols in the project" },
-      { "<leader>ft", function() Snacks.picker.grep({ search = [[\b(TODO|FIXME|HACK|NOTE)\b]], regex = true, live = false }) end, desc = "TODO / FIXME / NOTE" },
+      {
+        "<leader>ft",
+        function() Snacks.picker.grep({ search = [[\b(TODO|FIXME|HACK|NOTE)\b]], regex = true, live = false }) end,
+        desc = "TODO / FIXME / NOTE",
+      },
       { "<leader>fu", function() Snacks.picker.undo() end, desc = "Undo history" },
       { "<leader>fm", function() Snacks.picker.marks() end, desc = "Marks" },
       { "<leader>fj", function() Snacks.picker.jumps() end, desc = "Jump list" },
@@ -178,7 +182,9 @@ return {
           lualine_z = { { "location", separator = { right = right }, left_padding = 2 } },
         },
         tabline = {
-          lualine_a = { { "buffers", separator = { left = left, right = right }, symbols = { alternate_file = "" }, max_length = function() return vim.o.columns end } },
+          lualine_a = {
+            { "buffers", separator = { left = left, right = right }, symbols = { alternate_file = "" }, max_length = function() return vim.o.columns end },
+          },
         },
         extensions = { "lazy", "mason", "oil", "quickfix" },
       }

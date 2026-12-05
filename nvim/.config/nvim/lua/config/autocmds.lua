@@ -58,9 +58,7 @@ on("FileType", {
 on("BufWritePre", {
   name = "mkdir",
   callback = function(ev)
-    if not ev.match:match("^%w%w+:[\\/][\\/]") then
-      vim.fn.mkdir(vim.fn.fnamemodify(vim.uv.fs_realpath(ev.match) or ev.match, ":p:h"), "p")
-    end
+    if not ev.match:match("^%w%w+:[\\/][\\/]") then vim.fn.mkdir(vim.fn.fnamemodify(vim.uv.fs_realpath(ev.match) or ev.match, ":p:h"), "p") end
   end,
 })
 
@@ -68,14 +66,10 @@ on("BufWritePre", {
 on("Signal", {
   pattern = "SIGUSR1",
   callback = function()
-    if vim.g.colors_name ~= "rice" then
-      return
-    end
+    if vim.g.colors_name ~= "rice" then return end
     package.loaded["lualine.themes.rice"] = nil
     vim.cmd.colorscheme("rice")
     local ok, lualine = pcall(require, "lualine")
-    if ok then
-      lualine.setup(lualine.get_config())
-    end
+    if ok then lualine.setup(lualine.get_config()) end
   end,
 })

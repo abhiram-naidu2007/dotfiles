@@ -1,5 +1,4 @@
--- Moving and editing: text objects, surround, jumps, files as a buffer, git in the margin,
--- and the trainers that point out a better way to do what you just did.
+-- Moving and editing: text objects, surround, jumps, files as a buffer, git in the margin.
 return {
   -- mini.nvim: small modules, one repository
   {
@@ -18,15 +17,25 @@ return {
       })
       -- surround with the classic keys: ysiw" add, cs"' change, ds" delete, S in visual
       require("mini.surround").setup({
-        mappings = { add = "ys", delete = "ds", replace = "cs", find = "", find_left = "", highlight = "", update_n_lines = "", suffix_last = "", suffix_next = "" },
+        mappings = {
+          add = "ys",
+          delete = "ds",
+          replace = "cs",
+          find = "",
+          find_left = "",
+          highlight = "",
+          update_n_lines = "",
+          suffix_last = "",
+          suffix_next = "",
+        },
         search_method = "cover_or_next",
       })
       vim.keymap.del("x", "ys")
       vim.keymap.set("x", "S", [[:<C-u>lua MiniSurround.add('visual')<CR>]], { silent = true, desc = "Surround selection" })
       vim.keymap.set("n", "yss", "ys_", { remap = true, desc = "Surround line" })
-      require("mini.pairs").setup()        -- closes brackets and quotes
-      require("mini.move").setup()         -- Alt+h j k l moves the line or the selection
-      require("mini.splitjoin").setup()    -- gS: one line of arguments <-> one per line
+      require("mini.pairs").setup() -- closes brackets and quotes
+      require("mini.move").setup() -- Alt+h j k l moves the line or the selection
+      require("mini.splitjoin").setup() -- gS: one line of arguments <-> one per line
       local hi = require("mini.hipatterns")
       hi.setup({
         highlighters = {
@@ -34,7 +43,7 @@ return {
           hack = { pattern = "%f[%w]()HACK()%f[%W]", group = "MiniHipatternsHack" },
           todo = { pattern = "%f[%w]()TODO()%f[%W]", group = "MiniHipatternsTodo" },
           note = { pattern = "%f[%w]()NOTE()%f[%W]", group = "MiniHipatternsNote" },
-          hex_color = hi.gen_highlighter.hex_color(),   -- #a2bcfe is shown in its own colour
+          hex_color = hi.gen_highlighter.hex_color(), -- #a2bcfe is shown in its own colour
         },
       })
     end,
@@ -75,21 +84,6 @@ return {
         map("n", "<leader>gb", function() gs.blame_line({ full = true }) end, "Who wrote this line")
         map({ "o", "x" }, "ih", ":<C-u>Gitsigns select_hunk<cr>", "Changed hunk")
       end,
-    },
-  },
-
-  {
-    "ThePrimeagen/harpoon",
-    branch = "harpoon2",
-    dependencies = { "nvim-lua/plenary.nvim" },
-    opts = {},
-    keys = {
-      { "<leader>a", function() require("harpoon"):list():add() end, desc = "Pin this file" },
-      { "<leader>h", function() local h = require("harpoon") h.ui:toggle_quick_menu(h:list()) end, desc = "Pinned files" },
-      { "<M-1>", function() require("harpoon"):list():select(1) end, desc = "Pinned file 1" },
-      { "<M-2>", function() require("harpoon"):list():select(2) end, desc = "Pinned file 2" },
-      { "<M-3>", function() require("harpoon"):list():select(3) end, desc = "Pinned file 3" },
-      { "<M-4>", function() require("harpoon"):list():select(4) end, desc = "Pinned file 4" },
     },
   },
 
@@ -152,34 +146,6 @@ return {
     },
   },
 
-  -- TRAINERS -------------------------------------------------------------
-  -- hardtime: watches for habits (jjjjj, arrow keys, x x x x) and suggests the shorter way.
-  -- It only hints, it never blocks a key.  <Space>th turns it off and on.
-  {
-    "m4xshen/hardtime.nvim",
-    event = "VeryLazy",
-    dependencies = { "MunifTanjim/nui.nvim" },
-    opts = {
-      restriction_mode = "hint",
-      disable_mouse = false,
-      max_count = 5,
-      -- the plugin's default blocks the arrow keys outright; false removes each default entry
-      disabled_keys = { ["<Up>"] = false, ["<Down>"] = false, ["<Left>"] = false, ["<Right>"] = false },
-      restricted_keys = {
-        ["<Up>"] = { "n", "x" }, ["<Down>"] = { "n", "x" }, ["<Left>"] = { "n", "x" }, ["<Right>"] = { "n", "x" },
-      },
-      disabled_filetypes = { "lazy", "mason", "oil", "qf", "help", "snacks_dashboard", "snacks_picker_list", "snacks_picker_input", "snacks_terminal", "dap-repl" },
-    },
-    keys = { { "<leader>th", "<cmd>Hardtime toggle<cr>", desc = "Habit hints on / off" } },
-  },
-  -- precognition: shows where w b e ^ $ % and { } would land, as faint marks. <Space>tp
-  {
-    "tris203/precognition.nvim",
-    opts = { startVisible = true },
-    keys = { { "<leader>tp", function() require("precognition").toggle() end, desc = "Show where motions land" } },
-  },
-  -- a game for drilling motions: :VimBeGood
-  { "ThePrimeagen/vim-be-good", cmd = "VimBeGood", keys = { { "<leader>tg", "<cmd>VimBeGood<cr>", desc = "Motion practice game" } } },
   {
     "christoomey/vim-tmux-navigator",
     init = function() vim.g.tmux_navigator_no_mappings = 1 end,

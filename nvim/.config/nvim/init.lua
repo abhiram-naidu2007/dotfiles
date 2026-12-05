@@ -5,6 +5,9 @@
 --   lua/rice     own code: run the file, search the whole disk, trick of the day, Typst preview
 -- Colours: colors/rice.lua is written by ~/dotfiles/theme/apply.py (the desktop palette).
 vim.loader.enable()
+for _, p in ipairs({ "perl", "ruby", "node", "python3" }) do
+  vim.g["loaded_" .. p .. "_provider"] = 0
+end
 vim.g.mapleader = " "
 vim.g.maplocalleader = "\\"
 

@@ -122,14 +122,10 @@ function M.pick()
     title = "Tricks",
     items = items,
     layout = { preset = "select" },
-    format = function(item)
-      return { { ("%-30s"):format(item.keys), "SnacksPickerSpecial" }, { item.what } }
-    end,
+    format = function(item) return { { ("%-30s"):format(item.keys), "SnacksPickerSpecial" }, { item.what } } end,
     confirm = function(picker, item)
       picker:close()
-      if item then
-        vim.notify(item.what, vim.log.levels.INFO, { title = item.keys, timeout = 8000 })
-      end
+      if item then vim.notify(item.what, vim.log.levels.INFO, { title = item.keys, timeout = 8000 }) end
     end,
   })
 end

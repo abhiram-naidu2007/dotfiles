@@ -82,6 +82,12 @@ check_nvim() {
     [ -z "$out" ] || { printf '%s\n' "$out"; return 1; }
 }
 
+check_lua() {
+    local s
+    s=$(command -v stylua || echo "$HOME/.local/share/nvim/mason/bin/stylua")
+    "$s" --check nvim/.config/nvim
+}
+
 budget() {
     local name=$1 limit=$2; shift 2
     local best=999999 t0 dt
@@ -111,6 +117,7 @@ touched '\.c$' && stage c check_c
 touched '^i3/' && stage i3 check_i3
 touched '^picom/' && stage picom check_picom
 touched '^systemd/' && stage systemd check_systemd
+touched '^nvim/.*\.lua$' && stage lua check_lua
 touched '^nvim/' && stage nvim check_nvim
 [ "$mode" = staged ] || stage speed check_speed
 stage secrets check_secrets
