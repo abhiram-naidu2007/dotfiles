@@ -178,8 +178,6 @@ tell_programs() {
   local pid
   [ -z "$RICE_QUIET" ] || return 0
   if running i3; then
-    nudge polybar 10                                    # SIGUSR1: restart with the new colours
-    dunstctl reload 2>/dev/null
     [ "$1" = recoloured ] && i3-msg -q reload
   fi
   nudge ghostty 12                                      # SIGUSR2: reload config
@@ -218,11 +216,11 @@ fit_style() {
 scaled() {
   local src=$1 size=$2 w iw out
   w=${size%x*}
-  read -r iw _ < <(magick identify -format '%w %h' "$src[0]" 2>/dev/null)
+  read -r iw _ < <(magick identify -format '%w %h' "${src}[0]" 2>/dev/null)
   [ -n "$iw" ] && [ "$iw" -gt $(( w * 11 / 10 )) ] || { echo "$src"; return; }
   out="$CACHE/sharp-$size-$(printf '%s' "$src$(stat -c %Y "$src")" | md5sum | cut -c1-12).png"
   [ -s "$out" ] && { echo "$out"; return; }
-  if magick "$src[0]" -colorspace RGB -filter Lanczos -resize "${size}^" -gravity center -extent "$size" \
+  if magick "${src}[0]" -colorspace RGB -filter Lanczos -resize "${size}^" -gravity center -extent "$size" \
        -colorspace sRGB -unsharp 0x0.6+0.4+0 "$out.tmp.png" 2>/dev/null; then
     mv "$out.tmp.png" "$out"; echo "$out"
   else
@@ -235,7 +233,7 @@ fitted() {
   [ -f "$src" ] || { echo "$src"; return; }
   size=$(screen_size); w=${size%x*}; h=${size#*x}
   case "$(readlink -f "$src")" in "$DOT"/wallpaper/*) scaled "$src" "$size"; return ;; esac
-  read -r iw ih < <(magick identify -format '%w %h' "$src[0]" 2>/dev/null)
+  read -r iw ih < <(magick identify -format '%w %h' "${src}[0]" 2>/dev/null)
   [ -n "$iw" ] && [ "$iw" -gt 0 ] && [ "$ih" -gt 0 ] || { echo "$src"; return; }
   local off=$(( (iw * h - ih * w) * 100 / (ih * w) ))
   if [ "$off" -ge -3 ] && [ "$off" -le 3 ]; then scaled "$src" "$size"; return; fi
@@ -245,7 +243,7 @@ fitted() {
   if [ "$off" -gt 0 ]; then wide=1; nw=$w; nh=$(( ih * w / iw )); else wide=0; nh=$h; nw=$(( iw * h / ih )); fi
   # work files named after the output, so two quick changes of wallpaper never share them
   local pic="$out.pic.png" bg="$out.bg.png" refl="$out.refl.png"
-  magick "$src[0]" -background black -alpha remove -resize "${nw}x${nh}!" "$pic" || { rm -f "$pic"; echo "$src"; return; }
+  magick "${src}[0]" -background black -alpha remove -resize "${nw}x${nh}!" "$pic" || { rm -f "$pic"; echo "$src"; return; }
   case $style in
     mirror)
       if [ $wide = 1 ]; then magick "$pic" \( +clone -flip \) -append \( +clone -flip \) -append -gravity center -crop "${w}x${h}+0+0" +repage "$bg"
@@ -406,7 +404,8 @@ live_sync() {
     # in a subshell, so that nothing here ever waits for the wallpaper to exit
     local from=()
     [ -n "$FX" ] && [ -r "$OLD_SHOWN" ] && from=(--from "$OLD_SHOWN")
-    ( setsid mathwall --scene "$scene" --cycle 0 "${from[@]}" $([ "$want" = always ] && echo --always) >/dev/null 2>&1 & )
+    [ "$want" = always ] && from+=(--always)
+    ( setsid mathwall --scene "$scene" --cycle 0 "${from[@]}" >/dev/null 2>&1 & )
   fi
 }
 
@@ -566,7 +565,7 @@ pick() {
   else wall "${list[$((choice - n))]}"; fi
 }
 menu() {
-  local cur choice tile
+  local cur choice
   cur=$(mode_now)
   tile() { printf "<span font='JetBrainsMono Nerd Font 24'>%s</span>\n%s" "$1" "$2"; }
   choice=$(printf '%s\0' "$(tile 󰏘 theme)" "$(tile 󰂺 paper)" "$(tile 󰸉 wallpaper)" "$(tile 󰊕 'math art')" "$(tile 󰝨 "live: $(live_now)")" \

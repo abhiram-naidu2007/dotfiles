@@ -51,12 +51,12 @@ static int ignore_x_errors(Display *d, XErrorEvent *e) { (void)d; (void)e; retur
 
 static unsigned long palette_lookup(const char *key, const char *fallback) {
     char path[512], line[256], hex[16] = "";
-    snprintf(path, sizeof path, "%s/.config/polybar/colors.ini", getenv("HOME"));
+    snprintf(path, sizeof path, "%s/.cache/theme/colors.sh", getenv("HOME"));
     FILE *f = fopen(path, "r");
     if (f) {
         size_t n = strlen(key);
         while (fgets(line, sizeof line, f)) {
-            if (!strncmp(line, key, n) && line[n] == ' ') {
+            if (!strncmp(line, key, n) && line[n] == '=') {
                 char *h = strchr(line, '#');
                 if (h && sscanf(h + 1, "%15[0-9a-fA-F]", hex) == 1) break;
             }
@@ -74,7 +74,7 @@ static unsigned long palette_lookup(const char *key, const char *fallback) {
 }
 
 static void build_frames(void) {
-    unsigned long outline = palette_lookup("bg-solid", "10070a");
+    unsigned long outline = palette_lookup("crust", "10070a");
     unsigned long fur = palette_lookup("accent", "f2ad6c");
     unsigned long cheek = palette_lookup("magenta", "d7a0e3");
     unsigned long snore = palette_lookup("accent2", "adb0f6");

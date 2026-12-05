@@ -1,5 +1,5 @@
 #!/bin/bash
-# osd.sh vol up|down|mute | mic mute | bri up|down  -> change + OSD (loka island when the shell runs, dunstify otherwise)
+# osd.sh vol up|down|mute | mic mute | bri up|down  -> change + OSD on the loka island
 # Volume: wpctl (PipeWire). Brightness: logind D-Bus (no root / video group needed).
 STEP=5
 # Held keys speed up: 5 % steps, then 10 % after 4 repeats and 20 % after 10, when the
@@ -13,11 +13,7 @@ accel() {
     if [ "$n" -ge 10 ]; then STEP=20; elif [ "$n" -ge 4 ]; then STEP=10; fi
 }
 notify() { # tag icon title value text
-    if [ -e "$HOME/.config/loka/shell-on" ] && pgrep -x loka >/dev/null; then
-        [ "$1" = bri ] && "$HOME/.local/bin/loka" msg brightness "$4" >/dev/null 2>&1
-        return
-    fi
-    dunstify -r 9911 -u normal -a osd -h "string:x-dunst-stack-tag:osd-$1" -h "int:value:$4" -i "$2" "$3" "$5"
+    [ "$1" = bri ] && "$HOME/.local/bin/loka" msg brightness "$4" >/dev/null 2>&1
 }
 vol() {
     case "$1" in

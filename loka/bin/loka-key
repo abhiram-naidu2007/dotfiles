@@ -5,11 +5,9 @@ if pgrep -x loka >/dev/null && "$HOME/.local/bin/loka" msg "$fn" "$@" 2>/dev/nul
 fi
 case "$fn" in
     powermenu) exec ~/.config/i3/scripts/powermenu.sh ;;
-    clipboard) exec sh -c 'pgrep -x xfce4-clipman >/dev/null || { setsid xfce4-clipman >/dev/null 2>&1 & sleep 0.5; }; xfce4-popup-clipman' ;;
     controls) exec ~/.config/i3/scripts/settings.sh ;;
-    notifications) pgrep -x dunst >/dev/null && exec dunstctl history-pop ;;
     calendar) exec notify-send -t 8000 "$(date '+%A %d %B %Y')" "$(cal | sed 1d)" ;;
-    dnd) pgrep -x dunst >/dev/null && { dunstctl set-paused toggle; exit 0; } ;;
 esac
-notify-send -u low "$fn" "needs the loka shell (or dunst) running"
+systemctl --user restart loka.service
+notify-send -u low "$fn" "loka was not answering; restarted it"
 exit 1

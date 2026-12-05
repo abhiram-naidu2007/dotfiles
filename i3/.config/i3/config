@@ -11,10 +11,8 @@ include ~/.config/i3/colors.conf
 default_border pixel 2
 default_floating_border pixel 2
 hide_edge_borders none
-# 8 px everywhere: between windows, at screen edges, and around the bar (loka, or polybar when the shell is off)
 gaps inner 0
 gaps outer 0
-# the bar floats (override-redirect): 8 offset + 32 height; i3 adds the inner 8 below it
 gaps top 40
 title_align center
 for_window [all] title_window_icon padding 4px
@@ -249,7 +247,6 @@ exec --no-startup-id ~/.local/bin/rice apply
 exec --no-startup-id sleep 3 && notify-send -i face-smile "(=^･ω･^=)ﾉ" "welcome back!"
 exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/dotfiles/lockscreen/lock.sh
 exec --no-startup-id /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
-exec --no-startup-id nm-applet
 
 ## shell: control centre
 bindsym $mod+x exec --no-startup-id ~/.local/bin/loka-key controls

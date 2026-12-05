@@ -115,7 +115,6 @@ KEYBOARD (keyd: docs/keyboard.md)
 MUSIC (limusic; not autostarted, launches on first press)
   Super+M .......... open / show / hide limusic (scratchpad, floats over any workspace)
   Right Alt + a / Space / f ... previous / play-pause / next (whichever player is active)
-  Polybar music (shell off): left click play/pause, arrows previous/next, wheel seeks, right click hides the title
   Quit to free RAM (~660 MB):  pkill -x limusic-app
   Terminal:  playerctl -p limusic play-pause|next|previous|status
              playerctl -p limusic position 30   volume 0.5   shuffle Toggle
@@ -125,7 +124,7 @@ MEDIA KEYS: volume, mute, brightness, play/next/prev work from the keyboard.
 
 WHERE THINGS LIVE (edit in ~/dotfiles, never in ~/.config; changes apply after Super+Shift+C)
   i3/.config/i3/config .......... keys and behaviour
-  loka/ polybar/ rofi/ dunst/ picom/ ghostty/ bash/ gtk/ zathura/ evry/ rice/ art/ nvim/ mathwall/   (shell source: loka/shell)
+  loka/ rofi/ picom/ ghostty/ bash/ gtk/ zathura/ evry/ rice/ art/ nvim/ mathwall/   (shell source: loka/shell)
   docs/nvim.md .................. Neovim keys, trainers, learning ladder (in nvim: Space t k)
   theme/apply.py ................ palette per world (Sakuga: from the wallpaper). Re-theme everything:  rice
   docs/bash.md .................. bash cheat sheet

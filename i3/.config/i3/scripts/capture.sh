@@ -28,12 +28,12 @@ shot() {
             [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
             sleep 0.15                                   # let the selection frame leave the screen
             maim -u -g "${w}x${h}+${x}+${y}" "$f" ;;
-    window) win=$(xdotool getactivewindow 2>/dev/null) || { dunstify -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
+    window) win=$(xdotool getactivewindow 2>/dev/null) || { notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
             maim -u -i "$win" "$f" ;;
     *)      maim -u "$f" ;;
   esac || exit 1
   xclip -selection clipboard -t image/png < "$f"
-  dunstify -a capture -t 3500 -i "$f" "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
+  notify-send -a capture -t 3500 -i "$f" "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
 }
 
 recording() { [ -s "$PIDFILE" ] && kill -0 "$(<"$PIDFILE")" 2>/dev/null; }
@@ -46,7 +46,7 @@ rec_stop() {
   for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   rm -f "$PIDFILE" "$OUTFILE"
   printf %s "$f" | xclip -selection clipboard
-  dunstify -a capture -t 5000 -i video-x-generic "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
+  notify-send -a capture -t 5000 -i video-x-generic "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
 path is on the clipboard"
 }
 
@@ -67,7 +67,7 @@ rec_start() {
     [ -n "$sink" ] && audio=(-f pulse -i "$sink.monitor" -c:a aac -b:a 160k)
   fi
   if [ "$w" -lt 160 ] || [ "$h" -lt 120 ]; then          # a stray click on the bar or a tiny drag
-    dunstify -a capture -t 3500 -i dialog-warning "Recording not started" "area ${w}x${h} is too small: drag a rectangle or click a window"
+    notify-send -a capture -t 3500 -i dialog-warning "Recording not started" "area ${w}x${h} is too small: drag a rectangle or click a window"
     exit 0
   fi
   mkdir -p "$HOME/Videos"
@@ -93,12 +93,12 @@ rec_start() {
     echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
     sleep 0.5
   fi
-  if recording; then dunstify -a capture -t 2500 -i media-record "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
-  else rm -f "$PIDFILE" "$OUTFILE"; dunstify -a capture -u critical "Recording did not start" "ffmpeg exited"; fi
+  if recording; then notify-send -a capture -t 2500 -i media-record "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
+  else rm -f "$PIDFILE" "$OUTFILE"; notify-send -a capture -u critical "Recording did not start" "ffmpeg exited"; fi
 }
 
 menu() {
-  local choice tile
+  local choice
   tile() { printf "<span font='JetBrainsMono Nerd Font 24'>%s</span>\n%s" "$1" "$2"; }
   if recording; then
     choice=$(printf '%s\0' "$(tile 󰙧 'stop recording')" | rofi -dmenu -sep '\0' -eh 4 -markup-rows -i -format i -theme tiles -theme-str 'window {width: 240px;} listview {columns: 1;}' -mesg "recording…")

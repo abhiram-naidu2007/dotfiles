@@ -11,8 +11,8 @@
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$DOT/lockscreen/lock.sh"
-STOW_PKGS=(i3 polybar rofi dunst picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux)
-APT_PKGS=(i3 polybar rofi dunst picom starship stow fonts-inter autotiling feh
+STOW_PKGS=(i3 rofi picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux)
+APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
           policykit-1-gnome brightnessctl playerctl maim slop xdotool ffmpeg obs-studio xclip xfce4-clipman network-manager-gnome
           btop tty-clock ncal fastfetch cava gawk
           i3lock xss-lock imagemagick libnotify-bin x11-xserver-utils xinput
@@ -36,7 +36,8 @@ packages() {
 }
 
 link() {
-  local backup="$DOT/.backup/$(date +%F)" pkg f rel target
+  local backup pkg f rel target
+  backup="$DOT/.backup/$(date +%F)"
   for pkg in "${STOW_PKGS[@]}"; do
     while IFS= read -r f; do
       rel="${f#"$DOT/$pkg/"}"; target="$HOME/$rel"

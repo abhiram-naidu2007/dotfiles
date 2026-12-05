@@ -25,7 +25,7 @@ case "$(file -b --mime-type "$tmp")" in
     image/png) fmt=png ;; image/jpeg) fmt=jpeg ;; image/webp) fmt=webp ;; image/gif) fmt=gif ;; image/bmp|image/x-ms-bmp) fmt=bmp ;;
     *) exit 1 ;;
 esac
-src_img="$fmt:$tmp[0]"
+src_img="$fmt:${tmp}[0]"
 in="$src_img"
 read -r w h < <(magick identify -format '%w %h\n' "$src_img" 2>/dev/null) || exit 1
 if magick "$src_img" -bordercolor black -border 1 -fuzz 8% -trim +repage "$tmp.trim.png" 2>/dev/null; then

@@ -90,7 +90,7 @@ pages ── Wi-Fi · Bluetooth · audio mixer · battery history · recording �
 
 - Every page works from the keyboard: <kbd>Tab</kbd> and arrows move, <kbd>Enter</kbd> acts, <kbd>Esc</kbd> goes back.
 - Commands: `loka-key NAME` or `loka msg NAME`, where NAME is one of `controls wifi bluetooth audio battery record recordToggle calendar notifications clipboard settings powermenu worlds worldNext dnd close`.
-- Start: `autostart.sh` starts `loka` when `~/.config/loka/shell-on` exists. Without that file, polybar, dunst and xfce4-clipman run as a spare.
+- Start: `loka.service` and `picom.service` (systemd user units in `systemd/`) restart themselves 1 s after a crash; `autostart.sh` restarts both on every i3 start. Logs: `journalctl --user -u loka`. D-Bus starts `loka.service` when a notification arrives and loka is down.
 - Wi-Fi (`wifi.rs`, one `nmcli` call per list) and clipboard history (`clip.rs`, on xclip) are native. Screen recording and the captive-portal check are small scripts in `loka/scripts/`.
 - Build: `cargo build --release` in `loka/shell/`, then `install -m755 target/release/loka ~/.local/bin/`.
 - Test without touching the desktop: `loka/dev/run.sh` opens a nested i3 in Xephyr on `:7`.
@@ -208,7 +208,7 @@ dotfiles
 ├── evry/          file index and search (Rust) · rofi tabs (C)
 ├── i3/            window manager config and scripts
 ├── picom/         compositor rules and the paper shader
-├── rofi/ ghostty/ bash/ nvim/ zathura/ gtk/ fastfetch/ dunst/ polybar/
+├── rofi/ ghostty/ bash/ nvim/ zathura/ gtk/ fastfetch/ tmux/
 ├── limusic/       rice.so: limusic in the desktop colours
 ├── thorium/       browser flags and the YouTube hardware-decode extension
 ├── art/           mathart.py (wallpapers from mathematics) · sprites.py
@@ -227,13 +227,13 @@ Not in the repo: Pokémon sprites (`~/.local/share/pokemon-colorscripts`, fetche
 |---|---|
 | loka | about 20 MB, under 1% CPU idle |
 | picom | blur only on rofi and limusic; the paper shader only in paper mood |
-| xsettingsd, autotiling, blueman-applet | idle, a few MB each |
+| xsettingsd | idle, 3 MB |
 | mathwall | only when live is on, and asleep unless the workspace is empty |
 | terminal greeting | 3 ms |
 
 ## Notes
 
-- Validate i3 after edits: `i3 -C -c ~/.config/i3/config`, reload with <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>C</kbd>.
+- Check everything after edits: `make check` (also runs as the git pre-commit hook). Reload i3 with <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>C</kbd>.
 - Preview a palette without applying it: `theme/apply.py --check --world sakuga IMAGE`.
 - Roll back to XFCE: choose "Xfce Session" in SDDM; nothing there was modified.
 - `loka/scripts/`, `loka/sounds/` and `loka/card-outline.png` come from Panacea (MIT, see [`loka/LICENSE-panacea`](loka/LICENSE-panacea)).
