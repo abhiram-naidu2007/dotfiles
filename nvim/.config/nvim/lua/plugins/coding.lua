@@ -8,7 +8,7 @@ return {
     config = function()
       local ts = require("nvim-treesitter")
       ts.install({
-        "bash", "c", "cpp", "css", "diff", "fish", "gitcommit", "html", "javascript", "json", "lua", "luadoc",
+        "bash", "c", "cpp", "css", "diff", "gitcommit", "html", "javascript", "json", "lua", "luadoc",
         "markdown", "markdown_inline", "python", "query", "regex", "rust", "toml", "typescript", "typst", "vim", "vimdoc", "yaml",
       })
       local available = {}
@@ -96,7 +96,6 @@ return {
         cpp = { "clang-format" },
         sh = { "shfmt" },
         bash = { "shfmt" },
-        fish = { "fish_indent" },
         typst = { "typstyle" },
       },
       format_on_save = function()

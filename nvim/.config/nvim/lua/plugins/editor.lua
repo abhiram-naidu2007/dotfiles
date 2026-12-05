@@ -180,4 +180,15 @@ return {
   },
   -- a game for drilling motions: :VimBeGood
   { "ThePrimeagen/vim-be-good", cmd = "VimBeGood", keys = { { "<leader>tg", "<cmd>VimBeGood<cr>", desc = "Motion practice game" } } },
+  {
+    "christoomey/vim-tmux-navigator",
+    init = function() vim.g.tmux_navigator_no_mappings = 1 end,
+    cmd = { "TmuxNavigateLeft", "TmuxNavigateDown", "TmuxNavigateUp", "TmuxNavigateRight", "TmuxNavigatePrevious" },
+    keys = {
+      { "<M-h>", "<cmd>TmuxNavigateLeft<cr>", desc = "Split or tmux pane left" },
+      { "<M-j>", "<cmd>TmuxNavigateDown<cr>", desc = "Split or tmux pane below" },
+      { "<M-k>", "<cmd>TmuxNavigateUp<cr>", desc = "Split or tmux pane above" },
+      { "<M-l>", "<cmd>TmuxNavigateRight<cr>", desc = "Split or tmux pane right" },
+    },
+  },
 }

@@ -16,10 +16,10 @@ almost everything loads on first use. Old config: `~/dotfiles/.backup/2026-11-10
 | `Space f e` | **Everything**: any file on the disk (same index as the desktop launcher; `pdf:` `notes/` work) |
 | `Space f r` `f h` `f k` `f s` `f d` `f u` | recent files, help, key maps, symbols, problems, undo history |
 | `Space w` / `Ctrl+S` | write |
-| `Space x` | close buffer |
+| `Space b d` | close buffer. `Space b o` closes the others |
 | `Space r` | **run this file** (python, rust, c, c++, lua, sh, fish, js). `input.txt` beside it is fed in. In a `.typ` file: live PDF in zathura |
 | `Ctrl+/` | terminal (again to hide). `Esc Esc` leaves terminal mode |
-| `Space s v` `s h` `s x` `s e` | split right, split below, close split, equal sizes. `Ctrl+h j k l` moves between splits |
+| `Space s v` `s h` `s x` `s e` | split right, split below, close split, equal sizes. `Ctrl+h j k l` or `Alt+h j k l` moves between splits; `Alt` also crosses into tmux panes |
 | `s` + two characters | jump anywhere on screen (flash). `S` selects by syntax node |
 | `gd` `grr` `K` `grn` `gra` | definition, references, docs, rename, code action |
 | `Space R …` (Rust files) | `r` run a target or test, `d` debug one, `l` run the last again, `t` pick a test, `m` expand macro, `e` explain the error, `D` full compiler message, `c` open Cargo.toml. Clippy checks on every save. In `Cargo.toml`, `K` on a crate shows its versions |
@@ -49,7 +49,7 @@ Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` ope
 
 ## Learning plan
 Keep the trainers on: `Space t h` habit hints, `Space t p` motion marks (on at start). Ten minutes a day of `Space t g`.
-Caps Lock is Esc (set in i3). Write all code here, even when slow; the slow part is two to three weeks.
+Caps Lock: tap Esc, hold Ctrl (keyd, docs/keyboard.md). Write all code here, even when slow; the slow part is two to three weeks.
 - Day 1: `nvim +Tutor`, twice.
 - Week 1: rung 1 below. Week 2: rung 2. Week 3: rung 3 and 4. Week 4: rung 5 to 7. Then rung 8.
 - A rung is done when the keys come without thinking; only then take the next.

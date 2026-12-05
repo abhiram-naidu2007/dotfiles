@@ -83,7 +83,7 @@ return {
       -- files
       { "<leader>e", function() Snacks.explorer() end, desc = "File tree" },
       { "<C-n>", function() Snacks.explorer() end, desc = "File tree" },
-      { "<leader>x", function() Snacks.bufdelete() end, desc = "Close buffer" },
+      { "<leader>bd", function() Snacks.bufdelete() end, desc = "Close buffer" },
       { "<leader>bo", function() Snacks.bufdelete.other() end, desc = "Close the other buffers" },
       { "<leader>cR", function() Snacks.rename.rename_file() end, desc = "Rename file (updates imports)" },
       -- git
@@ -144,7 +144,7 @@ return {
         { "<leader>t", group = "trainer" },
         { "<leader>q", group = "session" },
         { "<leader>b", group = "buffer" },
-        { "<leader>x", group = "close / lists" },
+        { "<leader>x", group = "lists" },
       },
     },
     keys = { { "<leader>?", function() require("which-key").show({ global = false }) end, desc = "Keys of this buffer" } },

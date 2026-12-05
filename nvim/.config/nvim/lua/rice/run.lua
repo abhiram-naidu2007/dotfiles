@@ -16,7 +16,6 @@ local runners = {
   lua = function() return "nvim -l %s" end,
   sh = function() return "bash %s" end,
   bash = function() return "bash %s" end,
-  fish = function() return "fish %s" end,
   javascript = function() return "node %s" end,
   rust = function(_, dir)
     local crate = root_with("Cargo.toml", dir)
