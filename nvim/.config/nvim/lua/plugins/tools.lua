@@ -23,6 +23,7 @@ return {
     dependencies = {
       { "rcarriga/nvim-dap-ui", dependencies = { "nvim-neotest/nvim-nio" } },
       "mfussenegger/nvim-dap-python",
+      { "theHamsta/nvim-dap-virtual-text", opts = { highlight_changed_variables = true, show_stop_reason = true } },
     },
     keys = {
       { "<leader>db", dap("toggle_breakpoint"), desc = "Breakpoint on this line" },

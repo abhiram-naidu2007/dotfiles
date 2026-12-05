@@ -63,5 +63,10 @@ map("n", "<leader>tt", function() require("rice.tricks").show() end, { desc = "A
 map("n", "<leader>tl", function() require("rice.tricks").pick() end, { desc = "All tricks" })
 map("n", "<leader>tk", "<cmd>edit ~/dotfiles/docs/nvim.md<cr>", { desc = "Key map of this config" })
 
+map("n", "<leader>U", function()
+  vim.cmd.packadd("nvim.undotree")
+  require("undotree").open()
+end, { desc = "Undo tree" })
+
 map("n", "<leader>l", "<cmd>Lazy<cr>", { desc = "Plugins" })
 map("n", "<leader>m", "<cmd>Mason<cr>", { desc = "Language servers and tools" })

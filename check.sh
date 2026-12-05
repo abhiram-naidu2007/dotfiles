@@ -56,7 +56,13 @@ check_c() {
 }
 
 check_i3() {
-    i3 -C -c i3/.config/i3/config
+    local p missing=0
+    i3 -C -c i3/.config/i3/config || return 1
+    while IFS= read -r p; do
+        p=${p/#\~/$HOME}
+        [ -e "$p" ] || { echo "i3 config points at a missing file: $p"; missing=1; }
+    done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' i3/.config/i3/config | sort -u)
+    return $missing
 }
 
 check_picom() {

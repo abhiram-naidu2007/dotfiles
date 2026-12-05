@@ -9,6 +9,8 @@ for _, p in ipairs({ "perl", "ruby", "node", "python3" }) do
   vim.g["loaded_" .. p .. "_provider"] = 0
 end
 vim.g.mapleader = " "
+_G.dd = function(...) Snacks.debug.inspect(...) end
+_G.bt = function() Snacks.debug.backtrace() end
 vim.g.maplocalleader = "\\"
 
 require("config.options")

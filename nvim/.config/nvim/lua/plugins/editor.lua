@@ -88,6 +88,19 @@ return {
   },
 
   {
+    "sindrets/diffview.nvim",
+    cmd = { "DiffviewOpen", "DiffviewFileHistory" },
+    opts = { enhanced_diff_hl = true },
+    keys = {
+      { "<leader>gv", "<cmd>DiffviewOpen<cr>", desc = "Review all changes side by side" },
+      { "<leader>gH", "<cmd>DiffviewFileHistory %<cr>", desc = "History of this file" },
+      { "<leader>gq", "<cmd>DiffviewClose<cr>", desc = "Close the diff view" },
+    },
+  },
+
+  { "lambdalisue/vim-suda", cmd = { "SudaWrite", "SudaRead" } },
+
+  {
     "MagicDuck/grug-far.nvim",
     cmd = "GrugFar",
     opts = { headerMaxWidth = 80 },

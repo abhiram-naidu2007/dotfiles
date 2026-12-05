@@ -210,5 +210,27 @@ return {
   { "MeanderingProgrammer/render-markdown.nvim", ft = { "markdown" }, opts = {} },
 
   -- after five idle minutes, leaves / snow / stars drift over the buffer
+  {
+    "NStefan002/screenkey.nvim",
+    cmd = "Screenkey",
+    opts = {
+      win_opts = { row = 1, col = vim.o.columns - 1, anchor = "NE", border = "rounded", title = " keys ", title_pos = "center" },
+      keys = { ["<leader>"] = "Space" },
+      group_mappings = true,
+      show_leader = true,
+    },
+    keys = { { "<leader>uk", "<cmd>Screenkey toggle<cr>", desc = "Show the keys you press" } },
+  },
+
+  {
+    "nvim-treesitter/nvim-treesitter-context",
+    event = { "BufReadPost", "BufNewFile" },
+    opts = { max_lines = 3, multiline_threshold = 1, trim_scope = "outer", mode = "cursor" },
+    keys = {
+      { "<leader>ut", "<cmd>TSContext toggle<cr>", desc = "Sticky function header" },
+      { "[x", function() require("treesitter-context").go_to_context(vim.v.count1) end, desc = "Jump to the enclosing function" },
+    },
+  },
+
   { "folke/drop.nvim", event = "VeryLazy", opts = { theme = "auto", screensaver = 1000 * 60 * 5, filetypes = {} } },
 }
