@@ -22,7 +22,7 @@ __rice_file=~/.config/bash/rice.sh
 __rice_mark=${XDG_RUNTIME_DIR:-/tmp}/rice-bash.$$
 __rice_load() {
   [ -f "$__rice_file" ] && . "$__rice_file"
-  : >"$__rice_mark"
+  : >"$__rice_mark" 2>/dev/null
 }
 __rice_check() {
   [[ $__rice_file -nt $__rice_mark ]] && __rice_load
@@ -48,7 +48,7 @@ __abbr gl 'git log --oneline -15'
 __abbr gc 'git commit'
 __abbr gamend 'git commit --amend --no-edit'
 __abbr .. 'cd ..'
-__abbr dots 'cd ~/dotfiles'
+__abbr cdots 'cd ~/dotfiles'
 __abbr z 'cd'
 __abbr zi 'cdi'
 __abbr theme 'rice'
