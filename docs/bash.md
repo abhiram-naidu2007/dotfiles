@@ -1,0 +1,17 @@
+# bash, set up like fish
+- Up arrow after typing "git" = history search for commands starting with git.
+- Grey suggestion as you type (ble.sh): Right arrow accepts it, Alt+F one word.
+- Abbreviations expand when you press space (ble.sh): `gs` -> `git status`. Without ble.sh they are plain aliases.
+- Config: ~/.bashrc (linked from ~/dotfiles/bash). Machine-only lines (conda, cargo, private hosts): ~/.bashrc.local, not in git. Reload: `exec bash`.
+- Colours follow `rice`: every open shell picks them up at its next prompt.
+
+## Added tools
+- `ev [words]`: every file on the disk, live, with a preview. Enter open, Alt+Enter cd there, Ctrl+O edit, Ctrl+Y copy path.
+- `cd name`: a real folder, or else the best match of folders you have visited (zoxide). `cdi`: pick from a list. `z` / `zi` are the same.
+- `t`: tmux session per project (sesh). `cheat words`: every key and command; `cheat -d git` a whole sheet.
+- Ctrl+P / Ctrl+N: history search for what you typed (same as Up / Down). Ctrl+L clears, Ctrl+D exits.
+- Ctrl+R history search, Ctrl+T insert a file, Alt+C cd into a folder (fzf).
+- `ls` `ll` `lt` are eza (icons, git column, tree); `cat` is bat (syntax colours). Both use the terminal's palette.
+- Typing a folder name alone cds into it (autocd). `**` matches any depth (globstar).
+- `pokefetch`: system info beside a random Pokémon. `rice-greet`: the greeting again.
+- `pdf file.pdf`: zathura.

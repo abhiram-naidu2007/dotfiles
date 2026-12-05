@@ -6,15 +6,15 @@
 #   extras    Pokémon terminal sprites, a first set of mathematical wallpapers
 #   theme     generate colours from the current wallpaper
 #   user      default apps, the evry index timer, lock hooks, XFCE keybinding (no sudo)
-#   system    SDDM + Dog Samurai theme                  (sudo)
+#   system    SDDM + Dog Samurai theme, keyd (Caps Lock and the Right Alt layer)   (sudo)
 #   all       packages link build extras theme user system
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$DOT/lockscreen/lock.sh"
-STOW_PKGS=(i3 polybar rofi dunst picom ghostty fish gtk systemd zathura fastfetch rice apps nvim)
-APT_PKGS=(i3 polybar rofi dunst picom fish starship stow fonts-inter autotiling feh
+STOW_PKGS=(i3 polybar rofi dunst picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux)
+APT_PKGS=(i3 polybar rofi dunst picom starship stow fonts-inter autotiling feh
           policykit-1-gnome brightnessctl playerctl maim slop xdotool ffmpeg obs-studio xclip xfce4-clipman network-manager-gnome
-          btop tty-clock ncal fastfetch cava
+          btop tty-clock ncal fastfetch cava gawk
           i3lock xss-lock imagemagick libnotify-bin x11-xserver-utils xinput
           pipewire-pulse wireplumber pavucontrol blueman arandr
           papirus-icon-theme gnome-themes-extra xsettingsd
@@ -24,7 +24,7 @@ APT_PKGS=(i3 polybar rofi dunst picom fish starship stow fonts-inter autotiling 
           rofi-dev libglib2.0-dev libcairo2-dev libx11-dev libxext-dev libgl-dev build-essential lazygit
           python3-numpy python3-pil python3-cairo python3-venv
           fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji)
-# Not in apt: JetBrainsMono Nerd Font (~/.local/share/fonts), ghostty, thorium, limusic AppImage, cargo (rustup.rs, for evry and loka),
+# Not in apt: JetBrainsMono Nerd Font (bar and menu icons), OpenMono + OpenMono Nerd (~/.local/share/fonts/openmono, github.com/anomalyco/openmono), Paper Mono (~/.local/share/fonts/papermono, github.com/paper-design/paper-mono), ghostty, thorium, limusic AppImage, cargo (rustup.rs, for evry and loka),
 # typst (~/.local/bin), catppuccin-mocha-peach-cursors (~/.icons)
 DRY=0
 
@@ -59,6 +59,7 @@ build() {
   run make -C "$DOT/mathwall" install  # ~/.local/bin/mathwall (live wallpaper)
   run make -C "$DOT/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)
   run "$HOME/.local/bin/evry" index
+  command -v sesh >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/joshmedeski/sesh/v2@latest
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
@@ -73,6 +74,12 @@ build() {
 extras() {
   local sprites="$HOME/.local/share/pokemon-colorscripts" art="$HOME/Pictures/wallpapers/mathart" kind
   [ -d "$sprites" ] || run git clone --depth 1 https://gitlab.com/phoneybadger/pokemon-colorscripts.git "$sprites"
+  if [ ! -f "$HOME/.local/share/blesh/ble.sh" ]; then
+    local blesh; blesh="$(mktemp -d)"
+    run git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git "$blesh"
+    run make -C "$blesh" install PREFIX="$HOME/.local"
+    run rm -rf "$blesh"
+  fi
   run mkdir -p "$art"
   for kind in attractor harmonograph julia sacks rose; do
     [ -e "$art/$kind-7.png" ] || run python3 "$DOT/art/mathart.py" "$kind" "$art/$kind-7.png" --seed 7
@@ -91,6 +98,7 @@ user() {
     printf '[Desktop Entry]\nType=Application\nName=xss-lock\nExec=xss-lock --transfer-sleep-lock -- %s\n' "$LOCK" > ~/.config/autostart/xss-lock.desktop
   fi
   run xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false
+  run gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 10'
   # File index refresh (every 20 min); the unit files come from the systemd stow package
   run systemctl --user daemon-reload
   run systemctl --user enable --now evry-index.timer
@@ -120,6 +128,10 @@ system() {
   run sudo cp -r "$DOT/sddm/dog-samurai" /usr/share/sddm/themes/dog-samurai
   run sudo install -m644 "$DOT/sddm/sddm.conf.d/theme.conf" /etc/sddm.conf.d/theme.conf
   echo "Switch display manager: sudo dpkg-reconfigure sddm   (rollback: lightdm)"
+  run sudo apt-get install -y keyd
+  run sudo install -Dm644 "$DOT/keyd/default.conf" /etc/keyd/default.conf
+  run sudo systemctl enable keyd
+  run sudo systemctl restart keyd
 }
 
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }

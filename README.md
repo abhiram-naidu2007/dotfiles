@@ -28,7 +28,7 @@
 | **Paper mood** | An e-ink look: the wallpaper reprinted in 16 grey levels, and every window passed through a GPU shader with ordered dither, ink spread and paper fibre. |
 | **mathwall** | Live wallpapers drawn by the GPU: a temple town at dusk, chaotic attractors, Chladni plates. 1 to 4.5 ms per frame, and asleep whenever a window is open. |
 | **evry** | Every file on the disk, searched as you type. 865 000 entries indexed in 2.7 s, about 10 ms per query, no daemon. |
-| **One palette** | Built in OKLCH with fixed contrast targets, rendered into i3, ghostty, fish, Neovim, rofi, GTK, zathura, btop, cava, Thorium and limusic. |
+| **One palette** | Built in OKLCH with fixed contrast targets, rendered into i3, ghostty, bash, Neovim, rofi, GTK, zathura, btop, cava, Thorium and limusic. |
 
 ## Install
 
@@ -67,16 +67,15 @@ Not in apt: JetBrainsMono Nerd Font, ghostty, Thorium, the limusic AppImage, car
 | <kbd>Super</kbd> <kbd>D</kbd> | **Documents**: PDFs, newest first, open in zathura |
 | <kbd>Super</kbd> <kbd>U</kbd> | **Web**: bookmarks of every browser profile, or open and search |
 | <kbd>Super</kbd> <kbd>=</kbd> | **Calc**: qalc answers while you type, <kbd>Enter</kbd> copies. `=2^10` works in every tab |
-| <kbd>Super</kbd> <kbd>X</kbd> | Control centre. <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>N</kbd> notifications · <kbd>Super</kbd> <kbd>Y</kbd> calendar · <kbd>Super</kbd> <kbd>,</kbd> settings · <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>D</kbd> do not disturb |
+| <kbd>Super</kbd> <kbd>X</kbd> | Control centre. <kbd>Super</kbd> <kbd>N</kbd> notifications · <kbd>Super</kbd> <kbd>Y</kbd> calendar · <kbd>Super</kbd> <kbd>,</kbd> settings · <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>D</kbd> do not disturb |
 | <kbd>Super</kbd> <kbd>C</kbd> | Clipboard history (text and images). <kbd>Super</kbd> <kbd>`</kbd> drop-down terminal |
-| <kbd>Super</kbd> <kbd>T</kbd> | World switcher: wallpaper cards per world (<kbd>←</kbd><kbd>→</kbd> wallpaper, <kbd>↑</kbd><kbd>↓</kbd> world). <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>T</kbd> next world |
-| <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>D</kbd> | Live wallpaper moves or holds still. <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>N</kbd> next scene · <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>A</kbd> new math wallpaper |
+| <kbd>Super</kbd> <kbd>T</kbd> then a letter | Look: <kbd>T</kbd> world switcher (<kbd>←</kbd><kbd>→</kbd> wallpaper, <kbd>↑</kbd><kbd>↓</kbd> world), <kbd>N</kbd> next world, <kbd>A</kbd> math art, <kbd>L</kbd> live on/off, <kbd>S</kbd> next scene, <kbd>C</kbd> desktop cat, <kbd>K</kbd> kaomoji |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>S</kbd> | Screenshot: drag an area or click a window. <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>S</kbd> capture menu · <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>R</kbd> record |
 | <kbd>Super</kbd> <kbd>M</kbd> | limusic (YouTube Music). <kbd>Super</kbd> <kbd>F8</kbd> <kbd>F9</kbd> <kbd>F10</kbd> previous, play, next |
-| <kbd>Super</kbd> <kbd>Z</kbd> | WhatsApp (ZapFast). <kbd>Super</kbd> <kbd>.</kbd> kaomoji · <kbd>Super</kbd> <kbd>N</kbd> the desktop cat |
+| <kbd>Super</kbd> <kbd>Z</kbd> | WhatsApp (ZapFast). <kbd>Super</kbd> <kbd>B</kbd> Thorium, both focus the open window first |
 | <kbd>Super</kbd> <kbd>/</kbd> | **Every key and command**, searchable |
 
-The key list is built from the `## text` lines in the i3 config and `rice/.local/share/rice/keys.tsv`. Printed sheets: [`docs/i3-survival.txt`](docs/i3-survival.txt), [`docs/nvim.md`](docs/nvim.md), [`docs/fish.md`](docs/fish.md).
+The key list is built from the `## text` lines in the i3 config and `rice/.local/share/rice/keys.tsv`. Printed sheets: [`docs/i3-survival.txt`](docs/i3-survival.txt), [`docs/keyboard.md`](docs/keyboard.md), [`docs/git.md`](docs/git.md), [`docs/nvim.md`](docs/nvim.md), [`docs/bash.md`](docs/bash.md). In a terminal: `cheat WORDS`.
 
 ## loka · the shell
 
@@ -113,7 +112,7 @@ One palette drives everything. `theme/apply.py` turns the world's hues into an O
 | **night** | the world's own theme |
 | **paper** | e-ink: neutral paper and ink, the wallpaper reprinted in 16 grey levels, and every window through [`paper.glsl`](picom/.config/picom/shaders/paper.glsl) (16 levels, ordered dither, ink spread, paper fibre). The bar, island and wallpaper stay out of the shader |
 
-`rice world NAME [FILE]` changes the world, `rice mode night|paper|next` the mood. A change reaches open windows at once: loka, i3, ghostty, fish, Neovim (colorscheme `rice`), zathura, GTK apps, cava, the live wallpaper and the browser's next new tab.
+`rice world NAME [FILE]` changes the world, `rice mode night|paper|next` the mood. A change reaches open windows at once: loka, i3, ghostty, bash (at the next prompt), Neovim (colorscheme `rice`), zathura, GTK apps, cava, the live wallpaper and the browser's next new tab.
 
 > [!IMPORTANT]
 > Never edit generated files (`colors.*`, `starship.toml`, `gtk.css`, `nvim/colors/rice.lua` …). Edit `theme/templates/*` and run `rice`.
@@ -145,7 +144,7 @@ GPU cost at 1080p (`mathwall --bench 60 --scene NAME`): 1 to 3 ms per frame for 
 | `notes/` `docs/intro` | anything inside a folder named like that |
 | `pdf: doc: img: vid: audio: code: zip: dir: file: home: sys: ext:rs *.png` | filters; without a plain word, newest first |
 
-Ranking: name matches beat path matches, your files beat system files and caches, recent and often-opened files rise. In the launcher: <kbd>Enter</kbd> open, <kbd>Shift</kbd> <kbd>Enter</kbd> show in folder, <kbd>Ctrl</kbd> <kbd>Y</kbd> copy path, <kbd>Ctrl</kbd> <kbd>T</kbd> terminal there, <kbd>Ctrl</kbd> <kbd>O</kbd> edit in Neovim. In a terminal: `evry WORDS`, or `ev` in fish for a live fzf search with preview. Settings: `~/.config/evry/config`.
+Ranking: name matches beat path matches, your files beat system files and caches, recent and often-opened files rise. In the launcher: <kbd>Enter</kbd> open, <kbd>Shift</kbd> <kbd>Enter</kbd> show in folder, <kbd>Ctrl</kbd> <kbd>Y</kbd> copy path, <kbd>Ctrl</kbd> <kbd>T</kbd> terminal there, <kbd>Ctrl</kbd> <kbd>O</kbd> edit in Neovim. In a terminal: `evry WORDS`, or `ev` in bash for a live fzf search with preview. Settings: `~/.config/evry/config`.
 
 `evry/rofi/` builds the rofi modes: `files.so` and `calc.so` (live tabs that replace the list as the helper answers), `search.so` (the web-search row: `yt gh w te aw pkg maps tr mal dex ai`) and `mouseup` (rofi waits until no mouse button is held).
 
@@ -209,12 +208,12 @@ dotfiles
 ├── evry/          file index and search (Rust) · rofi tabs (C)
 ├── i3/            window manager config and scripts
 ├── picom/         compositor rules and the paper shader
-├── rofi/ ghostty/ fish/ nvim/ zathura/ gtk/ fastfetch/ dunst/ polybar/
+├── rofi/ ghostty/ bash/ nvim/ zathura/ gtk/ fastfetch/ dunst/ polybar/
 ├── limusic/       rice.so: limusic in the desktop colours
 ├── thorium/       browser flags and the YouTube hardware-decode extension
 ├── art/           mathart.py (wallpapers from mathematics) · sprites.py
 ├── mochi/         the desktop cat
-├── lockscreen/    lock.sh: one lock for Super+G, idle and suspend
+├── lockscreen/    lock.sh: one lock for Super+Shift+Esc, idle and suspend
 ├── sddm/          Dog Samurai login theme
 ├── wallpaper/     one folder per world
 └── docs/          printed key sheets
