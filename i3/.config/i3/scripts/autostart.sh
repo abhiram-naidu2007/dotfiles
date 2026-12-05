@@ -26,7 +26,7 @@ pgrep -x xsettingsd >/dev/null || setsid xsettingsd >/dev/null 2>&1 &
 # Settings XFCE used to apply (xfsettingsd is off in i3)
 xset s 600 600            # screensaver (xss-lock locks) after 10 min idle
 xset dpms 0 0 900         # screen off after 15 min
-xset r rate 300 40        # key repeat: 300 ms delay, 40/s
+xset r rate 220 50        # key repeat: 220 ms delay, 50/s
 xsetroot -cursor_name left_ptr  # arrow, not the X cross, over the desktop
 # Touchpad defaults first; the XFCE settings below are applied after them and win
 tp=$(xinput list --name-only | grep -i touchpad | head -1)

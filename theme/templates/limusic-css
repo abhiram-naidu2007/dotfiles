@@ -36,7 +36,7 @@ html[data-rice] {
   --font-sans: "Inter", sans-serif !important;
   --default-font-family: "Inter", sans-serif !important;
   --font-heading: "Inter Display", "Inter", sans-serif !important;
-  --font-mono: "JetBrainsMono Nerd Font", monospace !important;
+  --font-mono: "OpenMono", "OpenMono Nerd", monospace !important;
   --rice-grad: linear-gradient(to right, {accent}, {accent2});
   font-feature-settings: "cv11", "ss01";
 }

@@ -12,89 +12,93 @@ default_border pixel 2
 default_floating_border pixel 2
 hide_edge_borders none
 # 8 px everywhere: between windows, at screen edges, and around the bar (loka, or polybar when the shell is off)
-gaps inner 8
+gaps inner 0
 gaps outer 0
 # the bar floats (override-redirect): 8 offset + 32 height; i3 adds the inner 8 below it
 gaps top 40
 title_align center
 for_window [all] title_window_icon padding 4px
 focus_follows_mouse no
+workspace_auto_back_and_forth yes
 
 # --- apps ---
 ## terminal
-bindsym $mod+Return exec ghostty
-bindsym $mod+KP_Enter exec ghostty
+bindsym $mod+Return exec --no-startup-id ghostty
 ## terminal (Ctrl+Alt+T)
-bindsym Control+Mod1+t exec ghostty
+bindsym Control+Mod1+t exec --no-startup-id ghostty
 ## launcher: apps (Ctrl+Tab = next tab: files, web, calc, windows, keys)
-bindsym $mod+a exec ~/.config/rofi/scripts/launcher.sh apps
-## launcher: apps
-bindsym $mod+space exec ~/.config/rofi/scripts/launcher.sh apps
+bindsym $mod+space exec --no-startup-id ~/.config/rofi/scripts/launcher.sh apps
 ## find any file on the disk as you type (Everything)
-bindsym $mod+o exec ~/.config/rofi/scripts/launcher.sh files
+bindsym $mod+o exec --no-startup-id ~/.config/rofi/scripts/launcher.sh files
 ## documents: PDFs, newest first, open in zathura
-bindsym $mod+d exec ~/.config/rofi/scripts/launcher.sh docs
+bindsym $mod+Shift+o exec --no-startup-id ~/.config/rofi/scripts/launcher.sh docs
 ## web: bookmarks of every browser profile, or search
-bindsym $mod+u exec ~/.config/rofi/scripts/launcher.sh web
+bindsym $mod+u exec --no-startup-id ~/.config/rofi/scripts/launcher.sh web
 ## calculator (qalc): also =2^10 in any launcher tab
-bindsym $mod+equal exec ~/.config/rofi/scripts/launcher.sh calc
-## window switcher
-bindsym $mod+Tab exec ~/.config/rofi/scripts/launcher.sh windows
-## kaomoji picker: copies the choice to the clipboard
-bindsym $mod+period exec ~/.config/i3/scripts/kaomoji.sh
+bindsym $mod+equal exec --no-startup-id ~/.config/rofi/scripts/launcher.sh calc
+## window switcher: any window by name, on any workspace
+bindsym $mod+w exec --no-startup-id ~/.config/rofi/scripts/launcher.sh windows
+## go to the window that wants attention (a new WhatsApp message, a finished job)
+bindsym $mod+Shift+g [urgent=latest] focus
+## scratchpad: show parked windows one by one / park this window (; on the home row)
+bindsym $mod+semicolon scratchpad show
+bindsym $mod+Shift+semicolon move scratchpad
 
-## desktop cat: press to summon, press again to dismiss
-bindsym $mod+n exec ~/.config/i3/scripts/mochi-toggle.sh
-
-## browser (Thorium)
-bindsym $mod+b exec thorium-browser --new-window
+## browser: go to Thorium, or open it
+bindsym $mod+b exec --no-startup-id ~/.config/i3/scripts/raise.sh Thorium-browser thorium-browser
+## browser: new window
+bindsym $mod+Mod1+b exec --no-startup-id thorium-browser --new-window
 ## browser: choose profile (3 accounts)
-bindsym $mod+Shift+b exec ~/.config/i3/scripts/browser.sh
+bindsym $mod+Shift+b exec --no-startup-id ~/.config/i3/scripts/browser.sh
 ## WhatsApp (ZapFast: open / focus)
 bindsym $mod+z exec --no-startup-id ~/.local/bin/loka-zapfast
 ## WhatsApp (ZapFast: quit, not just tray)
-bindsym $mod+Shift+z exec zapfast quit
+bindsym $mod+Shift+z exec --no-startup-id zapfast quit
 ## file manager
-bindsym $mod+e exec exo-open --launch FileManager
+bindsym $mod+e exec --no-startup-id exo-open --launch FileManager
 ## quick settings menu
-bindsym $mod+i exec ~/.config/i3/scripts/settings.sh
+bindsym $mod+i exec --no-startup-id ~/.config/i3/scripts/settings.sh
 
-# --- look: mood and wallpaper (rice --help) ---
-## worlds: pick a world (Meridian, Sakuga, Sumi, Katha, Toon)
-bindsym $mod+t exec --no-startup-id ~/.local/bin/loka-key worlds
-## worlds: jump straight to the next world
-bindsym $mod+Shift+t exec --no-startup-id ~/.local/bin/loka-key worldNext
-## wallpapers of the current world (pictures and live)
-bindsym $mod+Control+w exec --no-startup-id ~/.local/bin/loka-key worlds
-## draw a new mathematical wallpaper
-bindsym $mod+Control+a exec ~/.local/bin/rice art
-## live wallpaper moves / holds still (rests while windows are open)
-bindsym $mod+Control+d exec ~/.local/bin/rice live toggle
-## next live wallpaper
-bindsym $mod+Control+n exec ~/.local/bin/rice scene next
+set $mode_look look:  t worlds   n next world   a new math art   l live on/off   s next scene   w showcase   c cat   k kaomoji   Esc
+mode "$mode_look" {
+    bindsym t exec --no-startup-id ~/.local/bin/loka-key worlds, mode "default"
+    bindsym n exec --no-startup-id ~/.local/bin/loka-key worldNext, mode "default"
+    bindsym a exec --no-startup-id ~/.local/bin/rice art, mode "default"
+    bindsym l exec --no-startup-id ~/.local/bin/rice live toggle, mode "default"
+    bindsym s exec --no-startup-id ~/.local/bin/rice scene next, mode "default"
+    bindsym w exec --no-startup-id ~/.config/i3/scripts/showcase.sh, mode "default"
+    bindsym c exec --no-startup-id ~/.config/i3/scripts/mochi-toggle.sh, mode "default"
+    bindsym k exec --no-startup-id ~/.config/i3/scripts/kaomoji.sh, mode "default"
+    bindsym Escape mode "default"
+    bindsym Return mode "default"
+}
+## look and fun: then t worlds, n next world, a math art, l live on/off, s next scene, w showcase, c desktop cat, k kaomoji
+bindsym $mod+Shift+t mode "$mode_look", exec --no-startup-id notify-send -t 2500 -i preferences-desktop-wallpaper "Super+Shift+T then" "t worlds · n next world · a math art · l live · s scene · w showcase · c cat · k kaomoji"
 
 ## power menu
-bindsym $mod+Escape exec ~/.local/bin/loka-key powermenu
+bindsym $mod+Escape exec --no-startup-id ~/.local/bin/loka-key powermenu
 ## lock screen
-bindsym $mod+g exec ~/dotfiles/lockscreen/lock.sh
-## display menu (mirror / extend / monitor / laptop)
-bindsym $mod+p exec ~/.config/i3/scripts/display.sh menu
-## display: mirror
-bindsym $mod+Control+m exec ~/.config/i3/scripts/display.sh mirror
-## display: extend
-bindsym $mod+Control+e exec ~/.config/i3/scripts/display.sh extend
-## display: external monitor only
-bindsym $mod+Control+o exec ~/.config/i3/scripts/display.sh monitor
-## display: laptop only
-bindsym $mod+Control+l exec ~/.config/i3/scripts/display.sh laptop
+bindsym $mod+Shift+Escape exec --no-startup-id ~/dotfiles/lockscreen/lock.sh
+set $mode_display display:  m mirror   e extend   o monitor only   l laptop only   p menu   Esc
+mode "$mode_display" {
+    bindsym m exec --no-startup-id ~/.config/i3/scripts/display.sh mirror, mode "default"
+    bindsym e exec --no-startup-id ~/.config/i3/scripts/display.sh extend, mode "default"
+    bindsym o exec --no-startup-id ~/.config/i3/scripts/display.sh monitor, mode "default"
+    bindsym l exec --no-startup-id ~/.config/i3/scripts/display.sh laptop, mode "default"
+    bindsym p exec --no-startup-id ~/.config/i3/scripts/display.sh menu, mode "default"
+    bindsym Escape mode "default"
+    bindsym Return mode "default"
+}
+## displays: then m mirror, e extend, o monitor only, l laptop only, p menu
+bindsym $mod+p mode "$mode_display", exec --no-startup-id notify-send -t 2500 -i video-display "Super+P then" "m mirror · e extend · o monitor only · l laptop only · p menu"
 ## every key and command, searchable (this list)
-bindsym $mod+slash exec ~/.config/i3/scripts/cheatsheet.sh
+bindsym $mod+slash exec --no-startup-id ~/.config/i3/scripts/cheatsheet.sh
 ## screenshot: whole screen
 bindsym Print exec --no-startup-id ~/.config/i3/scripts/capture.sh shot screen
 ## screenshot: drag an area, or click a window
 bindsym $mod+Shift+s exec --no-startup-id ~/.config/i3/scripts/capture.sh shot area
 ## capture menu: area, window, screen, record (with or without sound)
-bindsym $mod+Control+s exec --no-startup-id ~/.config/i3/scripts/capture.sh menu
+bindsym $mod+Print exec --no-startup-id ~/.config/i3/scripts/capture.sh menu
 ## screen recording: start (select an area) / stop
 bindsym $mod+Control+r exec --no-startup-id ~/.config/i3/scripts/capture.sh rec toggle
 ## clipboard history
@@ -103,13 +107,10 @@ bindsym $mod+c exec --no-startup-id ~/.local/bin/loka-key clipboard
 bindsym $mod+grave exec --no-startup-id ~/.config/i3/scripts/dropterm.sh
 
 # --- windows ---
-## workspace 3 showcase (Super+Shift+W = open / again to close)
-bindsym $mod+Shift+w exec ~/.config/i3/scripts/showcase.sh
-
 ## close window
 bindsym $mod+q kill
 ## fullscreen
-bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+f fullscreen toggle
 ## float / tile
 bindsym $mod+Shift+space floating toggle
 bindsym $mod+h focus left
@@ -134,24 +135,16 @@ bindsym $mod+Shift+Right move right
 bindsym $mod+v split v
 ## next window beside (manual split)
 bindsym $mod+Shift+v split h
-## tabbed layout
-bindsym $mod+w layout tabbed
-## split layout
-bindsym $mod+s layout toggle split
-mode "resize" {
-    bindsym h resize shrink width 40 px
-    bindsym l resize grow width 40 px
-    bindsym k resize shrink height 40 px
-    bindsym j resize grow height 40 px
-    bindsym Left resize shrink width 40 px
-    bindsym Right resize grow width 40 px
-    bindsym Up resize shrink height 40 px
-    bindsym Down resize grow height 40 px
-    bindsym Return mode "default"
-    bindsym Escape mode "default"
-}
-## resize mode (h j k l, Esc to leave)
-bindsym $mod+r mode "resize"
+## layout: cycle tabs, side by side, stacked
+bindsym $mod+t layout toggle tabbed splith splitv
+bindsym $mod+Mod1+h resize shrink width 40 px
+bindsym $mod+Mod1+j resize grow height 40 px
+bindsym $mod+Mod1+k resize shrink height 40 px
+## resize: hold Super+Alt, tap h j k l (narrower, taller, shorter, wider)
+bindsym $mod+Mod1+l resize grow width 40 px
+## focus the frame around this window / back inside it
+bindsym $mod+bracketleft focus parent
+bindsym $mod+bracketright focus child
 
 # --- workspaces ---
 set $ws1 "1"
@@ -175,10 +168,30 @@ bindsym $mod+7 workspace number $ws7
 bindsym $mod+8 workspace number $ws8
 bindsym $mod+9 workspace number $ws9
 bindsym $mod+0 workspace number $ws10
-## next workspace
+## go to workspace 1-5 on the home row: a s d f g
+bindsym $mod+a workspace number $ws1
+bindsym $mod+s workspace number $ws2
+bindsym $mod+d workspace number $ws3
+bindsym $mod+f workspace number $ws4
+bindsym $mod+g workspace number $ws5
+## take window to workspace 1-5 and follow (hold Caps): a s d f g
+bindsym $mod+Ctrl+a move container to workspace number $ws1, workspace --no-auto-back-and-forth number $ws1
+bindsym $mod+Ctrl+s move container to workspace number $ws2, workspace --no-auto-back-and-forth number $ws2
+bindsym $mod+Ctrl+d move container to workspace number $ws3, workspace --no-auto-back-and-forth number $ws3
+bindsym $mod+Ctrl+f move container to workspace number $ws4, workspace --no-auto-back-and-forth number $ws4
+bindsym $mod+Ctrl+g move container to workspace number $ws5, workspace --no-auto-back-and-forth number $ws5
 bindsym $mod+Ctrl+Right workspace next
-## previous workspace
 bindsym $mod+Ctrl+Left workspace prev
+bindsym $mod+Ctrl+l workspace next
+## next / previous workspace (Ctrl + l h or arrows)
+bindsym $mod+Ctrl+h workspace prev
+## back to the workspace you were on (its own number does the same)
+bindsym $mod+Tab workspace back_and_forth
+## take this window to the workspace you were on, and follow it
+bindsym $mod+Shift+Tab move container to workspace back_and_forth, workspace back_and_forth
+## move this whole workspace to the other monitor
+bindsym $mod+Ctrl+Shift+h move workspace to output left
+bindsym $mod+Ctrl+Shift+l move workspace to output right
 ## send window to workspace 1-10
 bindsym $mod+Shift+1 move container to workspace number $ws1
 bindsym $mod+Shift+2 move container to workspace number $ws2
@@ -196,8 +209,6 @@ bindsym $mod+Shift+0 move container to workspace number $ws10
 bindsym $mod+Shift+c reload
 ## restart i3 (keeps windows)
 bindsym $mod+Shift+r restart
-## exit menu
-bindsym $mod+Shift+e exec ~/.config/i3/scripts/powermenu.sh
 
 # --- media keys (osd.sh = change + on-screen popup) ---
 ## volume up / down / mute (media keys)
@@ -211,11 +222,6 @@ bindsym XF86MonBrightnessDown exec --no-startup-id ~/.config/i3/scripts/osd.sh b
 bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause
 bindsym XF86AudioNext exec --no-startup-id playerctl next
 bindsym XF86AudioPrev exec --no-startup-id playerctl previous
-## volume / brightness without Fn keys
-bindsym $mod+F11 exec --no-startup-id ~/.config/i3/scripts/osd.sh vol down
-bindsym $mod+F12 exec --no-startup-id ~/.config/i3/scripts/osd.sh vol up
-bindsym $mod+F5 exec --no-startup-id ~/.config/i3/scripts/osd.sh bri down
-bindsym $mod+F6 exec --no-startup-id ~/.config/i3/scripts/osd.sh bri up
 
 # --- limusic: scratchpad toggle + direct MPRIS control (launched on demand) ---
 for_window [class="(?i)limusic" title="^Limusic$"] floating enable, resize set 1280 760, move position center, move scratchpad
@@ -223,10 +229,6 @@ for_window [class="(?i)limusic" title="^Limusic$"] floating enable, resize set 1
 for_window [class="(?i)limusic" title="^(?!Limusic$)"] floating enable, move position center
 ## music: show / hide limusic
 bindsym $mod+m exec --no-startup-id ~/.config/i3/scripts/limusic-toggle.sh
-## music: previous / play-pause / next (F8 F9 F10)
-bindsym $mod+F8 exec --no-startup-id playerctl -p limusic previous
-bindsym $mod+F9 exec --no-startup-id playerctl -p limusic play-pause
-bindsym $mod+F10 exec --no-startup-id playerctl -p limusic next
 
 # --- drop-down terminal: lives in the scratchpad ---
 for_window [class="^dev\.rice\.dropterm$"] floating enable, resize set 1280 680, move position center, move scratchpad
@@ -239,10 +241,9 @@ for_window [class="Nm-connection-editor"] floating enable
 for_window [class="Xfce4-appearance-settings|Xfce4-settings-manager"] floating enable
 
 # --- autostart ---
-# Mirror to external monitor once at login (exec, not exec_always: a reload must not undo Super+Ctrl+E)
+# Mirror to external monitor once at login (exec, not exec_always: a reload must not undo Super+P then e)
 exec --no-startup-id ~/.config/i3/scripts/display.sh auto
 exec_always --no-startup-id ~/.config/i3/scripts/autostart.sh
-exec_always --no-startup-id setxkbmap -option caps:escape
 # Wallpaper + colours of the current world, once per login
 exec --no-startup-id ~/.local/bin/rice apply
 exec --no-startup-id sleep 3 && notify-send -i face-smile "(=^･ω･^=)ﾉ" "welcome back!"
@@ -253,11 +254,9 @@ exec --no-startup-id nm-applet
 ## shell: control centre
 bindsym $mod+x exec --no-startup-id ~/.local/bin/loka-key controls
 ## shell: notifications
-bindsym $mod+Shift+n exec --no-startup-id ~/.local/bin/loka-key notifications
+bindsym $mod+n exec --no-startup-id ~/.local/bin/loka-key notifications
 ## shell: calendar
 bindsym $mod+y exec --no-startup-id ~/.local/bin/loka-key calendar
 ## shell: do not disturb
 bindsym $mod+Shift+d exec --no-startup-id ~/.local/bin/loka-key dnd
-## shell: settings
-bindsym $mod+comma exec --no-startup-id ~/.local/bin/loka-key settings
 

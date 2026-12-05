@@ -28,7 +28,8 @@ shot() {
             [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
             sleep 0.15                                   # let the selection frame leave the screen
             maim -u -g "${w}x${h}+${x}+${y}" "$f" ;;
-    window) maim -u -i "$(xdotool getactivewindow)" "$f" ;;
+    window) win=$(xdotool getactivewindow 2>/dev/null) || { dunstify -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
+            maim -u -i "$win" "$f" ;;
     *)      maim -u "$f" ;;
   esac || exit 1
   xclip -selection clipboard -t image/png < "$f"

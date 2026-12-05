@@ -7,48 +7,47 @@ LOST / STUCK?
   Super+Esc ........ power menu (lock, logout, suspend, reboot, shutdown)
   Ctrl+Alt+F3 ...... text console: log in, run  startxfce4  or reboot
   Log out, choose "Xfce Session" at login = old desktop, untouched
-  Esc / Enter ...... leave resize mode (after Super+R)
+  Esc / Enter ...... leave a key mode (after Super+Shift+T or Super+P)
   Alt+F4 ........... close a window if Super+Q fails
 
 OPEN THINGS
-  Super+Enter ...... terminal (fish)        also Ctrl+Alt+T
-  Super+A / Space .. launcher, Apps tab (type name, Enter). Click the left icon on the bar for the same.
-  Super+O .......... find ANY file on the disk as you type      Super+D ... PDFs, newest first (opens zathura)
+  Super+Enter ...... terminal (bash)        also Ctrl+Alt+T
+  Super+Space ...... launcher, Apps tab (type name, Enter). Click the left icon on the bar for the same.
+  Super+O .......... find ANY file on the disk as you type      Super+Shift+O ... PDFs, newest first (opens zathura)
   Super+= .......... calculator (qalc): sqrt(2), 20!, solve(x^2 = 2), 5 km to mi. Enter copies the result
   Super+U .......... web: bookmarks of every browser profile; no match = open the address or search for it
-  Super+Tab ........ window switcher
+  Super+W .......... window switcher: any window by name
         in the launcher: Ctrl+Tab next tab (keeps your text) | =2^10 calculates | ?words searches the web
         on a file: Enter open | Shift+Enter show in folder | Ctrl+Y copy path | Ctrl+T terminal there | Ctrl+O edit
         filters: pdf: doc: img: vid: audio: code: zip: dir: file: home: sys: ext:rs *.png    folders: notes/   docs/intro
-  Super+B .......... Thorium (last profile)   Super+Shift+B ... choose Thorium profile (3 accounts)
+  Super+B .......... Thorium: go to it, or open it   Super+Alt+B ... new window   Super+Shift+B ... choose profile
   Super+E .......... file manager
-  Super+G .......... lock screen
+  Super+Shift+Esc .. lock screen          Super+Shift+G ... go to the window asking for attention
   Print ............ screenshot of screen     Super+Shift+S ... drag an area or click a window (~/Pictures + clipboard)
-  Super+Ctrl+S ..... capture menu: area, window, screen, record area, record screen, record with sound
+  Super+PrtSc ...... capture menu: area, window, screen, record area, record screen, record with sound
   Super+Ctrl+R ..... screen recording: select an area to start, press again to stop (~/Videos; the island shows REC)
                      For long or produced recordings (webcam, several sources, streaming): OBS Studio, in the launcher.
   Super+C .......... clipboard history       Super+` ......... drop-down terminal (same key hides it)
   Super+I .......... quick settings (sound, network, bluetooth, display, mood and wallpaper)
-  Super+Shift+W .... showcase layout on workspace 3 (press again to close)
-  Super+Z .......... WhatsApp (ZapFast; Super+Shift+Z quits)   Super+. ... kaomoji   Super+N ... the desktop cat
-  Super+F5 / F6 .... brightness down / up    Super+F11 / F12 ... volume down / up
+  Super+Z .......... WhatsApp (ZapFast; Super+Shift+Z quits)   kaomoji and the desktop cat: Super+Shift+T then k / c
+  Right Alt + x c / s d ... brightness / volume (keyd layer); Fn keys work too
 
 SHELL (the bar and the island; every page works from the keyboard: Tab/arrows, Enter, Esc)
-  Super+X .......... control centre   Super+Shift+N ... notifications   Super+Y ... calendar
-  Super+Shift+D .... do not disturb   Super+, ......... shell settings
+  Super+X .......... control centre   Super+N ... notifications   Super+Y ... calendar
+  Super+Shift+D .... do not disturb   shell settings: gear in the control centre
   Bar: left icon = launcher, globe = web. Wi-Fi / Bluetooth / speaker / battery: click = their page,
        right click = nm-connection-editor / blueman-manager / pavucontrol / quick settings.
        Wheel over the speaker = volume, middle click = mute.
 
 LOOK (one palette for every program; details: rice help)
-  Super+T .......... worlds: wallpaper cards per world (Left/Right = wallpaper, Up/Down = world, Enter)
-  Super+Shift+T .... next world (Meridian -> Katha -> Sakuga -> Toon)
-  Super+Ctrl+W ..... the same world switcher. Colours come from the world; Sakuga reads them from the picture
+  Super+Shift+T, then a letter (a popup lists them):
+     t ............. worlds: wallpaper cards per world (Left/Right = wallpaper, Up/Down = world, Enter)
+     n ............. next world (Meridian -> Katha -> Sakuga -> Toon). Colours come from the world
+     a / l / s ..... new mathematical wallpaper / live wallpaper on-off / next live scene
+     w ............. showcase layout on this workspace if empty, else the first free one (again to close)
+     c / k ......... the desktop cat / kaomoji picker
   Mood (night / paper: cream and ink, every window through an e-ink shader): Super+I, the control centre, or rice mode next
-  Super+Ctrl+A ..... draw a new mathematical wallpaper (attractor, harmonograph, Julia set, prime spiral, rose)
-  Super+Ctrl+D ..... live wallpapers move / hold still (also: the live button in the control centre). They move only while the workspace is empty and never on battery.
-                     Super+Ctrl+N = next live wallpaper: the temple and the
-                     mathematical ones. Pick live scenes and pictures by sight: rice pick (terminal).
+  Live wallpapers move only while the workspace is empty and never on battery. Pick by sight: rice pick (terminal).
   Music: hover the island for what plays; the control centre has the media card.
   Pictures live in ~/dotfiles/wallpaper/WORLD and ~/Pictures/wallpapers.   Terminal: rice world toon | rice wall next | rice art julia 42
 
@@ -60,51 +59,62 @@ PDF (zathura; the page takes the palette's colours).  F1 inside zathura lists ev
   It remembers the page of every file and reloads when the file changes (LaTeX, Typst).
 
 DISPLAYS (external monitor)
-  Super+P .......... display menu: mirror / extend / monitor only / laptop only
-  Super+Ctrl+M ..... mirror        Super+Ctrl+E ..... extend (monitor to the right)
-  Super+Ctrl+O ..... monitor only  Super+Ctrl+L ..... laptop only
+  Super+P, then: m mirror   e extend (monitor to the right)   o monitor only   l laptop only   p menu
+  (works blind: Super+P then L brings the laptop screen back)
   At login the laptop screen is mirrored automatically when a monitor is plugged in.
 
 WINDOWS (they tile: never overlap, no title bar, no X button)
   Super+Q .......... CLOSE focused window
   Super+arrows or h j k l ........ move focus (h=left j=down k=up l=right)
   Super+Shift+arrows / h j k l ... move the window
-  Super+F .......... fullscreen on/off
+  Super+Shift+F .... fullscreen on/off
   Super+Shift+Space  float on/off (floating window: hold Super + drag mouse to move it)
-  Super+R .......... resize mode: h j k l or arrows, then Esc
-  Super+W .......... tabbed layout    Super+S .... split layout
+  Super+Alt+h j k l  resize: narrower / taller / shorter / wider (hold Super+Alt, tap)
+  Super+T .......... layout: tabs -> side by side -> stacked (press again to cycle)
+  Super+[ / ] ...... select the frame around this window / back inside (then move or resize the group)
   Super+V / Super+Shift+V .. choose where the NEXT window opens (below / beside)
 
 SAME WORKSPACE, SEVERAL WINDOWS (e.g. Thorium + Firefox side by side)
   Super+Left/Right ... jump focus to the window on that side (Up/Down for stacked ones)
-  Super+Tab .......... pick any window by name from a list (works across workspaces)
-  Super+W ............ tabbed layout: all windows as tabs in one frame; then Super+Left/Right switches tab
-  Super+S ............ back to split layout
+  Super+W ............ pick any window by name from a list (works across workspaces)
+  Super+T ............ cycle tabs / side by side / stacked; in tabs Super+Left/Right switches tab
   Super+Shift+Left/Right .. swap the focused window with its neighbour
   Super+Q ............ close ONLY the focused window (the one with the coloured border)
   Closing the last window of a workspace just leaves it empty.
 
 MISTAKES / UNDO
-  Wrong layout .......... Super+S (split) or Super+W (tabbed); Super+Shift+Space toggles float
+  Wrong layout .......... Super+T until it looks right; Super+Shift+Space toggles float
   Window on wrong workspace ... Super+Shift+<number> sends it to the right one
   Closed something by mistake ... reopen the app; Thorium: Ctrl+Shift+T restores a tab/window
   Bad config edit ....... i3 keeps running the OLD config if the new one has errors; check with
                           i3 -C -c ~/.config/i3/config   then  cd ~/dotfiles && git checkout -- <file>
 
 WORKSPACES (separate screens; you do not "create" them, just go to one)
+  Super+A S D F G ........ go to workspace 1..5 from the home row (left hand stays put)
+  Super+Caps+A..G ........ take this window to workspace 1..5 and follow it (Caps held = Ctrl)
   Super+1 ... Super+0 .... go to workspace 1..10 (empty ones appear in the bar when you visit)
   Super+Shift+1..0 ....... send the focused window to that workspace (you stay here)
-  Super+Ctrl+Right/Left .. next / previous workspace
+  Super+Ctrl+L / H ....... next / previous workspace (also Ctrl+Right/Left)
+  Super+Tab .............. back to the workspace you were on (press again to return)
+  Super+Shift+Tab ........ take this window there, and follow it
+  Super+Ctrl+Shift+H / L . move this workspace to the left / right monitor
+  Super+; / Super+Shift+; . show parked windows / park this one (scratchpad, right pinky)
   Tip: browser on 2, terminal on 1, files on 3. Click a number in the bar to jump too.
 
 i3 ITSELF
   Super+Shift+C ... reload config       Super+Shift+R ... restart i3 (keeps windows)
-  Super+Shift+E ... exit menu (asks before logout)
+  Super+Esc ....... power menu (asks before logout)
+
+KEYBOARD (keyd: docs/keyboard.md)
+  Caps Lock ....... tap Esc, hold Ctrl
+  Right Alt + h j k l .. arrows everywhere;  u o Home End;  i , PgUp PgDn
+  Right Alt + s d / a f / Space / z / x c .. volume / tracks / play / mute / brightness
+  Backspace+Esc+Enter .. stops keyd if the keyboard misbehaves
   Check config before reload:  i3 -C -c ~/.config/i3/config
 
 MUSIC (limusic; not autostarted, launches on first press)
   Super+M .......... open / show / hide limusic (scratchpad, floats over any workspace)
-  Super+F8 ......... previous track     Super+F9 ... play/pause     Super+F10 ... next track
+  Right Alt + a / Space / f ... previous / play-pause / next (whichever player is active)
   Polybar music (shell off): left click play/pause, arrows previous/next, wheel seeks, right click hides the title
   Quit to free RAM (~660 MB):  pkill -x limusic-app
   Terminal:  playerctl -p limusic play-pause|next|previous|status
@@ -115,8 +125,10 @@ MEDIA KEYS: volume, mute, brightness, play/next/prev work from the keyboard.
 
 WHERE THINGS LIVE (edit in ~/dotfiles, never in ~/.config; changes apply after Super+Shift+C)
   i3/.config/i3/config .......... keys and behaviour
-  loka/ polybar/ rofi/ dunst/ picom/ ghostty/ fish/ gtk/ zathura/ evry/ rice/ art/ nvim/ mathwall/   (shell source: loka/shell)
+  loka/ polybar/ rofi/ dunst/ picom/ ghostty/ bash/ gtk/ zathura/ evry/ rice/ art/ nvim/ mathwall/   (shell source: loka/shell)
   docs/nvim.md .................. Neovim keys, trainers, learning ladder (in nvim: Space t k)
   theme/apply.py ................ palette per world (Sakuga: from the wallpaper). Re-theme everything:  rice
-  docs/fish.md .................. fish cheat sheet
+  docs/bash.md .................. bash cheat sheet
+  docs/keyboard.md .............. keyboard layers, tmux, speed habits
+  docs/git.md ................... git and gh
   Undo any mistake:  cd ~/dotfiles && git log --oneline && git checkout <commit> -- <file>
