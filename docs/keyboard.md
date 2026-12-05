@@ -57,7 +57,7 @@ Config: `~/dotfiles/tmux/.config/tmux/tmux.conf`. Start with `t` in any terminal
 3. `cd part-of-name` jumps anywhere you have been. `cd -` goes back.
 4. One tmux session per project (`t`), Neovim in one pane, a shell in another, `Alt+h/l` between them.
 5. `Super+A S D F G` jump to workspaces 1-5 without leaving the home row; `Super+B`, `Super+Z`, `Super+M` bring the app forward; `Super+Tab` flips between your two workspaces; `Super+W` finds any window by name.
-6. Browser: Vimium C (loaded in Thorium via `thorium-flags.conf`) so `f` clicks links, `j/k` scrolls, `J/K` switches tabs, `x/X` closes/reopens tabs, `o/O` opens URLs/bookmarks, `i`/`Esc` toggles insert mode, `?` lists all keys.
+6. Browser: Vimium C (loaded in Thorium via `thorium-flags.conf`) so `f` clicks links, `j/k` scrolls, `J/K` switches tabs, `x/X` closes/reopens tabs, `o/O` opens URLs/bookmarks, `i`/`Esc` toggles insert mode, `?` lists all keys. On YouTube video pages `j k l f m c t i , . < > N P` and the digits go to the player instead (`thorium/vimium.sh` sets this rule and installs Vimium C).
 7. Anything you do twice a day and have no key for: add it to `keys.tsv` or the i3 config, never memorise a mouse path.
 
 Search everything: `Super+/` on the desktop, `cheat WORDS` in a terminal, `cheat -d git` for a whole sheet.

@@ -71,6 +71,7 @@ build() {
   command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@latest
   command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@latest
   command -v shellcheck >/dev/null || run uv tool install shellcheck-py
+  run "$DOT/thorium/vimium.sh"
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start

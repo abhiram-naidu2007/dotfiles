@@ -103,6 +103,7 @@
     ([#k("J K") / #k("x X") / #k("T")], [Tab prev-next / close-reopen / search tabs]),
     ([#k("o O") / #k("H L")], [Open URL or bookmark / back & forward]),
     ([#k("i") / #k("Esc") / #k("?")], [Insert mode / normal mode / all keys]),
+    ([#k("k j l f m c t") / #k("< >") / #k("0-9")], [YouTube video page: keys go to the player]),
   ))
 ]
 ] // end Page 1 columns
