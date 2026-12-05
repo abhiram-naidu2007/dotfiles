@@ -3,7 +3,7 @@ keys="$HOME/.local/share/rice/keys.tsv"
 docs="$HOME/dotfiles/docs"
 case "$1" in
   -d|--doc)
-    f=$(ls "$docs"/*.md "$docs"/*.txt 2>/dev/null | grep -i -- "${2:-.}" | head -1)
+    f=$(printf '%s\n' "$docs"/*.md "$docs"/*.txt | grep -i -- "${2:-.}" | head -1)
     [ -n "$f" ] || { echo "no sheet matches: $2 (sheets: $(cd "$docs" && ls *.md *.txt | tr '\n' ' '))"; exit 1; }
     exec batcat --paging=always --style=plain "$f" ;;
   -h|--help)

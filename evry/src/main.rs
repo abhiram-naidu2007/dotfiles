@@ -283,7 +283,7 @@ fn build_index(s: &Settings) -> io::Result<(usize, PathBuf)> {
                 let i = b.push(*pidx, &c.name, c.mtime, c.size, flags, depth);
                 if let Some(full) = full {
                     let enter = !s.skip_names.contains(&c.name)
-                        && !s.skip_paths.iter().any(|p| *p == full)
+                        && !s.skip_paths.contains(&full)
                         && (c.dev == *pdev || s.real_mounts.contains(&full));
                     if enter {
                         next.push((i, full, c.dev));
@@ -711,7 +711,7 @@ fn remember(path: &Path) -> io::Result<()> {
     let entry = map.entry(path.as_os_str().as_bytes().to_vec()).or_insert((0, 0));
     *entry = (entry.0 + 1, now());
     let mut rows: Vec<_> = map.into_iter().collect();
-    rows.sort_by(|a, b| b.1 .1.cmp(&a.1 .1));
+    rows.sort_by_key(|a| std::cmp::Reverse(a.1 .1));
     rows.truncate(500);
     let file = history_path();
     if let Some(dir) = file.parent() {

@@ -20,7 +20,7 @@ for f in sorted(Path(sys.argv[1]).iterdir()):
 PY
 fi
 
-name= rows=0 cols=0 form=regular
+name='' rows=0 cols=0 form=regular
 if [ -s "$INDEX" ]; then
   mapfile -t all < "$INDEX"
   IFS=$'\t' read -r name rows cols <<< "${all[RANDOM % ${#all[@]}]}"
@@ -48,7 +48,7 @@ elif (( hour >= 12 && hour < 18 )); then hello='good afternoon (=^-ω-^=)'
 elif (( hour >= 18 && hour < 23 )); then hello='good evening ヽ(=^ω^=)ノ'
 else hello='go to sleep soon (=-ω-=) zZ'; fi
 
-B=$'\e[1m' D=$'\e[2m' I=$'\e[3m' R=$'\e[0m' ACC=$'\e[34m' YEL=$'\e[33m' MAG=$'\e[35m'
+B=$'\e[1m' D=$'\e[2m' R=$'\e[0m' ACC=$'\e[34m' YEL=$'\e[33m' MAG=$'\e[35m'
 text=()
 if [ -n "$name" ]; then
   pretty=${name//-/ }; pretty=${pretty^}
