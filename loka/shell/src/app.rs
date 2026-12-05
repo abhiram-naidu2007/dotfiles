@@ -403,10 +403,10 @@ impl App {
             Act::Back => {
                 self.m.pw_for = None;
                 self.m.pw_text.clear();
-                if self.isl.page == "main" {
+                if self.isl.page == self.isl.root {
                     self.isl.close(now);
                 } else {
-                    self.isl.go("main", now);
+                    self.isl.go(self.isl.root, now);
                 }
             }
             Act::Close => self.isl.close(now),
@@ -1010,8 +1010,8 @@ impl App {
                 if self.m.pw_for.is_some() {
                     self.m.pw_for = None;
                     self.m.pw_text.clear();
-                } else if self.isl.page != "main" {
-                    self.isl.go("main", now);
+                } else if self.isl.page != self.isl.root {
+                    self.isl.go(self.isl.root, now);
                 } else {
                     self.isl.close(now);
                 }

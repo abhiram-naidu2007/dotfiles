@@ -79,6 +79,7 @@ pub struct Island {
     pub theme: Theme,
     pub expanded: bool,
     pub page: &'static str,
+    pub root: &'static str,
     w: Spring,
     h: Spring,
     fade: Tween,
@@ -142,6 +143,7 @@ impl Island {
             theme,
             expanded: false,
             page: "main",
+            root: "main",
             w: spring(96.0),
             h: spring(PILL_H),
             fade: Tween::fixed(0.0),
@@ -350,6 +352,7 @@ impl Island {
             return;
         }
         self.page = page;
+        self.root = page;
         self.expanded = true;
         self.content_dirty = true;
         self.retarget(now);
