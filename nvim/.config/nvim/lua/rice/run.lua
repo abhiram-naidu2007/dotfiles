@@ -38,7 +38,14 @@ function M.file()
   local cmd = make(file, dir):gsub("%%s", function() return vim.fn.shellescape(file) end)
   local input = dir .. "/input.txt"
   if vim.uv.fs_stat(input) and not cmd:find("^make") and not cmd:find("cargo run") then cmd = cmd .. " < " .. vim.fn.shellescape(input) end
-  Snacks.terminal(cmd, { cwd = dir, interactive = false, auto_close = false, win = { position = "bottom", height = 0.35 } })
+  local opts = { cwd = dir, interactive = false, auto_close = false, win = { position = "bottom", height = 0.35 } }
+  local old = Snacks.terminal.get(cmd, vim.tbl_extend("force", opts, { create = false }))
+  if old then
+    local buf = old.buf
+    old:close()
+    if buf and vim.api.nvim_buf_is_valid(buf) then vim.api.nvim_buf_delete(buf, { force = true }) end
+  end
+  Snacks.terminal(cmd, opts)
 end
 
 return M

@@ -26,7 +26,20 @@ on("VimResized", { command = "tabdo wincmd =" })
 -- q closes windows that are only there to be read
 on("FileType", {
   name = "close_with_q",
-  pattern = { "help", "qf", "man", "checkhealth", "lspinfo", "notify", "startuptime", "git" },
+  pattern = {
+    "help",
+    "qf",
+    "man",
+    "checkhealth",
+    "lspinfo",
+    "notify",
+    "startuptime",
+    "git",
+    "neotest-output",
+    "neotest-output-panel",
+    "dap-float",
+    "nvim-undotree",
+  },
   callback = function(ev)
     vim.bo[ev.buf].buflisted = false
     vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = ev.buf, silent = true })
