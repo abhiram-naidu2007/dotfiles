@@ -43,6 +43,7 @@ fn read(conn: &Connection, bus: &str) -> Option<Media> {
         title,
         artist: s(meta.get("xesam:artist")),
         art: s(meta.get("mpris:artUrl")),
+        track: meta.get("mpris:trackid").and_then(|v| v.try_clone().ok()).and_then(|v| zbus::zvariant::OwnedObjectPath::try_from(v).ok()).map(|p| p.to_string()).unwrap_or_default(),
         playing: status == "Playing",
         length_us: length,
         position_us: position,
@@ -125,6 +126,22 @@ pub fn control(bus: String, what: &'static str) {
             _ => "PlayPause",
         };
         let _: zbus::Result<()> = p.call(m, &());
+        Ok(())
+    });
+}
+
+pub fn seek(bus: String, track: String, to_us: i64) {
+    let _ = std::thread::Builder::new().stack_size(256 * 1024).spawn(move || -> zbus::Result<()> {
+        let conn = Connection::session()?;
+        let p = player(&conn, &bus)?;
+        if let Ok(path) = zbus::zvariant::ObjectPath::try_from(track.as_str()) {
+            let r: zbus::Result<()> = p.call("SetPosition", &(path, to_us.max(0)));
+            if r.is_ok() {
+                return Ok(());
+            }
+        }
+        let now: i64 = p.get_property("Position").unwrap_or(0);
+        let _: zbus::Result<()> = p.call("Seek", &(to_us.max(0) - now));
         Ok(())
     });
 }

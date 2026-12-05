@@ -58,8 +58,8 @@ fn font_files() -> Vec<PathBuf> {
     let user = home.join(".local/share/fonts");
     let mut v = vec![
         user.join("JetBrainsMonoNerdFont-Regular.ttf"),
-        user.join("JetBrainsMonoNerdFont-Medium.ttf"),
-        user.join("JetBrainsMonoNerdFont-Bold.ttf"),
+        user.join("openmono/OpenMonoNerd-Regular.ttf"),
+        user.join("openmono/OpenMonoNerd-Bold.ttf"),
         user.join("loka/InterTight[wght].ttf"),
         user.join("loka/telugu/AnekTelugu[wdth,wght].ttf"),
         user.join("loka/telugu/Ramaraja-Regular.ttf"),
@@ -67,6 +67,10 @@ fn font_files() -> Vec<PathBuf> {
         user.join("loka/MPLUSRounded1c-Medium.ttf"),
         PathBuf::from("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"),
     ];
+    for w in ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"] {
+        v.push(user.join(format!("openmono/OpenMono-{w}.ttf")));
+        v.push(user.join(format!("papermono/PaperMono-{w}.ttf")));
+    }
     for f in ["InterDisplay-Regular.otf", "InterDisplay-Medium.otf", "InterDisplay-SemiBold.otf", "InterDisplay-Bold.otf"] {
         v.push(PathBuf::from("/usr/share/fonts/opentype/inter").join(f));
     }
@@ -146,6 +150,9 @@ fn shape<'a>(sys: &mut FontSystem, shaped: &'a mut HashMap<TextStyle, HashMap<St
         let mut features = FontFeatures::new();
         if st.tnum {
             features.enable(FeatureTag::new(b"tnum"));
+        }
+        if st.family.starts_with("OpenMono") {
+            features.disable(FeatureTag::new(b"calt"));
         }
         let attrs = Attrs::new()
             .family(Family::Name(st.family))

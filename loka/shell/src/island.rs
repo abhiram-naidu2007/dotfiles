@@ -10,6 +10,8 @@ use crate::text::Fonts;
 use crate::theme::{Island as Pal, Theme};
 use crate::ui::{Act, Hit, Slider, Ui};
 
+const DOT_W: f32 = 38.0;
+
 pub const SURF_W: u16 = 600;
 pub const SURF_H: u16 = 800;
 const PANEL_W: f32 = 540.0;
@@ -49,6 +51,15 @@ impl Toast {
             until,
         }
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NowPlaying {
+    pub title: String,
+    pub artist: String,
+    pub pos: f32,
+    pub playing: bool,
+    pub line: String,
 }
 
 pub enum Ev {
@@ -94,7 +105,9 @@ pub struct Island {
     enter_pt: Option<(f32, f32)>,
     rearm_at: Option<Instant>,
     pub date: String,
-    pub media: Option<(String, String, f32)>,
+    pub media: Option<NowPlaying>,
+    pub art: Option<Pixmap>,
+    pub art_dot: Option<Pixmap>,
     pub focus: Option<u64>,
     hidden: bool,
     stow: Tween,
@@ -155,6 +168,8 @@ impl Island {
             rearm_at: None,
             date: String::new(),
             media: None,
+            art: None,
+            art_dot: None,
             focus: None,
             hidden: false,
             stow: Tween::fixed(0.0),
@@ -165,6 +180,17 @@ impl Island {
             press_key: 0,
             press_t: Tween::fixed(0.0),
             queue: std::collections::VecDeque::new(),
+        }
+    }
+
+    fn playing(&self) -> bool {
+        self.media.as_ref().is_some_and(|m| m.playing)
+    }
+
+    pub fn retarget_now(&mut self) {
+        let now = Instant::now();
+        if !self.expanded {
+            self.retarget(now);
         }
     }
 
@@ -285,7 +311,7 @@ impl Island {
             let extra = if to.action.is_some() { 96.0 } else if to.ring.is_some() { 48.0 } else { 0.0 };
             return ((n * 7.6 + 96.0 + extra).clamp(240.0, 500.0), 56.0);
         }
-        (dot::width(&self.clock, 14.0) + 36.0, PILL_H)
+        (dot::width(&self.clock, 14.0) + 36.0 + if self.playing() { DOT_W } else { 0.0 }, PILL_H)
     }
 
     /// Growing uses the open spring (a slight swing); shrinking a quicker one that lands
@@ -473,7 +499,7 @@ impl Island {
             pm: &mut self.content,
             fonts,
             th: self.pal,
-            font: "JetBrainsMono Nerd Font",
+            font: "OpenMono",
             size: 15.0,
             x: PAD,
             w: PANEL_W - PAD * 2.0,
@@ -608,7 +634,7 @@ impl Island {
                 canvas::fill_round(pm, tx, cy - 3.0, (tw * v.clamp(0.0, 1.0)).max(6.0), 6.0, 3.0, if muted { p.muted } else { p.fg }, Transform::identity());
             }
             let t = if muted { "MUTE".to_owned() } else { format!("{}%", (v * 100.0).round() as i32) };
-            let ts = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 12.0, 500).tnum(true);
+            let ts = crate::text::TextStyle::new("OpenMono", 12.0, 500).tnum(true);
             let tw2 = fonts.measure(&t, &ts);
             fonts.draw(pm, &t, &ts, x + w - 16.0 - tw2, cy, p.muted, None);
             return;
@@ -620,15 +646,15 @@ impl Island {
             let mut p = p;
             p.fg = p.fg.alpha(a);
             p.muted = p.muted.alpha(a);
-            let ts = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 13.0, 700);
-            let bs = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 11.5, 400);
+            let ts = crate::text::TextStyle::new("OpenMono", 13.0, 700);
+            let bs = crate::text::TextStyle::new("OpenMono", 11.5, 400);
             let st = crate::text::TextStyle::new(crate::ui::ICON, 16.0, 400);
             canvas::fill_round(pm, x + 12.0, cy - 16.0, 32.0, 32.0, 16.0, p.fg.alpha(0.10), Transform::identity());
             let gw = fonts.measure(&to.glyph, &st);
             fonts.draw(pm, &to.glyph, &st, x + 28.0 - gw / 2.0, cy, p.fg, None);
             if !self.queue.is_empty() {
                 // "+N": more notifications wait behind this one
-                let ns = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 9.0, 800);
+                let ns = crate::text::TextStyle::new("OpenMono", 9.0, 800);
                 let s = format!("+{}", self.queue.len());
                 let nw = fonts.measure(&s, &ns) + 8.0;
                 canvas::fill_round(pm, x + 38.0 - nw / 2.0, cy + 6.0, nw, 13.0, 6.5, p.fg, Transform::identity());
@@ -658,26 +684,49 @@ impl Island {
             let a = ((w - 300.0) / 120.0).clamp(0.0, 1.0);
             let big = 24.0;
             dot::draw_ratio(pm, &self.clock, big, 0.1, (x + 24.0).round(), (cy - 18.0).round(), p.fg.alpha(a));
-            let ds = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 12.0, 400);
+            let ds = crate::text::TextStyle::new("OpenMono", 12.0, 400);
             fonts.draw(pm, &self.date, &ds, x + 24.0, cy + 17.0, p.muted.alpha(a), None);
-            if let Some((t, ar, pos)) = &self.media {
-                let right = x + w - 24.0;
-                let cw = 200.0f32.min(w - 180.0);
-                let ts = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 12.5, 600);
-                let as_ = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 11.0, 400);
-                let tw = fonts.measure(t, &ts).min(cw);
-                fonts.draw_elided(pm, t, &ts, right - tw, cy - 13.0, p.fg.alpha(a), cw);
-                let aw = fonts.measure(ar, &as_).min(cw);
-                fonts.draw_elided(pm, ar, &as_, right - aw, cy + 3.0, p.muted.alpha(a), cw);
-                canvas::fill_round(pm, right - 120.0, cy + 15.0, 120.0, 3.0, 1.5, p.fg.alpha(0.15 * a), Transform::identity());
-                canvas::fill_round(pm, right - 120.0, cy + 15.0, 120.0 * pos.clamp(0.0, 1.0), 3.0, 1.5, p.fg.alpha(a), Transform::identity());
+            if let Some(md) = &self.media {
+                let mut right = x + w - 20.0;
+                if let Some(art) = &self.art {
+                    let ax = right - art.width() as f32;
+                    let paint = tiny_skia::PixmapPaint { opacity: a, ..Default::default() };
+                    pm.draw_pixmap(ax as i32, (cy - art.height() as f32 / 2.0) as i32, art.as_ref(), &paint, Transform::identity(), None);
+                    right = ax - 12.0;
+                }
+                let cw = 200.0f32.min(right - x - 150.0).max(40.0);
+                let ts = crate::text::TextStyle::new("OpenMono", 12.5, 600);
+                let as_ = crate::text::TextStyle::new("OpenMono", 11.0, 400);
+                let tw = fonts.measure(&md.title, &ts).min(cw);
+                fonts.draw_elided(pm, &md.title, &ts, right - tw, cy - 13.0, p.fg.alpha(a), cw);
+                let (sub, c) = if md.line.is_empty() { (&md.artist, p.muted) } else { (&md.line, p.fg.alpha(0.78)) };
+                let aw = fonts.measure(sub, &as_).min(cw);
+                fonts.draw_elided(pm, sub, &as_, right - aw, cy + 3.0, c.alpha(a), cw);
+                let bw = cw.min(140.0);
+                canvas::fill_round(pm, right - bw, cy + 15.0, bw, 3.0, 1.5, p.fg.alpha(0.15 * a), Transform::identity());
+                canvas::fill_round(pm, right - bw, cy + 15.0, bw * md.pos.clamp(0.0, 1.0), 3.0, 1.5, p.fg.alpha(a), Transform::identity());
             }
             return;
         }
         let size = 14.0;
         let tw = dot::width(&self.clock, size);
-        if w > tw + 8.0 {
-            let x0 = (x + (w - tw) / 2.0).round();
+        let md = self.media.as_ref().filter(|m| m.playing);
+        let off = if md.is_some() { DOT_W } else { 0.0 };
+        if let Some(md) = md
+            && w > tw + 8.0 + off * 0.6
+        {
+            let ax = x + 8.0 + 16.5;
+            ring_w(pm, ax, cy, 15.5, md.pos, p.fg, 2.0);
+            if let Some(a) = &self.art_dot {
+                pm.draw_pixmap((ax - a.width() as f32 / 2.0).round() as i32, (cy - a.height() as f32 / 2.0).round() as i32, a.as_ref(), &tiny_skia::PixmapPaint::default(), Transform::identity(), None);
+            } else {
+                let st = crate::text::TextStyle::new(crate::ui::ICON, 13.0, 400);
+                let gw = fonts.measure("\u{f075a}", &st);
+                fonts.draw(pm, "\u{f075a}", &st, ax - gw / 2.0, cy, p.fg, None);
+            }
+        }
+        if w > tw + 8.0 + off {
+            let x0 = (x + off + (w - off - tw) / 2.0).round();
             let y0 = (cy - dot::height(size) / 2.0).round();
             let t = self.flip.value(now);
             if t >= 1.0 || self.prev_clock.chars().count() != self.clock.chars().count() {
@@ -774,7 +823,18 @@ impl Island {
                 self.swipe_dx = Tween::fixed(0.0);
                 return None;
             }
-            if x >= px && x <= px + w && y <= h && button == 1 {
+            let inside = x >= px && x <= px + w && y <= h;
+            if inside && self.toast.is_none() {
+                let media = self.media.is_some();
+                match button {
+                    4 => return Some(Ev::Step(Slider::Volume, 0.05)),
+                    5 => return Some(Ev::Step(Slider::Volume, -0.05)),
+                    2 if media => return Some(Ev::Act(Act::Media("play"))),
+                    3 if media => return Some(Ev::Act(Act::Media("next"))),
+                    _ => {}
+                }
+            }
+            if inside && button == 1 {
                 return Some(Ev::Act(Act::Page("main")));
             }
             return None;
@@ -821,7 +881,7 @@ impl Island {
         self.content_h = keep.1;
         self.hits = keep.2;
         self.content_dirty = true;
-        let st = crate::text::TextStyle::new("JetBrainsMono Nerd Font", 13.0, 700);
+        let st = crate::text::TextStyle::new("OpenMono", 13.0, 700);
         let _ = fonts.measure("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", &st);
     }
 
@@ -890,8 +950,12 @@ impl Island {
 }
 
 fn ring(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, v: f32, c: crate::canvas::Rgba) {
+    ring_w(pm, cx, cy, r, v, c, 3.0);
+}
+
+fn ring_w(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, v: f32, c: crate::canvas::Rgba, width: f32) {
     let track = tiny_skia::PathBuilder::from_circle(cx, cy, r);
-    let stroke = tiny_skia::Stroke { width: 3.0, line_cap: tiny_skia::LineCap::Round, ..tiny_skia::Stroke::default() };
+    let stroke = tiny_skia::Stroke { width, line_cap: tiny_skia::LineCap::Round, ..tiny_skia::Stroke::default() };
     if let Some(t) = track {
         pm.stroke_path(&t, &canvas::paint(c.alpha(0.18)), &stroke, Transform::identity(), None);
     }

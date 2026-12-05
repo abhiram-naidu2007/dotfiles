@@ -35,6 +35,12 @@ fn run_out(argv: &[&str]) -> String {
     Command::new(argv[0]).args(&argv[1..]).stderr(Stdio::null()).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 
+fn media_pos_us(md: &model::Media) -> i64 {
+    let extra = if md.playing { md.at.map(|a| a.elapsed().as_micros() as i64).unwrap_or(0) } else { 0 };
+    let p = md.position_us + extra;
+    if md.length_us > 0 { p.min(md.length_us) } else { p }
+}
+
 fn sound(name: &str) {
     if !crate::config::SOUNDS.load(std::sync::atomic::Ordering::Relaxed) {
         return;
@@ -85,6 +91,7 @@ struct App {
     /// Last slider drag: audio reports that arrive within 400 ms keep the dragged value,
     /// so the knob does not jump back while PipeWire catches up.
     held: Option<Instant>,
+    seek_at: Option<Instant>,
     /// What game mode changed, to put back: (do not disturb, power profile, live wallpaper).
     game_prev: Option<(bool, String, String)>,
 }
@@ -95,8 +102,9 @@ impl App {
     }
 
     fn sync_i3(&mut self, now: Instant) {
-        let (ws, focused) = self.i3.workspaces();
+        let (ws, focused, urgent) = self.i3.workspaces();
         self.bar.set_workspaces(ws, focused, now);
+        self.bar.set_urgent(urgent);
         let f = self.i3.focus();
         self.set_focus(&f, now);
     }
@@ -204,10 +212,12 @@ impl App {
     }
 
     fn peek_media(&mut self) {
+        let lyrics = &self.m.lyrics;
         self.isl.media = self.m.media.as_ref().map(|md| {
-            let extra = if md.playing { md.at.map(|a| a.elapsed().as_micros() as i64).unwrap_or(0) } else { 0 };
-            let pos = if md.length_us > 0 { (md.position_us + extra) as f32 / md.length_us as f32 } else { 0.0 };
-            (md.title.clone(), md.artist.clone(), pos)
+            let now_us = media_pos_us(md);
+            let pos = if md.length_us > 0 { now_us as f32 / md.length_us as f32 } else { 0.0 };
+            let line = crate::lyrics::at(lyrics, now_us / 1000).map(|i| lyrics[i].1.clone()).unwrap_or_default();
+            crate::island::NowPlaying { title: crate::lyrics::clean_title(&md.title), artist: md.artist.clone(), pos, playing: md.playing, line }
         });
     }
 
@@ -656,6 +666,22 @@ impl App {
                 self.m.bright = t;
                 services::set_brightness(t);
             }
+            Slider::Seek => {
+                let Some(md) = self.m.media.as_mut() else { return };
+                if md.length_us <= 0 {
+                    return;
+                }
+                let cur = media_pos_us(md);
+                let to = if step { cur + (v * 100.0) as i64 * 1_000_000 } else { (v.clamp(0.0, 1.0) as f64 * md.length_us as f64) as i64 }.clamp(0, md.length_us - 1);
+                md.position_us = to;
+                md.at = Some(Instant::now());
+                let due = self.seek_at.is_none_or(|t| t.elapsed() >= Duration::from_millis(120));
+                if due || step {
+                    self.seek_at = Some(Instant::now());
+                    mpris::seek(md.bus.clone(), md.track.clone(), to);
+                }
+                self.peek_media();
+            }
             Slider::Stream(i) => {
                 let cur = self.m.streams.iter().find(|x| x.index == i).map(|x| x.level).unwrap_or(0.0);
                 let t = if step { cur + v } else { v }.clamp(0.0, 1.5);
@@ -855,20 +881,51 @@ impl App {
                 if art != self.m.art_key {
                     self.m.art_key = art.clone();
                     self.m.art = None;
+                    self.m.art_big = None;
+                    self.m.art_dot = None;
+                    self.isl.art = None;
+                    self.isl.art_dot = None;
                     if !art.is_empty() {
                         let w = self.waker();
                         std::thread::spawn(move || {
-                            let path = run_out(&["loka-art", &art, "44", "10"]);
-                            w.send(Msg::Art(art, path.trim().to_owned()));
+                            let paths: Vec<String> = [("44", "10"), ("72", "14"), ("26", "13")].iter().map(|(s, r)| run_out(&["loka-art", &art, s, r]).trim().to_owned()).collect();
+                            w.send(Msg::Art(art, paths.join("\n")));
+                        });
+                    }
+                }
+                let key = md.as_ref().map(|m| format!("{}|{}", m.title, m.artist)).unwrap_or_default();
+                if key != self.m.lyrics_key {
+                    self.m.lyrics_key = key.clone();
+                    self.m.lyrics.clear();
+                    if let Some(m) = md.as_ref() {
+                        let (t, a, len) = (m.title.clone(), m.artist.clone(), m.length_us);
+                        let w = self.waker();
+                        let _ = std::thread::Builder::new().name("loka-lyrics".into()).stack_size(256 * 1024).spawn(move || {
+                            w.send(Msg::Lyrics(key, crate::lyrics::fetch(&t, &a, len)));
                         });
                     }
                 }
                 self.m.media = md;
                 self.peek_media();
+                self.isl.retarget_now();
             }
-            Msg::Art(key, path) => {
+            Msg::Art(key, paths) => {
                 if key == self.m.art_key {
-                    self.m.art = icons::render_path(std::path::Path::new(&path), 44);
+                    let p: Vec<&str> = paths.lines().collect();
+                    let load = |i: usize, s: u32| p.get(i).filter(|x| !x.is_empty()).and_then(|x| icons::render_path(std::path::Path::new(x), s));
+                    self.m.art = load(0, 44);
+                    self.m.art_big = load(1, 72);
+                    self.m.art_dot = load(2, 26);
+                    self.isl.art = self.m.art.clone();
+                    self.isl.art_dot = self.m.art_dot.clone();
+                    self.isl.mark();
+                }
+            }
+            Msg::Lyrics(key, lines) => {
+                if key == self.m.lyrics_key {
+                    self.m.lyrics = lines;
+                    self.peek_media();
+                    self.isl.mark();
                 }
             }
             Msg::Profile(p) => self.m.profile = p,
@@ -1165,6 +1222,7 @@ pub fn run() -> x11::Result<()> {
         low_warned: 0,
         launch_until: None,
         held: None,
+        seek_at: None,
         game_prev: None,
     };
     spawn(&IDLE);
@@ -1208,11 +1266,13 @@ pub fn run() -> x11::Result<()> {
             next_clock = now + Duration::from_millis(step * 1000 - into.min(step * 1000 - 1));
         }
         let playing = app.m.media.as_ref().map(|m| m.playing).unwrap_or(false);
-        let live = (app.isl.expanded && (app.m.rec.is_some() || playing)) || (app.isl.peek && playing);
+        let open = app.isl.expanded || app.isl.peek;
+        let live = (app.isl.expanded && app.m.rec.is_some()) || playing;
         if live && now >= next_live {
             app.peek_media();
             app.isl.mark();
-            next_live = now + Duration::from_secs(1);
+            let fast = open && playing && !app.m.lyrics.is_empty();
+            next_live = now + if fast { Duration::from_millis(250) } else if open { Duration::from_secs(1) } else { Duration::from_secs(4) };
         }
         if warm_at.is_some_and(|t| now >= t) && !app.isl.expanded {
             warm_at = None;

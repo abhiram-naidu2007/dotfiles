@@ -197,6 +197,7 @@ pub struct Bar {
     col_t: Tween,
     width: f32,
     workspaces: Vec<i32>,
+    urgent: Vec<i32>,
     pub focused: i32,
     ws_w: HashMap<i32, Tween>,
     stats: [i32; 3],
@@ -226,6 +227,7 @@ impl Bar {
             col_t: Tween::fixed(1.0),
             width: width as f32,
             workspaces: Vec::new(),
+            urgent: Vec::new(),
             focused: -1,
             ws_w: HashMap::new(),
             stats: [-1, -1, -1],
@@ -282,6 +284,13 @@ impl Bar {
             self.ws_w.entry(w).or_insert_with(|| Tween::fixed(t)).set(t, now, d, ease);
         }
         self.dirty = true;
+    }
+
+    pub fn set_urgent(&mut self, urgent: Vec<i32>) {
+        if urgent != self.urgent {
+            self.urgent = urgent;
+            self.dirty = true;
+        }
     }
 
     pub fn set_workspaces(&mut self, list: Vec<i32>, focused: i32, now: Instant) {
@@ -581,7 +590,7 @@ impl Bar {
             let here = *id == self.focused;
             let hovered = self.hover == Some(Hit::Workspace(*id));
             let opacity = if here { 1.0 } else if hovered { 0.85 } else { 0.5 };
-            let c = if here { self.col.on } else { self.col.text2 }.alpha(opacity);
+            let c = if self.urgent.contains(id) && !here { self.col.crit } else if here { self.col.on } else { self.col.text2 }.alpha(if self.urgent.contains(id) { 1.0 } else { opacity });
             match self.theme.world.workspace {
                 WsStyle::Dash => {
                     let dh = if here { 4.0 } else { 5.0 };

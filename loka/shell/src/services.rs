@@ -50,6 +50,7 @@ pub enum Msg {
     WifiDone(bool, String),
     Media(Option<crate::model::Media>),
     Art(String, String),
+    Lyrics(String, crate::lyrics::Lines),
     Profile(String),
     Notify(crate::model::Notif, i32),
     NotifClose(u32),

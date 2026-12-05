@@ -64,6 +64,7 @@ pub enum Slider {
     Mic,
     Bright,
     Stream(u32),
+    Seek,
 }
 
 #[derive(Clone, Debug)]

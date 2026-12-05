@@ -138,36 +138,65 @@ fn main(ui: &mut Ui, m: &Model, now: Instant) {
 
     if let Some(md) = &m.media {
         let y = ui.y;
-        let h = 78.0;
+        let now_us = {
+            let extra = if md.playing { md.at.map(|a| a.elapsed().as_micros() as i64).unwrap_or(0) } else { 0 };
+            if md.length_us > 0 { (md.position_us + extra).min(md.length_us) } else { md.position_us + extra }
+        };
+        let li = crate::lyrics::at(&m.lyrics, now_us / 1000);
+        let has_lyrics = !m.lyrics.is_empty();
+        let base = 100.0;
+        let h = if has_lyrics { base + 50.0 } else { base };
         ui.card(x, y, w, h, false, false);
-        if let Some(art) = &m.art {
-            ui.pm.draw_pixmap((x + 12.0) as i32, (y + 12.0) as i32, art.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+        let art = 72.0;
+        if let Some(a) = &m.art_big {
+            ui.pm.draw_pixmap((x + 12.0) as i32, (y + 12.0) as i32, a.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
         } else {
-            ui.rect(x + 12.0, y + 12.0, 44.0, 44.0, 10.0, th.fg.alpha(0.08));
-            ui.glyph_center("\u{f075a}", 18.0, x + 34.0, y + 34.0, th.muted);
+            ui.rect(x + 12.0, y + 12.0, art, art, 14.0, th.fg.alpha(0.08));
+            ui.glyph_center("\u{f075a}", 22.0, x + 12.0 + art / 2.0, y + 12.0 + art / 2.0, th.muted);
         }
-        let ts = ui.txt(ui.size - 3.0, 700);
+        let tx = x + 12.0 + art + 14.0;
+        let ts = ui.txt(ui.size - 2.0, 700);
         let ss = ui.txt(ui.size - 5.0, 400);
-        let tw = w - 68.0 - 120.0;
-        ui.text_max(&md.title, &ts, x + 66.0, y + 24.0, th.fg, tw);
-        ui.text_max(&md.artist, &ss, x + 66.0, y + 42.0, th.muted, tw);
+        let tw = x + w - 124.0 - tx;
+        ui.text_max(&crate::lyrics::clean_title(&md.title), &ts, tx, y + 26.0, th.fg, tw);
+        ui.text_max(&md.artist, &ss, tx, y + 46.0, th.muted, tw);
         let cx = x + w - 118.0;
         for (i, (g, a)) in [("\u{f04ae}", "prev"), (if md.playing { "\u{f03e4}" } else { "\u{f040a}" }, "play"), ("\u{f04ad}", "next")].into_iter().enumerate() {
             let bx = cx + i as f32 * 36.0;
-            ui.hit(IRect::new(bx as i32, (y + 16.0) as i32, 32, 32), Act::Media(a));
+            ui.hit(IRect::new(bx as i32, (y + 18.0) as i32, 32, 32), Act::Media(a));
             let main = a == "play";
             let c = if main { th.fg } else { th.hover.alpha(ui.k) };
-            ui.rect(bx, y + 16.0, 32.0, 32.0, 16.0, c);
-            ui.glyph_center(g, 15.0, bx + 16.0, y + 32.0, if main { th.bg } else { th.fg });
+            ui.rect(bx, y + 18.0, 32.0, 32.0, 16.0, c);
+            ui.glyph_center(g, 15.0, bx + 16.0, y + 34.0, if main { th.bg } else { th.fg });
         }
-        let pos = if md.length_us > 0 {
-            let extra = if md.playing { md.at.map(|a| a.elapsed().as_micros() as i64).unwrap_or(0) } else { 0 };
-            ((md.position_us + extra) as f32 / md.length_us as f32).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        ui.rect(x + 66.0, y + 62.0, w - 82.0, 3.0, 1.5, th.fg.alpha(0.12));
-        ui.rect(x + 66.0, y + 62.0, (w - 82.0) * pos, 3.0, 1.5, th.fg);
+        let pos = if md.length_us > 0 { (now_us as f32 / md.length_us as f32).clamp(0.0, 1.0) } else { 0.0 };
+        let (bx, bw, by) = (tx, x + w - 16.0 - tx, y + 66.0);
+        if md.length_us > 0 {
+            let act = Act::Slider(Slider::Seek);
+            let key = crate::ui::key_of(&act);
+            let hot = ui.hover == key;
+            ui.hits.push(crate::ui::Hit { rect: IRect::new((bx - 6.0) as i32, (by - 8.0) as i32, (bw + 12.0) as i32, 20), act, key, track: Some((bx, bw, 1.0)) });
+            let th_h = if hot { 6.0 } else { 4.0 };
+            ui.rect(bx, by - th_h / 2.0, bw, th_h, th_h / 2.0, th.fg.alpha(0.12));
+            ui.rect(bx, by - th_h / 2.0, (bw * pos).max(th_h), th_h, th_h / 2.0, th.on);
+            if hot {
+                ui.rect(bx + bw * pos - 6.0, by - 6.0, 12.0, 12.0, 6.0, th.fg);
+            }
+            let ms = ui.txt(ui.size - 6.0, 400).tnum(true);
+            let fmt = |us: i64| { let s = (us / 1_000_000).max(0); format!("{}:{:02}", s / 60, s % 60) };
+            ui.text(&fmt(now_us), &ms, bx, by + 16.0, th.muted);
+            ui.text_right(&format!("-{}", fmt(md.length_us - now_us)), &ms, bx + bw, by + 16.0, th.muted);
+        }
+        if has_lyrics {
+            let ly = y + base;
+            ui.rect(x + 16.0, ly - 4.0, w - 32.0, 1.0, 0.0, th.fg.alpha(0.08));
+            let cur = li.map(|i| m.lyrics[i].1.as_str()).filter(|s| !s.trim().is_empty()).unwrap_or("\u{266a}");
+            let next = m.lyrics.get(li.map_or(0, |i| i + 1)).map(|l| l.1.as_str()).unwrap_or("");
+            let ls = ui.txt(ui.size - 2.0, 600);
+            let ns = ui.txt(ui.size - 4.0, 400);
+            ui.text_max(cur, &ls, x + 16.0, ly + 16.0, th.fg, w - 32.0);
+            ui.text_max(next, &ns, x + 16.0, ly + 36.0, th.muted.alpha(0.7), w - 32.0);
+        }
         ui.y = y + h + 8.0;
         let _ = now;
     }

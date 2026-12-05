@@ -253,7 +253,7 @@ impl Walls {
                     let paint = PixmapPaint { opacity: 0.9 * fade, quality: FilterQuality::Bilinear, ..PixmapPaint::default() };
                     pm.draw_pixmap(0, 0, o.as_ref(), &paint, Transform::from_row(k, 0.0, 0.0, k, x0, y0), None);
                 }
-            let bst = TextStyle::new("JetBrainsMono Nerd Font", 11.0 * sc.max(0.7), 700).tracking(1.2);
+            let bst = TextStyle::new("OpenMono", 11.0 * sc.max(0.7), 700).tracking(1.2);
             if video {
                 let lw = fonts.measure("LIVE", &bst) + 16.0;
                 let bx = x0 + cw - lw - 30.0 * sc;
@@ -279,7 +279,7 @@ impl Walls {
         let nw = fonts.measure(&name, &nst);
         fonts.draw(pm, &name, &nst, (w - nw) / 2.0, h / 2.0 + 262.0, th.fg.alpha(fade), None);
         let hint = "←→ wallpaper    ↑↓ / Tab world    Enter set    Esc close";
-        let hst = TextStyle::new("JetBrainsMono Nerd Font", 12.0, 400);
+        let hst = TextStyle::new("OpenMono", 12.0, 400);
         let hw = fonts.measure(hint, &hst);
         fonts.draw(pm, hint, &hst, (w - hw) / 2.0, h / 2.0 + 290.0, th.fg.alpha(0.6 * fade), None);
         self.dirty = false;

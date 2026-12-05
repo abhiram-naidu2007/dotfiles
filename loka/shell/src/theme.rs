@@ -48,8 +48,8 @@ impl World {
         let u = id == WorldId::Sumi;
         World {
             id,
-            display: if m { "JetBrainsMono Nerd Font" } else if k { "Ramaraja" } else if t { "Rounded Mplus 1c" } else { "Inter Tight" },
-            text: if m { "JetBrainsMono Nerd Font" } else if k { "Anek Telugu" } else if t { "Rounded Mplus 1c" } else { "Inter Tight" },
+            display: if m { "Paper Mono" } else if k { "Ramaraja" } else if t { "Rounded Mplus 1c" } else { "Inter Tight" },
+            text: if m { "Paper Mono" } else if k { "Anek Telugu" } else if t { "Rounded Mplus 1c" } else { "Inter Tight" },
             text_weight: if m { 500 } else if s || t || u { 700 } else { 600 },
             tracking: if m { 1.4 } else if s { 0.4 } else if u { 1.0 } else { 0.0 },
             pill_h: if t { 32.0 } else if s || u { 28.0 } else { 30.0 },

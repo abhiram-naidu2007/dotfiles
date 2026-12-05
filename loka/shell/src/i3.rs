@@ -165,12 +165,13 @@ impl I3 {
         out
     }
 
-    pub fn workspaces(&mut self) -> (Vec<i32>, i32) {
-        let Some(Value::Array(a)) = self.request(GET_WORKSPACES, "") else { return (Vec::new(), -1) };
+    pub fn workspaces(&mut self) -> (Vec<i32>, i32, Vec<i32>) {
+        let Some(Value::Array(a)) = self.request(GET_WORKSPACES, "") else { return (Vec::new(), -1, Vec::new()) };
         let num = |w: &Value| w["num"].as_i64().unwrap_or(-1) as i32;
         let mut nums: Vec<i32> = a.iter().map(num).collect();
         nums.sort_unstable();
-        (nums, a.iter().find(|w| w["focused"].as_bool() == Some(true)).map_or(-1, num))
+        let urgent = a.iter().filter(|w| w["urgent"].as_bool() == Some(true)).map(num).collect();
+        (nums, a.iter().find(|w| w["focused"].as_bool() == Some(true)).map_or(-1, num), urgent)
     }
 
     pub fn focus(&mut self) -> Focus {

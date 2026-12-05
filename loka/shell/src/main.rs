@@ -11,6 +11,7 @@ mod i3;
 mod icons;
 mod ipc;
 mod island;
+mod lyrics;
 mod menu;
 mod model;
 mod mpris;

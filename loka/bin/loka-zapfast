@@ -26,11 +26,11 @@ print("none", free, 0)
 place() {
     read -r state num count < <(where)
     [ "$state" = found ] || return 1
-    if [ "$count" -le 1 ]; then
+    if [ "$count" -le 1 ] && [ "$num" != -1 ]; then
         i3-msg -q '[class="^zapfast$"] focus'
     else
         free=$(i3-msg -t get_workspaces | python3 -I -c 'import json,sys;u={w["num"] for w in json.load(sys.stdin)};print(next(i for i in range(1,100) if i not in u))')
-        i3-msg -q "[class=\"^zapfast\$\"] move container to workspace number $free; workspace number $free"
+        i3-msg -q "[class=\"^zapfast\$\"] floating disable, move container to workspace number $free; workspace --no-auto-back-and-forth number $free"
     fi
 }
 place && exit 0
