@@ -73,3 +73,14 @@ on("Signal", {
     if ok then lualine.setup(lualine.get_config()) end
   end,
 })
+
+on("TermClose", {
+  name = "dashboard_exitmsg",
+  callback = function(ev)
+    vim.defer_fn(function()
+      if vim.api.nvim_buf_is_valid(ev.buf) and vim.bo[ev.buf].filetype == "snacks_dashboard" then
+        vim.api.nvim_buf_clear_namespace(ev.buf, vim.api.nvim_create_namespace("nvim.terminal.exitmsg"), 0, -1)
+      end
+    end, 50)
+  end,
+})

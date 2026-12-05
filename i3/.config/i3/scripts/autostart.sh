@@ -1,7 +1,6 @@
 #!/bin/bash
 systemctl --user import-environment DISPLAY XAUTHORITY PATH XDG_SESSION_TYPE XDG_CURRENT_DESKTOP
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null
-pkill -x polybar; pkill -x dunst; pkill -x nm-applet; pkill -x blueman-applet; pkill -f '/usr/bin/autotiling'
 pgrep -x picom >/dev/null && ! systemctl --user -q is-active picom.service && pkill -x picom
 pgrep -x loka >/dev/null && ! systemctl --user -q is-active loka.service && pkill -x loka
 systemctl --user restart picom.service loka.service

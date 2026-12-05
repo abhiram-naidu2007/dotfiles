@@ -80,7 +80,6 @@ local groups = {
   MiniIconsGrey = { fg = c.subtext }, MiniIconsOrange = { fg = c.accent2 }, MiniIconsPurple = { fg = c.magenta }, MiniIconsRed = { fg = c.red },
   MiniIconsYellow = { fg = c.yellow },
   OilDir = { fg = c.blue, bold = true }, OilFile = { fg = c.fg }, LazyNormal = { fg = c.fg, bg = c.mantle }, MasonNormal = { fg = c.fg, bg = c.mantle },
-  HardtimeHint = { fg = c.accent2 }, PrecognitionHighlight = { fg = c.surface2 },
   LspReferenceTarget = { bg = c.surface1 }, SnacksWords = { bg = c.surface1 },
 }
 for name, spec in pairs(groups) do

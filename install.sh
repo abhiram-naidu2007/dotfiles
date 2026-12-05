@@ -18,7 +18,7 @@ APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
           i3lock xss-lock imagemagick libnotify-bin x11-xserver-utils xinput
           pipewire-pulse wireplumber pavucontrol blueman arandr
           papirus-icon-theme gnome-themes-extra xsettingsd
-          exo-utils xfce4-settings xfce4-power-manager zenity numlockx neovim
+          exo-utils xfce4-settings xfce4-power-manager zenity numlockx
           zathura zathura-pdf-poppler zathura-djvu zathura-cb poppler-utils
           fzf bat eza zoxide chafa qalc jq golang-go
           rofi-dev libglib2.0-dev libcairo2-dev libx11-dev libxext-dev libgl-dev build-essential lazygit
@@ -27,6 +27,7 @@ APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
 # Not in apt: JetBrainsMono Nerd Font (bar and menu icons), OpenMono + OpenMono Nerd (~/.local/share/fonts/openmono, github.com/anomalyco/openmono), Paper Mono (~/.local/share/fonts/papermono, github.com/paper-design/paper-mono), ghostty, thorium, limusic AppImage, cargo (rustup.rs, for evry and loka),
 # typst (~/.local/bin), catppuccin-mocha-peach-cursors (~/.icons)
 DRY=0
+NVIM_VERSION=0.12.7
 
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
@@ -56,6 +57,11 @@ link() {
 }
 
 build() {
+  if ! nvim --version 2>/dev/null | head -1 | grep -q "v$NVIM_VERSION"; then
+    run mkdir -p "$HOME/.local/opt"
+    run sh -c "curl -fsSL https://github.com/neovim/neovim/releases/download/v$NVIM_VERSION/nvim-linux-x86_64.tar.gz | tar -xz -C \"$HOME/.local/opt\" && rm -rf \"$HOME/.local/opt/nvim-$NVIM_VERSION\" && mv \"$HOME/.local/opt/nvim-linux-x86_64\" \"$HOME/.local/opt/nvim-$NVIM_VERSION\""
+    run ln -sfn "$HOME/.local/opt/nvim-$NVIM_VERSION/bin/nvim" "$HOME/.local/bin/nvim"
+  fi
   run make -C "$DOT/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
   run make -C "$DOT/mochi" install     # ~/.local/bin/mochi
   run make -C "$DOT/mathwall" install  # ~/.local/bin/mathwall (live wallpaper)
