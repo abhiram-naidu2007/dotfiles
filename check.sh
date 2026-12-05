@@ -88,6 +88,14 @@ check_lua() {
     "$s" --check nvim/.config/nvim
 }
 
+check_size() {
+    local f big=0
+    while IFS= read -r f; do
+        [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1048576 ] && { echo "$f is over 1 MB: keep it out of git (or commit with --no-verify)"; big=1; }
+    done <<<"$staged"
+    return $big
+}
+
 budget() {
     local name=$1 limit=$2; shift 2
     local best=999999 t0 dt
@@ -120,5 +128,6 @@ touched '^systemd/' && stage systemd check_systemd
 touched '^nvim/.*\.lua$' && stage lua check_lua
 touched '^nvim/' && stage nvim check_nvim
 [ "$mode" = staged ] || stage speed check_speed
+[ "$mode" = staged ] && stage size check_size
 stage secrets check_secrets
 exit $fail
