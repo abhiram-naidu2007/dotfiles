@@ -80,5 +80,6 @@ case "${1:-doctor}" in
     log) git -C "$DOT" log --stat -${2:-10} ;;
     undo) [ -n "$2" ] || { echo "usage: dots undo <hash>"; exit 1; }; git -C "$DOT" revert --no-edit "$2" ;;
     check) exec "$DOT/check.sh" ;;
-    *) echo "dots [doctor|log [n]|undo <hash>|check]"; exit 1 ;;
+    e2e) exec make -C "$DOT" e2e ;;
+    *) echo "dots [doctor|log [n]|undo <hash>|check|e2e]"; exit 1 ;;
 esac

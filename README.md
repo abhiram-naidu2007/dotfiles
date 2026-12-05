@@ -234,7 +234,7 @@ Not in the repo: Pokémon sprites (`~/.local/share/pokemon-colorscripts`, fetche
 ## Notes
 
 - Something broke: `dots doctor` lists failing checks and dead services, the uncommitted edits and last commits in that area, and how to undo one (`dots undo <hash>`).
-- Check everything after edits: `make check` (also runs as the git pre-commit hook). Reload i3 with <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>C</kbd>.
+- Check everything after edits: `make check` (also runs as the git pre-commit hook). `make e2e` (or `dots e2e`, about 1 min) presses real keys in a hidden Neovim and a hidden i3 and fails when a key stops doing its job. Reload i3 with <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>C</kbd>.
 - Preview a palette without applying it: `theme/apply.py --check --world sakuga IMAGE`.
 - Roll back to XFCE: choose "Xfce Session" in SDDM; nothing there was modified.
 - `loka/scripts/`, `loka/sounds/` and `loka/card-outline.png` come from Panacea (MIT, see [`loka/LICENSE-panacea`](loka/LICENSE-panacea)).
