@@ -1,0 +1,12 @@
+# target: ~/.config/flow/themes/rice.toml
+name = "rice"
+text_dim = "{surface2}"
+text_muted = "{dim}"
+text_soft = "{subtext}"
+text_base = "{fg}"
+text_bright = "{fg}"
+text_pure = "{fg}"
+border = "{surface1}"
+accent = "{accent}"
+download = ["{brcyan}", "{cyan}", "{blue}", "{surface2}", "{surface1}"]
+upload = ["{bryellow}", "{yellow}", "{accent2}", "{magenta}", "{surface1}"]

@@ -96,6 +96,16 @@ check_size() {
     return $big
 }
 
+check_install() {
+    local tmp broken
+    tmp=$(mktemp -d)
+    HOME=$tmp ./install.sh link >/dev/null || { rm -rf "$tmp"; return 1; }
+    broken=$(find "$tmp" -xtype l)
+    git config core.hooksPath .githooks
+    rm -rf "$tmp"
+    [ -z "$broken" ] || { echo "broken links: $broken"; return 1; }
+}
+
 budget() {
     local name=$1 limit=$2; shift 2
     local best=999999 t0 dt
@@ -127,6 +137,7 @@ touched '^picom/' && stage picom check_picom
 touched '^systemd/' && stage systemd check_systemd
 touched '^nvim/.*\.lua$' && stage lua check_lua
 touched '^nvim/' && stage nvim check_nvim
+touched '^install\.sh$|^[a-z0-9]+/\.' && stage install check_install
 [ "$mode" = staged ] || stage speed check_speed
 [ "$mode" = staged ] && stage size check_size
 stage secrets check_secrets

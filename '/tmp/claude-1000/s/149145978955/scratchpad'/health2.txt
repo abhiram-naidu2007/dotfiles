@@ -1,0 +1,452 @@
+
+==============================================================================
+lazy:                                                                       ✅
+
+lazy.nvim ~
+- {lazy.nvim} version `11.17.5`
+- ✅ OK {git} `version 2.53.0`
+- ✅ OK no existing packages found by other package managers
+- ✅ OK packer_compiled.lua not found
+
+luarocks ~
+- checking `luarocks` installation
+- ✅ OK no plugins require `luarocks`, so you can ignore any warnings below
+- ✅ OK {luarocks} `/usr/bin/luarocks 3.8.0`
+- ✅ OK {lua5.1} `Lua 5.1.5  Copyright (C) 1994-2012 Lua.org, PUC-Rio`
+
+==============================================================================
+nvim-treesitter:                                                            ✅
+
+Requirements ~
+- ✅ OK Neovim was compiled with tree-sitter runtime ABI version 15 (required >=13).
+- ✅ OK tree-sitter-cli 0.27.2 (/home/abhiman/.local/bin/tree-sitter)
+- ✅ OK tar 1.35.0 (/usr/bin/tar)
+- ✅ OK curl 8.18.0 (/usr/bin/curl)
+  curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.10
+  Release-Date: 2026-01-07, security patched: 8.18.0-1ubuntu2.8
+  Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt pop3 pop3s rtmp rtsp scp sftp smb smbs smtp smtps telnet tftp ws wss
+  Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+
+OS Info ~
+- machine: x86_64
+- release: 7.0.0-44-generic
+- version: #44-Ubuntu SMP PREEMPT_DYNAMIC Fri Nov  6 02:38:04 UTC 2026
+- sysname: Linux
+
+Install directory for parsers and queries ~
+- /home/abhiman/.local/share/nvim/site
+- ✅ OK is writable.
+- ✅ OK is in runtimepath.
+
+Installed languages     H L F I J ~
+- bash                  ✓ ✓ ✓ ✓ ✓
+- c                     ✓ ✓ ✓ ✓ ✓
+- cpp                   ✓ ✓ ✓ ✓ ✓
+- css                   ✓ . ✓ ✓ ✓
+- diff                  ✓ . ✓ . ✓
+- ecma
+- fish                  ✓ ✓ ✓ ✓ ✓
+- gitcommit             ✓ . . . ✓
+- html                  ✓ ✓ ✓ ✓ ✓
+- html_tags
+- javascript            ✓ ✓ ✓ ✓ ✓
+- json                  ✓ ✓ ✓ ✓ ✓
+- jsx
+- lua                   ✓ ✓ ✓ ✓ ✓
+- luadoc                ✓ . . . .
+- markdown              ✓ . ✓ ✓ ✓
+- markdown_inline       ✓ . . . ✓
+- python                ✓ ✓ ✓ ✓ ✓
+- query                 ✓ ✓ ✓ ✓ ✓
+- regex                 ✓ . . . .
+- rust                  ✓ ✓ ✓ ✓ ✓
+- toml                  ✓ ✓ ✓ ✓ ✓
+- typescript            ✓ ✓ ✓ ✓ ✓
+- typst                 ✓ . ✓ ✓ ✓
+- vim                   ✓ ✓ ✓ . ✓
+- vimdoc                ✓ . . . ✓
+- yaml                  ✓ ✓ ✓ ✓ ✓
+
+  Legend: [H]ighlights, [L]ocals, [F]olds, [I]ndents, In[J]ections ~
+
+==============================================================================
+rustaceanvim:                                                               ✅
+
+Checking for Lua dependencies ~
+- ✅ OK [mfussenegger/nvim-dap](https://github.com/mfussenegger/nvim-dap) installed.
+
+Checking external dependencies ~
+- ✅ OK rust-analyzer: found rust-analyzer 0.3.3041-standalone
+- ✅ OK Cargo: found cargo 1.99.1 (5f94df478 2026-08-27)
+- ✅ OK rustc: found rustc 1.99.1 (58cf8f9c3 2026-10-13)
+- ✅ OK lldb: found lldb version 21.1.8
+
+Checking config ~
+- ✅ OK No errors found in config.
+
+Checking for conflicting plugins ~
+- ✅ OK No conflicting plugins detected.
+
+Checking for tree-sitter parser ~
+- ✅ OK tree-sitter parser for Rust detected.
+
+==============================================================================
+snacks:                                                             7 ⚠️  6 ❌
+
+Snacks ~
+- ✅ OK setup called
+
+Snacks.bigfile ~
+- ✅ OK setup {enabled}
+
+Snacks.dashboard ~
+- ✅ OK setup {enabled}
+- ❌ ERROR setup did not run
+
+Snacks.explorer ~
+- ✅ OK setup {enabled}
+- ✅ OK 'gio' `2.88.0`
+- ✅ OK System trash command found
+
+Snacks.image ~
+- ⚠️ WARNING setup {disabled}
+- ✅ OK 'ghostty' `Ghostty 1.3.0-dev+0000000`
+- ✅ OK 'magick' `Version: ImageMagick 7.1.2-18 Q16 x86_64 23822 https://imagemagick.org`
+- ✅ OK 'convert' `Version: ImageMagick 7.1.2-18 Q16 x86_64 23822 https://imagemagick.org`
+- ✅ OK Terminal Dimensions:
+  - {size}: `720` x `432` pixels
+  - {scale}: `1.12`
+  - {cell}: `9` x `18` pixels
+- ✅ OK Available Treesitter languages:
+    `css`, `html`, `javascript`, `markdown_inline`, `markdown`, `typst`
+- ⚠️ WARNING Missing Treesitter languages:
+    `latex`, `norg`, `scss`, `svelte`, `tsx`, `vue`
+- ⚠️ WARNING Image rendering in docs with missing treesitter parsers won't work
+- ✅ OK 'gs' `10.06.0`
+- ✅ OK PDF files are supported
+- ❌ ERROR None of the tools found: 'tectonic', 'pdflatex'
+- ⚠️ WARNING `tectonic` or `pdflatex` is required to render LaTeX math expressions
+- ❌ ERROR Tool not found: 'mmdc'
+- ⚠️ WARNING `mmdc` is required to render Mermaid diagrams
+- ❌ ERROR your terminal does not support the kitty graphics protocol
+- supported terminals: `kitty`, `wezterm`, `ghostty`
+
+Snacks.input ~
+- ✅ OK setup {enabled}
+- ❌ ERROR `vim.ui.input` is not set to `Snacks.input`
+
+Snacks.lazygit ~
+- ✅ OK {lazygit} installed
+
+Snacks.notifier ~
+- ✅ OK setup {enabled}
+- ✅ OK is ready
+
+Snacks.picker ~
+- ✅ OK setup {enabled}
+- ❌ ERROR `vim.ui.select` is not set to `Snacks.picker.select`
+- ✅ OK Available Treesitter languages:
+    `regex`
+- ✅ OK 'git' `git version 2.53.0`
+- ✅ OK 'rg' `ripgrep 15.1.0`
+- ✅ OK `Snacks.picker.grep()` is available
+- ✅ OK 'fd' `fdfind 10.3.0`
+- ✅ OK 'fdfind' `fdfind 10.3.0`
+- ✅ OK `Snacks.picker.files()` is available
+- ✅ OK `Snacks.picker.explorer()` is available
+- ⚠️ WARNING `SQLite3` is not available. Frecency and history will be stored in a file instead.
+
+Snacks.quickfile ~
+- ✅ OK setup {enabled}
+
+Snacks.scope ~
+- ✅ OK setup {enabled}
+
+Snacks.scroll ~
+- ⚠️ WARNING setup {disabled}
+
+Snacks.statuscolumn ~
+- ✅ OK setup {enabled}
+
+Snacks.terminal ~
+- ✅ OK shell configured
+  - `vim.o.shell`: /bin/bash
+  - `parsed`: { "/bin/bash" }
+
+Snacks.toggle ~
+- ✅ OK {which-key} is installed
+
+Snacks.words ~
+- ✅ OK setup {enabled}
+
+==============================================================================
+vim.deprecated:                                                             ✅
+
+- ✅ OK No deprecated functions detected
+
+==============================================================================
+vim.health:                                                                 ✅
+
+System Info ~
+- ✅ OK Up to date (0.12.7)
+- Nvim version: `v0.12.7` 
+- Operating system: Linux 7.0.0-44-generic
+- Terminal: ghostty 1.3.0-dev+0000000
+- $TERM: xterm-ghostty
+
+Configuration ~
+- ✅ OK no issues found
+
+Runtime ~
+- ✅ OK $VIMRUNTIME: /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime
+
+Performance ~
+- ✅ OK Build type: Release
+
+Remote Plugins ~
+- ✅ OK Up to date
+
+Terminal ~
+- key_backspace (kbs) terminfo entry: `key_backspace=\177`
+- key_dc (kdch1) terminfo entry: `key_dc=\E[3~`
+- $TERM_PROGRAM="ghostty"
+- $COLORTERM="truecolor"
+
+External Tools ~
+- ✅ OK ripgrep 15.1.0 (/usr/bin/rg)
+- ✅ OK vim.ui.open: handler found (xdg-open)
+- ✅ OK git version 2.53.0 (/usr/bin/git)
+- ✅ OK curl 8.18.0 (/usr/bin/curl)
+  curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.10
+  Release-Date: 2026-01-07, security patched: 8.18.0-1ubuntu2.8
+  Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt pop3 pop3s rtmp rtsp scp sftp smb smbs smtp smtps telnet tftp ws wss
+  Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+
+==============================================================================
+vim.lsp:                                                                    ✅
+
+- LSP log level : WARN
+- Log path: /home/abhiman/.local/state/nvim/lsp.log
+- Log size: 253 KB
+
+vim.lsp: Active Features ~
+
+vim.lsp: Active Clients ~
+- No active clients
+
+vim.lsp: Enabled Configurations ~
+
+vim.lsp: File Watcher ~
+- file watching "(workspace/didChangeWatchedFiles)" disabled on all clients
+
+vim.lsp: Position Encodings ~
+- No active clients
+
+==============================================================================
+vim.pack:                                                                   ✅
+
+vim.pack: basics ~
+- ✅ OK `vim.pack` is not used
+
+==============================================================================
+vim.provider:                                                               ✅
+
+Clipboard (optional) ~
+- ✅ OK Clipboard tool found: xsel
+
+Node.js provider (optional) ~
+- Disabled (loaded_node_provider=0).
+
+Perl provider (optional) ~
+- Disabled (loaded_perl_provider=0).
+
+Python 3 provider (optional) ~
+- Disabled (loaded_python3_provider=0).
+
+Ruby provider (optional) ~
+- Disabled (loaded_ruby_provider=0).
+
+==============================================================================
+vim.treesitter:                                                             ✅
+
+Treesitter features ~
+- Treesitter ABI support: min 13, max 15
+- WASM parser support: false
+
+Treesitter parsers ~
+- ✅ OK Parser: bash                      ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/bash.so
+- ✅ OK Parser: c                         ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/c.so
+- ✅ OK Parser: c                    (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/c.so
+- ✅ OK Parser: cpp                       ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/cpp.so
+- ✅ OK Parser: css                       ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/css.so
+- ✅ OK Parser: diff                      ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/diff.so
+- ✅ OK Parser: fish                      ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/fish.so
+- ✅ OK Parser: gitcommit                 ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/gitcommit.so
+- ✅ OK Parser: html                      ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/html.so
+- ✅ OK Parser: javascript                ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/javascript.so
+- ✅ OK Parser: json                      ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/json.so
+- ✅ OK Parser: lua                       ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/lua.so
+- ✅ OK Parser: lua                  (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/lua.so
+- ✅ OK Parser: luadoc                    ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/luadoc.so
+- ✅ OK Parser: markdown                  ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/markdown.so
+- ✅ OK Parser: markdown             (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/markdown.so
+- ✅ OK Parser: markdown_inline           ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/markdown_inline.so
+- ✅ OK Parser: markdown_inline      (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/markdown_inline.so
+- ✅ OK Parser: python                    ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/python.so
+- ✅ OK Parser: query                     ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/query.so
+- ✅ OK Parser: query                (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/query.so
+- ✅ OK Parser: regex                     ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/regex.so
+- ✅ OK Parser: rust                      ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/rust.so
+- ✅ OK Parser: toml                      ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/toml.so
+- ✅ OK Parser: typescript                ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/typescript.so
+- ✅ OK Parser: typst                     ABI: 14, path: /home/abhiman/.local/share/nvim/site/parser/typst.so
+- ✅ OK Parser: vim                       ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/vim.so
+- ✅ OK Parser: vim                  (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/vim.so
+- ✅ OK Parser: vimdoc                    ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/vimdoc.so
+- ✅ OK Parser: vimdoc               (not loaded), path: /home/abhiman/.local/opt/nvim-0.12.7/lib/nvim/parser/vimdoc.so
+- ✅ OK Parser: yaml                      ABI: 15, path: /home/abhiman/.local/share/nvim/site/parser/yaml.so
+
+Treesitter queries ~
+- ✅ OK bash            folds           /home/abhiman/.local/share/nvim/site/queries/bash
+- ✅ OK bash            highlights      /home/abhiman/.local/share/nvim/site/queries/bash
+- ✅ OK bash            indents         /home/abhiman/.local/share/nvim/site/queries/bash
+- ✅ OK bash            injections      /home/abhiman/.local/share/nvim/site/queries/bash
+- ✅ OK bash            locals          /home/abhiman/.local/share/nvim/site/queries/bash
+- ✅ OK c               folds           /home/abhiman/.local/share/nvim/site/queries/c
+- ✅ OK c               folds           /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/c
+- ✅ OK c               highlights      /home/abhiman/.local/share/nvim/site/queries/c
+- ✅ OK c               highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/c
+- ✅ OK c               indents         /home/abhiman/.local/share/nvim/site/queries/c
+- ✅ OK c               injections      /home/abhiman/.local/share/nvim/site/queries/c
+- ✅ OK c               injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/c
+- ✅ OK c               locals          /home/abhiman/.local/share/nvim/site/queries/c
+- ✅ OK cpp             folds           /home/abhiman/.local/share/nvim/site/queries/cpp
+- ✅ OK cpp             highlights      /home/abhiman/.local/share/nvim/site/queries/cpp
+- ✅ OK cpp             indents         /home/abhiman/.local/share/nvim/site/queries/cpp
+- ✅ OK cpp             injections      /home/abhiman/.local/share/nvim/site/queries/cpp
+- ✅ OK cpp             locals          /home/abhiman/.local/share/nvim/site/queries/cpp
+- ✅ OK css             folds           /home/abhiman/.local/share/nvim/site/queries/css
+- ✅ OK css             highlights      /home/abhiman/.local/share/nvim/site/queries/css
+- ✅ OK css             images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/css
+- ✅ OK css             indents         /home/abhiman/.local/share/nvim/site/queries/css
+- ✅ OK css             injections      /home/abhiman/.local/share/nvim/site/queries/css
+- ✅ OK diff            folds           /home/abhiman/.local/share/nvim/site/queries/diff
+- ✅ OK diff            highlights      /home/abhiman/.local/share/nvim/site/queries/diff
+- ✅ OK diff            injections      /home/abhiman/.local/share/nvim/site/queries/diff
+- ✅ OK ecma            folds           /home/abhiman/.local/share/nvim/site/queries/ecma
+- ✅ OK ecma            highlights      /home/abhiman/.local/share/nvim/site/queries/ecma
+- ✅ OK ecma            indents         /home/abhiman/.local/share/nvim/site/queries/ecma
+- ✅ OK ecma            injections      /home/abhiman/.local/share/nvim/site/queries/ecma
+- ✅ OK ecma            locals          /home/abhiman/.local/share/nvim/site/queries/ecma
+- ✅ OK fish            folds           /home/abhiman/.local/share/nvim/site/queries/fish
+- ✅ OK fish            highlights      /home/abhiman/.local/share/nvim/site/queries/fish
+- ✅ OK fish            indents         /home/abhiman/.local/share/nvim/site/queries/fish
+- ✅ OK fish            injections      /home/abhiman/.local/share/nvim/site/queries/fish
+- ✅ OK fish            locals          /home/abhiman/.local/share/nvim/site/queries/fish
+- ✅ OK gitcommit       highlights      /home/abhiman/.local/share/nvim/site/queries/gitcommit
+- ✅ OK gitcommit       injections      /home/abhiman/.local/share/nvim/site/queries/gitcommit
+- ✅ OK html            folds           /home/abhiman/.local/share/nvim/site/queries/html
+- ✅ OK html            highlights      /home/abhiman/.local/share/nvim/site/queries/html
+- ✅ OK html            images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/html
+- ✅ OK html            indents         /home/abhiman/.local/share/nvim/site/queries/html
+- ✅ OK html            injections      /home/abhiman/.local/share/nvim/site/queries/html
+- ✅ OK html            locals          /home/abhiman/.local/share/nvim/site/queries/html
+- ✅ OK html_tags       highlights      /home/abhiman/.local/share/nvim/site/queries/html_tags
+- ✅ OK html_tags       indents         /home/abhiman/.local/share/nvim/site/queries/html_tags
+- ✅ OK html_tags       injections      /home/abhiman/.local/share/nvim/site/queries/html_tags
+- ✅ OK javascript      folds           /home/abhiman/.local/share/nvim/site/queries/javascript
+- ✅ OK javascript      highlights      /home/abhiman/.local/share/nvim/site/queries/javascript
+- ✅ OK javascript      images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/javascript
+- ✅ OK javascript      indents         /home/abhiman/.local/share/nvim/site/queries/javascript
+- ✅ OK javascript      injections      /home/abhiman/.local/share/nvim/site/queries/javascript
+- ✅ OK javascript      locals          /home/abhiman/.local/share/nvim/site/queries/javascript
+- ✅ OK json            folds           /home/abhiman/.local/share/nvim/site/queries/json
+- ✅ OK json            highlights      /home/abhiman/.local/share/nvim/site/queries/json
+- ✅ OK json            indents         /home/abhiman/.local/share/nvim/site/queries/json
+- ✅ OK json            injections      /home/abhiman/.local/share/nvim/site/queries/json
+- ✅ OK json            locals          /home/abhiman/.local/share/nvim/site/queries/json
+- ✅ OK jsx             folds           /home/abhiman/.local/share/nvim/site/queries/jsx
+- ✅ OK jsx             highlights      /home/abhiman/.local/share/nvim/site/queries/jsx
+- ✅ OK jsx             indents         /home/abhiman/.local/share/nvim/site/queries/jsx
+- ✅ OK jsx             injections      /home/abhiman/.local/share/nvim/site/queries/jsx
+- ✅ OK latex           images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/latex
+- ✅ OK lua             folds           /home/abhiman/.local/share/nvim/site/queries/lua
+- ✅ OK lua             folds           /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/lua
+- ✅ OK lua             highlights      /home/abhiman/.local/share/nvim/site/queries/lua
+- ✅ OK lua             highlights      /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/lua
+- ✅ OK lua             highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/lua
+- ✅ OK lua             indents         /home/abhiman/.local/share/nvim/site/queries/lua
+- ✅ OK lua             injections      /home/abhiman/.local/share/nvim/site/queries/lua
+- ✅ OK lua             injections      /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/lua
+- ✅ OK lua             injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/lua
+- ✅ OK lua             locals          /home/abhiman/.local/share/nvim/site/queries/lua
+- ✅ OK luadoc          highlights      /home/abhiman/.local/share/nvim/site/queries/luadoc
+- ✅ OK markdown        folds           /home/abhiman/.local/share/nvim/site/queries/markdown
+- ✅ OK markdown        folds           /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/markdown
+- ✅ OK markdown        highlights      /home/abhiman/.local/share/nvim/site/queries/markdown
+- ✅ OK markdown        highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/markdown
+- ✅ OK markdown        images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/markdown
+- ✅ OK markdown        indents         /home/abhiman/.local/share/nvim/site/queries/markdown
+- ✅ OK markdown        injections      /home/abhiman/.local/share/nvim/site/queries/markdown
+- ✅ OK markdown        injections      /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/markdown
+- ✅ OK markdown        injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/markdown
+- ✅ OK markdown_inline highlights      /home/abhiman/.local/share/nvim/site/queries/markdown_inline
+- ✅ OK markdown_inline highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/markdown_inline
+- ✅ OK markdown_inline images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/markdown_inline
+- ✅ OK markdown_inline injections      /home/abhiman/.local/share/nvim/site/queries/markdown_inline
+- ✅ OK markdown_inline injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/markdown_inline
+- ✅ OK norg            images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/norg
+- ✅ OK python          folds           /home/abhiman/.local/share/nvim/site/queries/python
+- ✅ OK python          highlights      /home/abhiman/.local/share/nvim/site/queries/python
+- ✅ OK python          indents         /home/abhiman/.local/share/nvim/site/queries/python
+- ✅ OK python          injections      /home/abhiman/.local/share/nvim/site/queries/python
+- ✅ OK python          locals          /home/abhiman/.local/share/nvim/site/queries/python
+- ✅ OK query           folds           /home/abhiman/.local/share/nvim/site/queries/query
+- ✅ OK query           folds           /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/query
+- ✅ OK query           highlights      /home/abhiman/.local/share/nvim/site/queries/query
+- ✅ OK query           highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/query
+- ✅ OK query           indents         /home/abhiman/.local/share/nvim/site/queries/query
+- ✅ OK query           injections      /home/abhiman/.local/share/nvim/site/queries/query
+- ✅ OK query           locals          /home/abhiman/.local/share/nvim/site/queries/query
+- ✅ OK regex           highlights      /home/abhiman/.local/share/nvim/site/queries/regex
+- ✅ OK rust            folds           /home/abhiman/.local/share/nvim/site/queries/rust
+- ✅ OK rust            highlights      /home/abhiman/.local/share/nvim/site/queries/rust
+- ✅ OK rust            indents         /home/abhiman/.local/share/nvim/site/queries/rust
+- ✅ OK rust            injections      /home/abhiman/.local/share/nvim/site/queries/rust
+- ✅ OK rust            locals          /home/abhiman/.local/share/nvim/site/queries/rust
+- ✅ OK scss            images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/scss
+- ✅ OK svelte          images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/svelte
+- ✅ OK toml            folds           /home/abhiman/.local/share/nvim/site/queries/toml
+- ✅ OK toml            highlights      /home/abhiman/.local/share/nvim/site/queries/toml
+- ✅ OK toml            indents         /home/abhiman/.local/share/nvim/site/queries/toml
+- ✅ OK toml            injections      /home/abhiman/.local/share/nvim/site/queries/toml
+- ✅ OK toml            locals          /home/abhiman/.local/share/nvim/site/queries/toml
+- ✅ OK tsx             images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/tsx
+- ✅ OK typescript      folds           /home/abhiman/.local/share/nvim/site/queries/typescript
+- ✅ OK typescript      highlights      /home/abhiman/.local/share/nvim/site/queries/typescript
+- ✅ OK typescript      indents         /home/abhiman/.local/share/nvim/site/queries/typescript
+- ✅ OK typescript      injections      /home/abhiman/.local/share/nvim/site/queries/typescript
+- ✅ OK typescript      locals          /home/abhiman/.local/share/nvim/site/queries/typescript
+- ✅ OK typst           folds           /home/abhiman/.local/share/nvim/site/queries/typst
+- ✅ OK typst           highlights      /home/abhiman/.local/share/nvim/site/queries/typst
+- ✅ OK typst           images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/typst
+- ✅ OK typst           indents         /home/abhiman/.local/share/nvim/site/queries/typst
+- ✅ OK typst           injections      /home/abhiman/.local/share/nvim/site/queries/typst
+- ✅ OK vim             folds           /home/abhiman/.local/share/nvim/site/queries/vim
+- ✅ OK vim             folds           /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/vim
+- ✅ OK vim             highlights      /home/abhiman/.local/share/nvim/site/queries/vim
+- ✅ OK vim             highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/vim
+- ✅ OK vim             injections      /home/abhiman/.local/share/nvim/site/queries/vim
+- ✅ OK vim             injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/vim
+- ✅ OK vim             locals          /home/abhiman/.local/share/nvim/site/queries/vim
+- ✅ OK vimdoc          highlights      /home/abhiman/.local/share/nvim/site/queries/vimdoc
+- ✅ OK vimdoc          highlights      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/vimdoc
+- ✅ OK vimdoc          injections      /home/abhiman/.local/share/nvim/site/queries/vimdoc
+- ✅ OK vimdoc          injections      /home/abhiman/.local/opt/nvim-0.12.7/share/nvim/runtime/queries/vimdoc
+- ✅ OK vue             images          /home/abhiman/.local/share/nvim/lazy/snacks.nvim/queries/vue
+- ✅ OK yaml            folds           /home/abhiman/.local/share/nvim/site/queries/yaml
+- ✅ OK yaml            highlights      /home/abhiman/.local/share/nvim/site/queries/yaml
+- ✅ OK yaml            indents         /home/abhiman/.local/share/nvim/site/queries/yaml
+- ✅ OK yaml            injections      /home/abhiman/.local/share/nvim/site/queries/yaml
+- ✅ OK yaml            locals          /home/abhiman/.local/share/nvim/site/queries/yaml
+

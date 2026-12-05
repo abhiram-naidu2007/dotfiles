@@ -11,7 +11,7 @@
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$DOT/lockscreen/lock.sh"
-STOW_PKGS=(i3 rofi picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux)
+STOW_PKGS=(i3 rofi picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux flow)
 APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
           policykit-1-gnome brightnessctl playerctl maim slop xdotool ffmpeg obs-studio xclip xfce4-clipman network-manager-gnome
           btop tty-clock ncal fastfetch cava gawk
@@ -20,7 +20,7 @@ APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
           papirus-icon-theme gnome-themes-extra xsettingsd
           exo-utils xfce4-settings xfce4-power-manager zenity numlockx neovim
           zathura zathura-pdf-poppler zathura-djvu zathura-cb poppler-utils
-          fzf bat eza zoxide chafa qalc jq
+          fzf bat eza zoxide chafa qalc jq golang-go
           rofi-dev libglib2.0-dev libcairo2-dev libx11-dev libxext-dev libgl-dev build-essential lazygit
           python3-numpy python3-pil python3-cairo python3-venv
           fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji)
@@ -52,6 +52,7 @@ link() {
   # loka helpers are plain scripts, linked one by one
   run mkdir -p "$HOME/.local/bin"
   for f in "$DOT"/loka/bin/*; do run ln -sfn "$f" "$HOME/.local/bin/$(basename "$f")"; done
+  run git -C "$DOT" config core.hooksPath .githooks
 }
 
 build() {
@@ -61,6 +62,9 @@ build() {
   run make -C "$DOT/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)
   run "$HOME/.local/bin/evry" index
   command -v sesh >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/joshmedeski/sesh/v2@latest
+  command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@latest
+  command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@latest
+  command -v shellcheck >/dev/null || run uv tool install shellcheck-py
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
