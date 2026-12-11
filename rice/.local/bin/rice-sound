@@ -3,7 +3,9 @@
 
   rice-sound list                  each event, what it wants, and which file plays it
   rice-sound rank EVENT FILE...    score candidate files for an event, best first
-  rice-sound import EVENT FILE     fit FILE and use it for EVENT
+  rice-sound import EVENT FILE [--pitch N]
+                                   fit FILE (N semitones up or down) and use it for EVENT;
+                                   for tick it also makes the volume scale vol0..vol10
   rice-sound reset EVENT|all       back to the built-in sound
   rice-sound play EVENT            hear it (through loka's own player)
 
@@ -71,13 +73,29 @@ def level(x, db):
     return x * (10 ** (-3 / 20) / peak if peak > 10 ** (-3 / 20) else 1)
 
 
+# the volume scale: semitones from the imported tick, D major pentatonic steps, vol5 = as is
+SCALE = [-12, -10, -8, -5, -3, 0, 2, 4, 7, 9, 12]
+
+
+def shift(x, semitones):
+    """Play x faster or slower: higher and shorter, or lower and longer (a short UI sound
+    keeps its character; this is what a sampler does)."""
+    if not semitones:
+        return x
+    r = 2 ** (semitones / 12)
+    idx = np.arange(0, len(x) - 1, r)
+    return np.interp(idx, np.arange(len(x)), x)
+
+
 def fit(x, event):
     db, _, longest, _, _ = EVENTS[event]
     x = trim(x)
     n = int(longest / 1000 * RATE)
-    if len(x) > n:
+    cut = len(x) > n
+    if cut:
         x = x[:n].copy()
-    k = min(len(x) // 3, int(0.015 * RATE))
+    # a cut tail fades over 60 ms so it sounds like a decay, a whole sound over 15 ms
+    k = min(len(x) // 3, int((0.06 if cut else 0.015) * RATE))
     x[-k:] *= np.linspace(1, 0, k) ** 2
     return level(x - x.mean(), db)
 
@@ -176,16 +194,24 @@ def main(a):
         if "--json" in a:
             print(json.dumps([{"score": s, "file": f, **m} for s, f, m in rows]))
         return 0
-    if cmd == "import" and len(a) == 3:
+    if cmd == "import" and len(a) in (3, 5) and (len(a) == 3 or a[3] == "--pitch"):
         need(a[1])
-        write(OWN / f"{a[1]}.wav", fit(decode(a[2]), a[1]))
+        pitch = float(a[4]) if len(a) == 5 else 0.0
+        raw = shift(trim(decode(a[2])), pitch)
+        write(OWN / f"{a[1]}.wav", fit(raw, a[1]))
+        if a[1] == "tick":
+            for i, st in enumerate(SCALE):
+                write(OWN / f"vol{i}.wav", fit(shift(raw, st), "tick"))
         loka("sounds")
-        print(f"{a[1]}: now {Path(a[2]).name}")
+        print(f"{a[1]}: now {Path(a[2]).name}" + (f", {pitch:+g} semitones" if pitch else ""))
         return 0
     if cmd == "reset" and len(a) == 2:
         for e in EVENTS if a[1] == "all" else [a[1]]:
             need(e)
             (OWN / f"{e}.wav").unlink(missing_ok=True)
+            if e == "tick":
+                for i in range(len(SCALE)):
+                    (OWN / f"vol{i}.wav").unlink(missing_ok=True)
         loka("sounds")
         return 0
     if cmd == "play" and len(a) == 2:

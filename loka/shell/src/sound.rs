@@ -170,6 +170,12 @@ impl Conn {
         Ok(())
     }
 
+    fn remove(&mut self, name: &str) -> Res<()> {
+        self.send(&Command::RemoveSample(CString::new(name)?))?;
+        self.reply()?;
+        Ok(())
+    }
+
     fn play(&mut self, name: &str) -> Res<()> {
         self.send(&Command::PlaySample(protocol::PlaySampleParams {
             sink_index: None,
@@ -208,8 +214,9 @@ pub fn files(event: &str) -> Vec<PathBuf> {
 
 fn events() -> Vec<String> {
     let mut v: Vec<String> = NAMES.iter().map(|n| (*n).to_owned()).collect();
-    // your own tick replaces the whole scale
-    if !own_dir().join("tick.wav").is_file() {
+    // your own tick replaces the built-in scale, unless you have a scale of your own too
+    // (rice-sound import tick makes one: vol0..vol10 from your tick)
+    if !own_dir().join("tick.wav").is_file() || own_dir().join("vol5.wav").is_file() {
         v.extend((0..=10).map(|i| format!("vol{i}")));
     }
     v
@@ -307,7 +314,15 @@ fn worker(rx: Receiver<Req>) {
     while let Ok(r) = rx.recv() {
         match r {
             Req::Reload => {
-                p.conn = None;
+                // take the old samples out of the server first: a sound that now has fewer
+                // takes (your own file instead of three built-in ones) leaves none behind
+                if let Some((mut c, table)) = p.conn.take() {
+                    for (names, _) in table.values() {
+                        for n in names {
+                            let _ = c.remove(n);
+                        }
+                    }
+                }
                 p.ensure();
             }
             Req::Play(name, step) => p.play(name, step),
