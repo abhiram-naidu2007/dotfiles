@@ -38,6 +38,7 @@ git clone <this repo> ~/dotfiles && cd ~/dotfiles
 ./install.sh --dry-run all                          # print what would happen
 ./install.sh packages link build extras theme user  # the desktop
 ./install.sh system                                 # optional: SDDM login theme
+./install.sh memory                                 # optional: zram swap, no more frozen desktop
 ```
 
 Each step is idempotent. `link` moves any clashing file to `.backup/<date>/` first. To undo a package: `stow -D -t ~ <pkg>`. Every download is pinned: Neovim by SHA-256, ble.sh and the sprites by commit, Go and Python tools by version; a mismatch stops the install.
@@ -54,6 +55,7 @@ Each step is idempotent. `link` moves any clashing file to `.backup/<date>/` fir
 | `theme` | generates every colour file from the current wallpaper |
 | `user` | default apps, the evry index timer, lock hooks, Thorium flags |
 | `system` | SDDM with the Dog Samurai theme (sudo) |
+| `memory` | compressed swap in RAM (zram, zstd, up to 8 GB), swap tuned for it, and the kernel's thrashing protection: under memory pressure the biggest job is stopped instead of the desktop freezing. Files in `memory/` (sudo) |
 
 Not in apt: JetBrainsMono Nerd Font, ghostty, Thorium, the limusic AppImage, cargo (rustup.rs), typst, the catppuccin cursor.
 
@@ -183,6 +185,8 @@ Change any of them in `~/.config/hop/hop.conf`, one `NAME COMMAND` per line (`no
 | `hop pick` | colour picker: the pixel's hex goes to the clipboard |
 | `hop spaces` | Mission Control: digits go, <kbd>Shift</kbd>+digit takes the window, <kbd>n</kbd> new space |
 | `glyph` | emoji (from Python's Unicode tables), symbols, kaomoji, snippets with `{date}` `{clipboard}` |
+| `plumb` | <kbd>Super</kbd><kbd>Shift</kbd><kbd>Enter</kbd>: the selected text goes where it belongs (after Plan 9's plumber). `file:42` opens Neovim at that line, a URL the browser, a DOI or arXiv id the paper, `5 km to mi` the answer, `#ff8800` its rgb/hsl, `ls(1)` the man page. <kbd>Ctrl</kbd> instead of <kbd>Shift</kbd> lists every choice. A script or `.desktop` file is shown, never run |
+| `jail -- CMD` | runs a program that reads files you did not make so it sees only what you give it (`--read`, `--write`), with no network, X, D-Bus or sudo. Landlock and seccomp, no root. Quick Look runs ffmpeg, pdftoppm, ImageMagick and `file` in it |
 | `ql FILE` | Quick Look: pictures, PDF pages, video frames, audio waveform, code, folders. <kbd>Ctrl</kbd> <kbd>I</kbd> in the Files tab |
 | `loka msg focus [MIN]` | focus session; right-click its pill to stop |
 

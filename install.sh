@@ -7,7 +7,8 @@
 #   theme     generate colours from the current wallpaper
 #   user      default apps, the evry index timer, lock hooks, XFCE keybinding (no sudo)
 #   system    SDDM + Dog Samurai theme, keyd (Caps Lock and the Right Alt layer)   (sudo)
-#   all       packages link build extras theme user system
+#   memory    zram swap, swap tuning, thrashing protection: no more frozen desktop   (sudo)
+#   all       packages link build extras theme user system memory
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$DOT/lockscreen/lock.sh"
@@ -179,12 +180,27 @@ system() {
   run sudo systemctl restart keyd
 }
 
+# Compressed swap in RAM and thrashing protection, from memory/ (each file says what it does).
+# Undo: sudo rm /etc/systemd/zram-generator.conf /etc/sysctl.d/99-rice-memory.conf
+#       /etc/tmpfiles.d/rice-mglru.conf, then reboot.
+memory() {
+  run sudo apt-get install -y systemd-zram-generator
+  run sudo install -Dm644 "$DOT/memory/zram-generator.conf" /etc/systemd/zram-generator.conf
+  run sudo install -Dm644 "$DOT/memory/99-rice-memory.conf" /etc/sysctl.d/99-rice-memory.conf
+  run sudo install -Dm644 "$DOT/memory/mglru.conf" /etc/tmpfiles.d/rice-mglru.conf
+  run sudo systemctl daemon-reload
+  run sudo systemctl restart systemd-zram-setup@zram0.service
+  run sudo sysctl -p /etc/sysctl.d/99-rice-memory.conf
+  run sudo systemd-tmpfiles --create /etc/tmpfiles.d/rice-mglru.conf
+  [ "$DRY" = 1 ] || swapon --show
+}
+
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
 [ $# -eq 0 ] && { sed -n '2,10p' "$0"; exit 1; }
 for step in "$@"; do
   case "$step" in
-    packages|link|build|extras|theme|user|system) "$step" ;;
-    all) packages; link; build; extras; theme; user; system ;;
+    packages|link|build|extras|theme|user|system|memory) "$step" ;;
+    all) packages; link; build; extras; theme; user; system; memory ;;
     *) echo "unknown step: $step"; exit 1 ;;
   esac
 done

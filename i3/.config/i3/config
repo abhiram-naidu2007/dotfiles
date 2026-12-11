@@ -52,6 +52,10 @@ bindsym $mod+Control+Down exec --no-startup-id hop desktop
 bindsym $mod+Control+j exec --no-startup-id hop desktop
 ## glyph picker: emoji, symbols (⌘ ⌥ → ∑ ‰), kaomoji, your snippets; Enter types it, Shift+Enter copies
 bindsym $mod+period exec --no-startup-id glyph
+## plumb: send the selected text where it belongs (file:line to Neovim, URL, DOI, sum, colour, man page);
+## with Ctrl, choose where from a menu
+bindsym $mod+Shift+Return exec --no-startup-id plumb
+bindsym $mod+Control+Return exec --no-startup-id plumb --menu
 ## focus: 25 minutes of quiet (notifications held, countdown in the bar, a chime at the end); again to stop
 bindsym $mod+Mod1+f exec --no-startup-id ~/.local/bin/loka msg focus
 ## scratchpad: show parked windows one by one / park this window (; on the home row)

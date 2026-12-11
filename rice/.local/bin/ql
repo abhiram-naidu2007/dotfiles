@@ -15,6 +15,11 @@
 In the window: Space, Esc or q close it, Enter opens the file with its usual program,
 Left/Right go through pages, +/- zoom, c copies the path.
 Previews are drawn as pictures and kept in ~/.cache/ql, so a second look is instant.
+
+The programs that read the file (file, ffmpeg, pdftoppm, ImageMagick) run in `jail`: they see
+only that file and the preview's own folder, and cannot open a socket. A picture is redrawn by
+ImageMagick in the jail before feh shows it, so feh never decodes a downloaded file itself.
+Without jail, only text, folders and what Python reads itself are previewed.
 """
 import hashlib
 import json
@@ -23,7 +28,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -63,6 +67,25 @@ def run(*cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
+_here = Path(__file__).resolve().with_name("jail")
+JAIL = str(_here) if _here.exists() else shutil.which("jail")
+
+
+def parse(path, *cmd, out=None, timeout=60):
+    """Run a program that reads the file being previewed, jailed: it sees that file, `out` and the
+    system's own files, and nothing else; no sockets; killed after `timeout` s. No jail, no run."""
+    if not JAIL:
+        return subprocess.CompletedProcess(cmd, 126, "", "jail is missing")
+    pre = [JAIL, "--fonts", "--read", str(path)] + (["--write", str(out)] if out else []) + ["--"]
+    tmp = str(out) if out else "/nonexistent"
+    env = dict(os.environ, TMPDIR=tmp, MAGICK_TEMPORARY_PATH=tmp)
+    try:
+        return subprocess.run(pre + list(cmd), capture_output=True, text=True, timeout=timeout, env=env,
+                              stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", "timed out")
+
+
 # ---- previews: each returns a list of picture files for feh
 
 def card(lines, out, title=None):
@@ -88,21 +111,22 @@ def card(lines, out, title=None):
     return [out]
 
 
-def picture(path, _):
-    return [str(path)]
+def picture(path, out):
+    # decoded in the jail and written out as a plain PNG (at most 4K), which is all feh then reads
+    pic = out / "picture.png"
+    parse(path, "magick", f"{path}[0]", "-auto-orient", "-strip", "-resize", "3840x2160>",
+          "-define", "png:compression-level=1", str(pic), out=out)
+    return [str(pic)] if pic.exists() else other(path, out)
 
 
 def pdf(path, out):
-    out.mkdir(parents=True, exist_ok=True)
+    parse(path, "pdftoppm", "-png", "-r", "90", "-f", "1", "-l", "12", str(path), str(out / "p"), out=out)
     pages = sorted(out.glob("p-*.png"))
-    if not pages:
-        run("pdftoppm", "-png", "-r", "90", "-f", "1", "-l", "12", str(path), str(out / "p"))
-        pages = sorted(out.glob("p-*.png"))
     return [str(p) for p in pages] or card(["(no pages could be drawn)"], str(out / "card.png"), path.name)
 
 
 def probe(path):
-    r = run("ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(path))
+    r = parse(path, "ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(path), timeout=20)
     try:
         return json.loads(r.stdout)
     except ValueError:
@@ -118,43 +142,44 @@ def video(path, out):
     info = probe(path)
     dur = float(info.get("format", {}).get("duration", 0) or 0)
     v = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
-    sheet = f"{out}.png"
+    sheet = out / "sheet.png"
     if dur > 0:
         step = dur / 10
         tiles = []
-        tmp = Path(tempfile.mkdtemp(prefix="ql-"))
+        tmp = out / "tiles"
+        tmp.mkdir(exist_ok=True)
         for i in range(9):
             f = tmp / f"{i}.png"
-            run("ffmpeg", "-nostdin", "-loglevel", "quiet", "-y", "-ss", f"{step * (i + 1):.2f}", "-i", str(path),
-                "-frames:v", "1", "-vf", "scale=640:-2", str(f))
+            parse(path, "ffmpeg", "-nostdin", "-loglevel", "quiet", "-y", "-ss", f"{step * (i + 1):.2f}", "-i", str(path),
+                  "-frames:v", "1", "-vf", "scale=640:-2", str(f), out=out, timeout=30)
             if f.exists():
                 tiles.append(str(f))
         if tiles:
             bg = palette()[0]
-            run("magick", "montage", *tiles, "-tile", "3x", "-geometry", "+6+6", "-background", bg, sheet)
+            parse(out, "magick", "montage", *tiles, "-tile", "3x", "-geometry", "+6+6", "-background", bg, str(sheet), out=out)
         shutil.rmtree(tmp, ignore_errors=True)
     title = f"{path.name}  ·  {length(info)}  ·  {v.get('width', '?')}×{v.get('height', '?')}  ·  {human(path.stat().st_size)}"
     lines = [title]
-    if Path(sheet).exists():
-        return [sheet] + card([], f"{out}-info.png", title)
-    return card(lines, f"{out}-info.png", path.name)
+    if sheet.exists():
+        return [str(sheet)] + card([], str(out / "info.png"), title)
+    return card(lines, str(out / "info.png"), path.name)
 
 
 def audio(path, out):
     info = probe(path)
     tags = {k.lower(): v for k, v in info.get("format", {}).get("tags", {}).items()}
     bg, fg, dim, accent = palette()
-    wave = f"{out}-wave.png"
-    run("ffmpeg", "-nostdin", "-loglevel", "quiet", "-y", "-i", str(path), "-filter_complex",
-        f"aformat=channel_layouts=mono,dynaudnorm,showwavespic=s=1600x360:scale=sqrt:colors={accent}", "-frames:v", "1", wave)
+    wave = str(out / "wave.png")
+    parse(path, "ffmpeg", "-nostdin", "-loglevel", "quiet", "-y", "-i", str(path), "-filter_complex",
+          f"aformat=channel_layouts=mono,dynaudnorm,showwavespic=s=1600x360:scale=sqrt:colors={accent}", "-frames:v", "1", wave, out=out)
     lines = [tags.get("title", path.stem), f"  {tags.get('artist', '')}  {tags.get('album', '')}".rstrip(),
              f"  {length(info)}  ·  {human(path.stat().st_size)}"]
-    info_png = card(lines, f"{out}-info.png")[0]
+    info_png = card(lines, str(out / "info.png"))[0]
     if Path(wave).exists():
-        run("magick", info_png, "(", wave, "-background", bg, "-gravity", "center", "-extent", "1700x420", ")",
-            "-background", bg, "-gravity", "center", "-append", f"{out}.png")
-        if Path(f"{out}.png").exists():
-            return [f"{out}.png"]
+        parse(out, "magick", info_png, "(", wave, "-background", bg, "-gravity", "center", "-extent", "1700x420", ")",
+              "-background", bg, "-gravity", "center", "-append", str(out / "audio.png"), out=out)
+        if (out / "audio.png").exists():
+            return [str(out / "audio.png")]
     return [info_png]
 
 
@@ -197,7 +222,7 @@ def text(path, out):
         png = highlight(chunk, lexer, ImageFormatter(style=Desk, font_name="JetBrainsMonoNL Nerd Font Mono", font_size=20,
                                                      line_numbers=True, line_number_start=start + 1, line_number_pad=16, line_number_bg=bg, line_number_fg=dim,
                                                      image_pad=40, line_pad=6))
-        f = f"{out}-{n:02d}.png"
+        f = str(out / f"{n:02d}.png")
         Path(f).write_bytes(png)
         pages.append(f)
     return pages
@@ -213,7 +238,7 @@ def folder(path, out):
                 continue
             kids.append((not e.is_dir(follow_symlinks=False), e.name.lower(), e.name, e.is_dir(follow_symlinks=False), st))
     except PermissionError:
-        return card(["(not allowed to look inside)"], f"{out}.png", f"{path.name}/")
+        return card(["(not allowed to look inside)"], str(out / "card.png"), f"{path.name}/")
     kids.sort()
     n_dirs = sum(1 for k in kids if k[3])
     lines = [f"{n_dirs} folders, {len(kids) - n_dirs} files", ""]
@@ -223,22 +248,22 @@ def folder(path, out):
         lines.append(f"{'󰉋' if is_dir else '󰈔'}  {name[:60] + ('/' if is_dir else ''):<62} {size:>9}  {when}")
     if len(kids) > 56:
         lines.append(f"  … and {len(kids) - 56} more")
-    return card(lines, f"{out}.png", f"{path.name or str(path)}/")
+    return card(lines, str(out / "card.png"), f"{path.name or str(path)}/")
 
 
 def other(path, out):
     st = path.stat()
-    what = run("file", "-b", "-L", str(path)).stdout.strip()
+    what = parse(path, "file", "-b", "-L", str(path), timeout=10).stdout.strip() or "(could not be read safely)"
     lines = [what[:110], "", f"size      {human(st.st_size)}",
              f"changed   {datetime.fromtimestamp(st.st_mtime):%Y-%m-%d %H:%M}",
              f"where     {str(path.parent)[:90]}", "", "  Enter opens it with its usual program"]
-    return card(lines, f"{out}.png", path.name)
+    return card(lines, str(out / "card.png"), path.name)
 
 
 def kind_of(path):
     if path.is_dir():
         return "folder"
-    mime = run("file", "-b", "--mime-type", "-L", str(path)).stdout.strip()
+    mime = parse(path, "file", "-b", "--mime-type", "-L", str(path), timeout=10).stdout.strip()
     ext = path.suffix.lower()
     if mime == "application/pdf":
         return "pdf"
@@ -273,13 +298,28 @@ toggle_fullscreen f
 
 
 def prune():
-    """Keep the newest KEEP previews; older ones are drawn again if asked for."""
+    """Keep the newest KEEP previews (one folder each); older ones are drawn again if asked for."""
     try:
-        files = sorted((f for f in CACHE.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
+        old = sorted((f for f in CACHE.iterdir() if f != RUN and not f.is_symlink()), key=lambda f: f.stat().st_mtime, reverse=True)
     except OSError:
         return
-    for f in files[KEEP:]:
-        f.unlink(missing_ok=True)
+    for f in old[KEEP:]:
+        if f.is_dir():
+            shutil.rmtree(f, ignore_errors=True)
+        else:
+            f.unlink(missing_ok=True)
+
+
+def cached(out):
+    """The pictures of a finished earlier preview, or None."""
+    try:
+        pics = [out / n for n in (out / "list").read_text().splitlines() if n and "/" not in n]
+    except OSError:
+        return None
+    if pics and all(p.is_file() for p in pics):
+        os.utime(out)
+        return [str(p) for p in pics]
+    return None
 
 
 def close_open():
@@ -322,7 +362,12 @@ def main():
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     prune()
     out = key(path, kind)
-    pics = DRAW[kind](path, out)
+    pics = cached(out) if kind != "folder" else None
+    if not pics:
+        shutil.rmtree(out, ignore_errors=True)   # a preview cut off half-way, or a folder's old listing
+        out.mkdir(mode=0o700)
+        pics = DRAW[kind](path, out)
+        (out / "list").write_text("\n".join(Path(p).name for p in pics) + "\n")
     # feh reads its keys from $XDG_CONFIG_HOME/feh/keys: give it ours, leave the user's feh alone
     conf = RUN / "config"
     (conf / "feh").mkdir(parents=True, exist_ok=True)

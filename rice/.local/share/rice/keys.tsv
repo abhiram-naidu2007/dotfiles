@@ -153,6 +153,8 @@ hop	Super+Ctrl+Up / Super+Ctrl+K	Mission Control: every workspace as a picture. 
 hop	Super+Ctrl+Down / Super+Ctrl+J	show the desktop (a free workspace); again comes back
 glyph	Super+.	one picker for emoji, symbols, kaomoji and snippets; Enter types it into the window, Shift+Enter only copies
 glyph	snippets	~/.config/glyph/snippets.tsv: "keyword<TAB>text"; {date} {time} {weekday} {clipboard} fill in when picked
+plumb	Super+Shift+Enter	send the selected text where it belongs: file:line opens Neovim there, a URL the browser, a DOI or arXiv id the paper, 2*(3+4) or 5 km to mi the answer (copied), #ff8800 its rgb/hsl, ls(1) the man page, else a web search
+plumb	Super+Ctrl+Enter	the same, but choose where from a menu (open, Quick Look, Neovim, search ...)
 ql	ql FILE	Quick Look from a terminal: pictures, PDF pages, video frames, audio wave, code, folders; ql alone shows the clipboard path or newest download
 focus	Super+Alt+F	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
 focus	loka msg focus 50	any length: minutes, or seconds with s (focus 90s); loka msg focus stop ends it

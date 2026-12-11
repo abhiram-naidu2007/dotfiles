@@ -1,0 +1,197 @@
+#!/usr/bin/python3 -I
+"""jail: run a program that parses files you did not make, so a bug in it cannot reach the rest of
+your account. Kernel only (Landlock and seccomp): no root, no namespaces, nothing to install.
+
+  jail [--read PATH]... [--write DIR]... [--fonts] [--net] -- PROGRAM [ARGS]
+
+Inside, PROGRAM can:
+  read and run   /usr, /etc and the /lib, /bin links; read /dev/null, /dev/urandom
+  read           each --read path (a file or a whole folder); with --fonts, your own fonts
+  read, write    each --write folder (create, overwrite, delete inside it)
+It cannot:
+  open anything else: ~/.ssh, ~/.gnupg, your browser profile, other files in your home
+  make any socket: no network, no X display, no D-Bus, no ssh-agent (seccomp, so UDP and
+  Unix sockets are covered too; --net allows them back, and name lookups)
+  use io_uring (it could bypass the socket rule), gain privileges (setuid, file caps),
+  or signal a process outside the jail
+
+If the kernel lacks Landlock, jail refuses to run the program (exit 126) rather than run it bare.
+`jail --check` prints what this kernel supports.
+"""
+import ctypes
+import os
+import platform
+import struct
+import sys
+
+# landlock.h
+FS_EXECUTE, FS_WRITE_FILE, FS_READ_FILE, FS_READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
+FS_REMOVE_DIR, FS_REMOVE_FILE, FS_MAKE_CHAR, FS_MAKE_DIR = 1 << 4, 1 << 5, 1 << 6, 1 << 7
+FS_MAKE_REG, FS_MAKE_SOCK, FS_MAKE_FIFO, FS_MAKE_BLOCK, FS_MAKE_SYM = 1 << 8, 1 << 9, 1 << 10, 1 << 11, 1 << 12
+FS_REFER, FS_TRUNCATE, FS_IOCTL_DEV = 1 << 13, 1 << 14, 1 << 15
+NET_BIND_TCP, NET_CONNECT_TCP = 1 << 0, 1 << 1
+SCOPE_ABSTRACT_UNIX_SOCKET, SCOPE_SIGNAL = 1 << 0, 1 << 1
+RULE_PATH_BENEATH = 1
+CREATE_RULESET_VERSION = 1 << 0
+
+# rights a rule on a single file may carry (the rest only make sense on folders)
+FILE_ONLY = FS_EXECUTE | FS_WRITE_FILE | FS_READ_FILE | FS_TRUNCATE | FS_IOCTL_DEV
+READ = FS_READ_FILE | FS_READ_DIR
+RUN = READ | FS_EXECUTE
+WRITE = (READ | FS_WRITE_FILE | FS_REMOVE_DIR | FS_REMOVE_FILE | FS_MAKE_DIR | FS_MAKE_REG
+         | FS_MAKE_SYM | FS_REFER | FS_TRUNCATE)
+
+SYS_RUN = ["/usr", "/etc", "/lib", "/lib64", "/bin", "/sbin"]
+SYS_READ = ["/dev/urandom", "/dev/random", "/dev/zero", "/sys/devices/system/cpu", "/proc/self"]
+FONTS = ["~/.local/share/fonts", "~/.fonts", "~/.config/fontconfig", "~/.cache/fontconfig"]
+
+# syscall numbers and audit arch per machine: socket, io_uring_setup, AUDIT_ARCH
+ARCH = {"x86_64": (41, 425, 0xC000003E), "aarch64": (198, 425, 0xC00000B7)}
+
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+SYS = {"x86_64": (444, 445, 446), "aarch64": (444, 445, 446)}   # landlock_create_ruleset, _add_rule, _restrict_self
+
+
+class RulesetAttr(ctypes.Structure):
+    _fields_ = [("handled_access_fs", ctypes.c_uint64), ("handled_access_net", ctypes.c_uint64), ("scoped", ctypes.c_uint64)]
+
+
+def die(msg, code=126):
+    print(f"jail: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def abi():
+    if platform.machine() not in SYS:
+        return 0
+    v = libc.syscall(SYS[platform.machine()][0], None, ctypes.c_size_t(0), ctypes.c_uint32(CREATE_RULESET_VERSION))
+    return max(v, 0)
+
+
+def handled(version):
+    fs = RUN | WRITE | FS_MAKE_CHAR | FS_MAKE_SOCK | FS_MAKE_FIFO | FS_MAKE_BLOCK
+    if version < 2:
+        fs &= ~FS_REFER
+    if version < 3:
+        fs &= ~FS_TRUNCATE
+    if version >= 5:
+        fs |= FS_IOCTL_DEV
+    net = NET_BIND_TCP | NET_CONNECT_TCP if version >= 4 else 0
+    scoped = SCOPE_ABSTRACT_UNIX_SOCKET | SCOPE_SIGNAL if version >= 6 else 0
+    return fs, net, scoped
+
+
+def landlock(read, write, allow_net):
+    version = abi()
+    if version < 1:
+        die("this kernel has no Landlock; not running the program unconfined")
+    create, add, restrict = SYS[platform.machine()]
+    fs, net, scoped = handled(version)
+    attr = RulesetAttr(fs, 0 if allow_net else net, scoped)
+    size = ctypes.sizeof(RulesetAttr) if version >= 6 else (16 if version >= 4 else 8)
+    rs = libc.syscall(create, ctypes.byref(attr), ctypes.c_size_t(size), ctypes.c_uint32(0))
+    if rs < 0:
+        die(f"landlock_create_ruleset: {os.strerror(ctypes.get_errno())}")
+
+    def allow(path, access):
+        try:
+            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+        except OSError:
+            return   # a path that is not there needs no rule
+        try:
+            if not os.path.isdir(f"/proc/self/fd/{fd}"):
+                access &= FILE_ONLY
+            rule = ctypes.create_string_buffer(struct.pack("=Qi", access & fs, fd), 12)   # packed: u64 access, s32 fd
+            if libc.syscall(add, ctypes.c_int(rs), ctypes.c_int(RULE_PATH_BENEATH), rule, ctypes.c_uint32(0)) < 0:
+                die(f"landlock_add_rule {path}: {os.strerror(ctypes.get_errno())}")
+        finally:
+            os.close(fd)
+
+    for p in SYS_RUN:
+        allow(p, RUN)
+    for p in SYS_READ:
+        allow(p, READ)
+    allow("/dev/null", READ | FS_WRITE_FILE | FS_TRUNCATE)
+    for p in read:
+        allow(p, READ)
+    for p in write:
+        allow(p, WRITE)
+    if allow_net:
+        allow("/run/systemd/resolve", READ)   # /etc/resolv.conf points here
+    if libc.syscall(restrict, ctypes.c_int(rs), ctypes.c_uint32(0)) < 0:
+        die(f"landlock_restrict_self: {os.strerror(ctypes.get_errno())}")
+    os.close(rs)
+    return version
+
+
+def seccomp(allow_net):
+    """A BPF filter: wrong architecture or x32 numbers kill; socket() and io_uring_setup() fail."""
+    m = platform.machine()
+    if m not in ARCH:
+        die(f"no seccomp filter for {m}; not running the program unconfined")
+    nr_socket, nr_uring, audit = ARCH[m]
+    LD, JEQ, JGE, RET = 0x20, 0x15, 0x35, 0x06
+    KILL, ALLOW, EPERM = 0x80000000, 0x7FFF0000, 0x00050000 | 1
+    prog = [
+        (LD, 0, 0, 4),                 # arch
+        (JEQ, 1, 0, audit),
+        (RET, 0, 0, KILL),
+        (LD, 0, 0, 0),                 # syscall number
+        (JGE, 0, 1, 0x40000000),       # x32 numbers on x86_64
+        (RET, 0, 0, KILL),
+        (JEQ, 0, 1, nr_uring),
+        (RET, 0, 0, EPERM),
+        (JEQ, 0, 1, nr_socket if not allow_net else 0xFFFFFFFF),
+        (RET, 0, 0, EPERM),
+        (RET, 0, 0, ALLOW),
+    ]
+    raw = b"".join(struct.pack("HBBI", *ins) for ins in prog)
+    buf = ctypes.create_string_buffer(raw, len(raw))
+
+    class Fprog(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.c_void_p)]
+
+    fp = Fprog(len(prog), ctypes.cast(buf, ctypes.c_void_p))
+    if libc.prctl(22, 2, ctypes.byref(fp), 0, 0) != 0:   # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+        die(f"seccomp: {os.strerror(ctypes.get_errno())}")
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if args[0] == "--check":
+        v = abi()
+        fs, net, scoped = handled(v)
+        print(f"Landlock ABI {v}: files {'yes' if v else 'NO'}, TCP {'yes' if net else 'no'}, "
+              f"abstract sockets and signals {'yes' if scoped else 'no'}; seccomp on {platform.machine()}: "
+              f"{'yes' if platform.machine() in ARCH else 'NO'}")
+        return 0 if v and platform.machine() in ARCH else 1
+    read, write, net = [], [], False
+    while args and args[0] != "--":
+        a = args.pop(0)
+        if a in ("--read", "--write") and args:
+            (read if a == "--read" else write).append(os.path.expanduser(args.pop(0)))
+        elif a == "--fonts":
+            read += [os.path.expanduser(p) for p in FONTS]
+        elif a == "--net":
+            net = True
+        else:
+            die(f"unknown option {a} (see jail --help)", 2)
+    if not args[1:]:
+        die("nothing to run: jail [options] -- PROGRAM [ARGS]", 2)
+    cmd = args[1:]
+    if libc.prctl(38, 1, 0, 0, 0) != 0:   # PR_SET_NO_NEW_PRIVS
+        die(f"no_new_privs: {os.strerror(ctypes.get_errno())}")
+    landlock(read, write, net)
+    seccomp(net)
+    try:
+        os.execvp(cmd[0], cmd)
+    except OSError as e:
+        die(f"{cmd[0]}: {e.strerror}", 127)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
