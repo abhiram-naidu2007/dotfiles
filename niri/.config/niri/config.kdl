@@ -192,7 +192,9 @@ binds {
     Mod+Shift+O { spawn-sh "~/.config/rofi/scripts/launcher.sh docs"; }
     Mod+U { spawn-sh "~/.config/rofi/scripts/launcher.sh web"; }
     Mod+Equal { spawn-sh "~/.config/rofi/scripts/launcher.sh calc"; }
-    Mod+W { spawn-sh "~/.config/rofi/scripts/launcher.sh windows"; }
+    // rofi's window tab only sees X11 windows: under niri the list comes from niri itself
+    Mod+W { spawn "desk" "windows"; }
+    Mod+Shift+T hotkey-overlay-title="Look: worlds, math art, showcase" { spawn-sh "~/.config/i3/scripts/look.sh"; }
     Mod+B hotkey-overlay-title="Browser" { spawn-sh "~/.config/i3/scripts/raise.sh Thorium-browser thorium-browser"; }
     Mod+Alt+B { spawn "thorium-browser" "--new-window"; }
     Mod+E { spawn "exo-open" "--launch" "FileManager"; }

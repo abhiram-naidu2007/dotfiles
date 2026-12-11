@@ -589,6 +589,7 @@ case "${1:-apply}" in
   live)   shift; live "$@" ;;
   mode)   shift; mode "$@" ;;
   world)  shift; world "$@" ;;
+  worlds) printf '%s\n' "${WORLDS[@]}" ;;
   world-walls) shift; world_walls "${1:-$(world_now)}" ;;
   art)    shift; art "$@" ;;
   menu)   menu ;;
