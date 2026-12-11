@@ -27,6 +27,7 @@ pub struct Niri {
     retry_at: Instant,
     workspaces: HashMap<u64, Value>,
     windows: HashMap<u64, Value>,
+    outputs: HashMap<String, (i64, i64)>,
     focused: Option<u64>,
     /// The first window list has come: later windows are new ones.
     seeded: bool,
@@ -47,6 +48,7 @@ impl Niri {
             retry_at: Instant::now(),
             workspaces: HashMap::new(),
             windows: HashMap::new(),
+            outputs: HashMap::new(),
             focused: None,
             seeded: false,
             screen: (0, 0),
@@ -82,6 +84,7 @@ impl Niri {
                 self.ev = Some(s);
                 self.buf.clear();
                 self.seeded = false;
+                self.refresh_outputs();
                 true
             }
             Err(_) => {
@@ -221,6 +224,9 @@ impl Niri {
                     }
                 }
             }
+            "ConfigLoaded" if e["failed"].as_bool() != Some(true) => {
+                self.refresh_outputs();
+            }
             _ => {}
         }
     }
@@ -248,16 +254,41 @@ impl Niri {
         (nums, focused, urgent)
     }
 
+    fn refresh_outputs(&mut self) {
+        let Ok(v) = request(&self.path, &json!("Outputs")) else { return };
+        let Some(map) = v["Ok"]["Outputs"].as_object() else { return };
+        self.outputs.clear();
+        for (name, o) in map {
+            let l = &o["logical"];
+            if let (Some(w), Some(h)) = (l["width"].as_i64(), l["height"].as_i64())
+                && w > 0
+                && h > 0
+            {
+                self.outputs.insert(name.clone(), (w, h));
+            }
+        }
+    }
+
+    /// Screen size of the output holding `w`, falling back to `self.screen`.
+    fn output_of(&self, w: &Value) -> (i64, i64) {
+        id(&w["workspace_id"])
+            .and_then(|wid| self.workspaces.get(&wid))
+            .and_then(|ws| ws["output"].as_str())
+            .and_then(|name| self.outputs.get(name).copied())
+            .unwrap_or(self.screen)
+    }
+
     pub fn focus(&self) -> Focus {
         let Some(w) = self.focused.and_then(|k| self.windows.get(&k)) else { return Focus::default() };
         let l = &w["layout"];
         let (ww, wh) = (l["window_size"][0].as_i64().unwrap_or(0), l["window_size"][1].as_i64().unwrap_or(0));
         let (x, y) = (l["tile_pos_in_workspace_view"][0].as_f64().unwrap_or(0.0), l["tile_pos_in_workspace_view"][1].as_f64().unwrap_or(0.0));
+        let scr = self.output_of(w);
         Focus {
             title: w["title"].as_str().unwrap_or_default().to_owned(),
             class: w["app_id"].as_str().unwrap_or_default().to_owned(),
-            // niri does not say "fullscreen": a window as large as the screen is
-            fullscreen: self.screen.0 > 0 && ww >= self.screen.0 && wh >= self.screen.1,
+            // niri does not say "fullscreen": a window as large as its output is
+            fullscreen: scr.0 > 0 && ww >= scr.0 && wh >= scr.1,
             window: id(&w["id"]).unwrap_or(0) as i64,
             rect: (x as i64, y as i64, ww, wh),
             floating: w["is_floating"].as_bool().unwrap_or(false),
@@ -312,6 +343,7 @@ mod tests {
             retry_at: Instant::now(),
             workspaces: HashMap::new(),
             windows: HashMap::new(),
+            outputs: HashMap::new(),
             focused: None,
             seeded: false,
             screen: (1920, 1080),
@@ -343,7 +375,15 @@ mod tests {
         n.apply(&json!({"WindowLayoutsChanged": {"changes": [[12, {"window_size": [1920, 1080]}]]}}), &mut c);
         assert!(n.focus().fullscreen);
 
+        // secondary 1280x800 output is detected independently from self.screen
+        n.outputs.insert("HDMI-A-1".into(), (1280, 800));
+        n.apply(&json!({"WorkspacesChanged": {"workspaces": [ws(1, 1, true, Some(10)), {"id": 4, "idx": 1, "name": null, "output": "HDMI-A-1", "is_urgent": false, "is_active": true, "is_focused": true, "active_window_id": Some(13)}]}}), &mut c);
+        n.apply(&json!({"WindowOpenedOrChanged": {"window": win(13, 4, true, 1280)}}), &mut c);
+        n.apply(&json!({"WindowLayoutsChanged": {"changes": [[13, {"window_size": [1280, 800]}]]}}), &mut c);
+        assert!(n.focus().fullscreen);
+
         n.apply(&json!({"WindowClosed": {"id": 12}}), &mut c);
+        n.apply(&json!({"WindowClosed": {"id": 13}}), &mut c);
         assert_eq!(n.focus(), Focus::default());
     }
 }

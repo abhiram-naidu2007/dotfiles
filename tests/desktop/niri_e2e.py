@@ -1,0 +1,152 @@
+#!/usr/bin/python3 -I
+"""niri end to end, out of sight: the real config.kdl (startup lines removed, so nothing reaches
+the live desktop's services) in a nested niri on its own Xvfb, its own runtime dir and D-Bus.
+Checks: the config parses, loka's Wayland backend draws its layers and answers, niri-fill
+tiles 1 window to 100 % and 2 to halves, fullscreen and close work.
+Run: make e2e (or python3 -I tests/desktop/niri_e2e.py)
+"""
+import glob, json, os, re, shutil, subprocess, sys, tempfile, time
+
+HOME = os.path.expanduser("~")
+REAL_CFG = os.path.join(HOME, "dotfiles", "niri", ".config", "niri", "config.kdl")
+
+
+def sh(*a, **kw):
+    try:
+        return subprocess.run(a, capture_output=True, text=True, timeout=6, **kw)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(a, 124, "", "timeout")
+
+
+def until(fn, what, timeout=8.0):
+    end = time.time() + timeout
+    last = None
+    while time.time() < end:
+        try:
+            v = fn()
+            if v:
+                return v
+        except Exception as e:
+            last = e
+        time.sleep(0.15)
+    raise AssertionError(f"{what} (last: {last!r})")
+
+
+def niri_msg(env, *args):
+    r = sh("niri", "msg", "-j", *args, env=env)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def main():
+    if not os.environ.get("NIRI_E2E_ISOLATED") and shutil.which("dbus-run-session"):
+        os.execvpe(
+            "dbus-run-session",
+            ["dbus-run-session", "--", sys.executable, "-I", os.path.abspath(__file__)],
+            dict(os.environ, NIRI_E2E_ISOLATED="1"),
+        )
+    for tool in ("niri", "Xvfb", "xwayland-satellite", "xterm"):
+        if not shutil.which(tool):
+            print(f"SKIP  {tool} missing")
+            return 0
+
+    tmp = tempfile.mkdtemp(prefix="niri-e2e-")
+    procs = []
+    start = time.time()
+    failed = 0
+    try:
+        r = sh("niri", "validate", "-c", REAL_CFG)
+        if r.returncode != 0:
+            raise AssertionError("real config invalid: " + r.stderr.strip())
+        print("ok    niri validates real config.kdl", flush=True)
+
+        # Strip autostart lines so the isolated compositor doesn't launch desktop services/apps
+        cfg = os.path.join(tmp, "config.kdl")
+        text = open(REAL_CFG).read()
+        text = re.sub(r'^\s*spawn-(?:sh-)?at-startup\b.*$', '', text, flags=re.MULTILINE)
+        open(cfg, "w").write(text)
+
+        # a free display number, chosen by Xvfb itself (a fixed one may be taken)
+        rfd, wfd = os.pipe()
+        xvfb = subprocess.Popen(["Xvfb", "-displayfd", str(wfd), "-screen", "0", "1280x800x24", "-nolisten", "tcp"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, pass_fds=(wfd,))
+        procs.append(xvfb)
+        os.close(wfd)
+        with os.fdopen(rfd) as f:
+            xvfb_disp = ":" + f.readline().strip()
+        if xvfb_disp == ":":
+            raise AssertionError("Xvfb did not start")
+        env = dict(os.environ, DISPLAY=xvfb_disp, XDG_RUNTIME_DIR=tmp, XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=tmp, XDG_CACHE_HOME=os.path.join(tmp, "cache"))
+        os.makedirs(env["XDG_CACHE_HOME"], exist_ok=True)
+
+        niri_log = open(os.path.join(tmp, "niri.log"), "w")
+        niri = subprocess.Popen(["niri", "-c", cfg], env=env, stdout=niri_log, stderr=subprocess.STDOUT)
+        procs.append(niri)
+
+        sock = until(lambda: next(iter(glob.glob(os.path.join(tmp, "niri.*.sock"))), None), "niri IPC socket", timeout=10)
+        wl_disp = os.path.basename(sock).split(".")[1]
+        env["NIRI_SOCKET"] = sock
+        env["WAYLAND_DISPLAY"] = wl_disp
+        env["XDG_SESSION_TYPE"] = "wayland"
+
+        # Find the XWayland DISPLAY opened by niri's xwayland-satellite
+        def xws_disp():
+            for line in open(os.path.join(tmp, "niri.log")):
+                m = re.search(r"listening on X11 socket: (:\d+)", line)
+                if m:
+                    return m.group(1)
+            return None
+
+        x11_disp = until(xws_disp, "xwayland-satellite DISPLAY", timeout=10)
+        print(f"ok    niri nested started ({wl_disp}, xwayland {x11_disp})", flush=True)
+
+        # Start niri-fill and loka (Wayland backend)
+        nfill = os.path.join(HOME, ".local", "bin", "niri-fill")
+        loka = os.path.join(HOME, ".local", "bin", "loka")
+        if os.access(nfill, os.X_OK):
+            procs.append(subprocess.Popen([nfill], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        if os.access(loka, os.X_OK):
+            procs.append(subprocess.Popen([loka], env=dict(env, LOKA_BACKEND="wayland"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            layers = until(lambda: (lambda ls: ls if any(x.get("namespace") == "loka" for x in ls or []) else None)(niri_msg(env, "layers")), "loka layer surfaces", timeout=10)
+            ns = sorted({x.get("namespace") for x in layers})
+            assert "loka" in ns and "loka-island" in ns, f"missing loka layers: {ns}"
+            for msg in ("controls", "close"):
+                rc = sh(loka, "msg", msg, env=dict(env, LOKA_BACKEND="wayland")).returncode
+                assert rc == 0, f"loka msg {msg} failed: {rc}"
+                time.sleep(0.2)
+            print(f"ok    loka Wayland backend + IPC ({', '.join(ns)})", flush=True)
+
+        # Launch windows through xwayland-satellite and verify niri-fill 100% -> 50%/50% tiling
+        wenv = dict(env, DISPLAY=x11_disp)
+        procs.append(subprocess.Popen(["xterm"], env=wenv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        w1 = until(lambda: (lambda ws: ws if len(ws or []) == 1 and (ws[0]["layout"]["window_size"][0] >= 1200) else None)(niri_msg(env, "windows")), "single window fills screen", timeout=10)
+        procs.append(subprocess.Popen(["xterm"], env=wenv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        w2 = until(lambda: (lambda ws: ws if len(ws or []) == 2 and all(w["layout"]["window_size"][0] <= 700 for w in ws) else None)(niri_msg(env, "windows")), "two windows split 50/50", timeout=10)
+        widths = sorted(w["layout"]["window_size"][0] for w in w2)
+        print(f"ok    niri-fill tiles 1->100% ({w1[0]['layout']['window_size'][0]}px) and 2->50/50 ({widths})", flush=True)
+
+        # Fullscreen + close
+        assert sh("niri", "msg", "action", "fullscreen-window", env=env).returncode == 0
+        until(lambda: any(w["layout"]["window_size"] == [1280, 800] for w in niri_msg(env, "windows") or []), "fullscreen 1280x800", timeout=5)
+        assert sh("niri", "msg", "action", "fullscreen-window", env=env).returncode == 0
+        assert sh("niri", "msg", "action", "close-window", env=env).returncode == 0
+        until(lambda: len(niri_msg(env, "windows") or []) == 1, "close-window removes window", timeout=5)
+        print("ok    niri fullscreen + close-window", flush=True)
+    except Exception as e:
+        failed = 1
+        print(f"FAIL  {e}", flush=True)
+    finally:
+        for p in reversed(procs):
+            if p.poll() is None:
+                p.terminate()
+        for p in reversed(procs):
+            try:
+                p.wait(timeout=3)
+            except Exception:
+                p.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"niri e2e finished in {time.time() - start:.1f}s")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
