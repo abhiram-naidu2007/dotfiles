@@ -55,7 +55,8 @@ pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3)
             continue;
         }
         let (cw, ch) = ((r.w.max(0) as usize / SCALE).min(tw - x0), (r.h.max(0) as usize / SCALE).min(th - y0));
-        let mut buf = format!("{cw} {ch}\n").into_bytes();
+        let mut buf = Vec::with_capacity(24 + cw * ch * 4);
+        buf.extend_from_slice(format!("{cw} {ch}\n").as_bytes());
         for y in y0..y0 + ch {
             buf.extend_from_slice(&rgba[(y * tw + x0) * 4..(y * tw + x0 + cw) * 4]);
         }
@@ -68,13 +69,13 @@ pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3)
 }
 
 pub fn load_thumb(name: &str) -> Option<(u32, u32, Vec<u8>)> {
-    let b = std::fs::read(spaces_dir().join(format!("{}.thumb", name.replace('/', "_")))).ok()?;
+    let mut b = std::fs::read(spaces_dir().join(format!("{}.thumb", name.replace('/', "_")))).ok()?;
     let nl = b.iter().position(|&c| c == b'\n')?;
     let head = std::str::from_utf8(&b[..nl]).ok()?;
     let (w, h) = head.split_once(' ')?;
     let (w, h): (u32, u32) = (w.parse().ok()?, h.parse().ok()?);
-    let px = b[nl + 1..].to_vec();
-    (px.len() == (w * h * 4) as usize).then_some((w, h, px))
+    b.drain(..=nl);
+    (b.len() == (w * h * 4) as usize).then_some((w, h, b))
 }
 
 struct Corner {
