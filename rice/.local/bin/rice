@@ -113,7 +113,7 @@ scene_now() {
 }
 # Scenes with colours of their own (the others are drawn in the desktop palette).
 scene_own_colours() { [ -n "${OWN+x}" ] || OWN=$(mathwall --list-own 2>/dev/null); grep -qx -- "$1" <<< "$OWN"; }
-screen_size() { local g; g=$(xdotool getdisplaygeometry 2>/dev/null | tr ' ' x); echo "${g:-1920x1080}"; }
+screen_size() { local g; g=$("$HOME/.local/bin/desk" size 2>/dev/null); echo "${g:-1920x1080}"; }
 
 # One frame of a drawn scene as a PNG, kept in the cache. $1 = scene, $2 = WxH, $3 = mood (default: current).
 # Scenes in the desktop palette are kept per palette; scenes with their own colours only differ

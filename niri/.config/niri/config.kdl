@@ -121,7 +121,7 @@ spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 // Notifications until loka runs on Wayland
 spawn-at-startup "mako"
 // Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
-spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -i ~/.cache/theme/lock.png -s fill'"
+spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill'"
 
 // ---- windows
 
@@ -205,13 +205,18 @@ binds {
     Mod+Ctrl+Up repeat=false { toggle-overview; }
     Mod+Ctrl+K repeat=false { toggle-overview; }
 
-    // screenshots: Print the screen, Super+Shift+S an area (or window) in niri's own picker
+    // screenshots: Print the screen, Super+Shift+S an area (or window) in niri's own picker;
+    // Super+Print the capture menu (window, recordings), Super+Ctrl+R start or stop recording
     Print { screenshot-screen; }
     Mod+Shift+S { screenshot; }
-    Mod+Print { screenshot-window; }
+    Mod+Print { spawn-sh "~/.config/i3/scripts/capture.sh menu"; }
+    Mod+Ctrl+R { spawn-sh "~/.config/i3/scripts/capture.sh rec toggle"; }
 
     // session
-    Mod+Shift+Escape hotkey-overlay-title="Lock" { spawn-sh "swaylock -f -i ~/.cache/theme/lock.png -s fill"; }
+    Mod+Shift+Escape hotkey-overlay-title="Lock" { spawn-sh "swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill"; }
+    Mod+Escape hotkey-overlay-title="Power menu" { spawn-sh "~/.config/i3/scripts/powermenu.sh"; }
+    Mod+Grave hotkey-overlay-title="Drop-down terminal" { spawn-sh "~/.config/i3/scripts/dropterm.sh"; }
+    Mod+M hotkey-overlay-title="Music" { spawn-sh "~/.config/i3/scripts/limusic-toggle.sh"; }
     Mod+Shift+E { quit; }
     Mod+Alt+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
@@ -301,13 +306,14 @@ binds {
     Mod+WheelScrollRight { focus-column-right; }
     Mod+WheelScrollLeft  { focus-column-left; }
 
-    // sound, brightness, media: work on the lock screen too
-    XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
-    XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
-    XF86AudioMute         allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    XF86AudioMicMute      allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "5%+"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "5%-"; }
+    // sound, brightness, media: work on the lock screen too. osd.sh speeds up on held keys and
+    // shows the level (a notification with a bar until loka runs on Wayland)
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol up"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol down"; }
+    XF86AudioMute         allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol mute"; }
+    XF86AudioMicMute      allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh mic"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh bri up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh bri down"; }
     XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
     XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
     XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }

@@ -10,6 +10,12 @@ if [ ! -s "$IMG" ] || [ "$GEN" -nt "$IMG" ] || [ "$HOME/dotfiles/lockscreen/asse
     "$GEN"
 fi
 
+# Wayland (niri): swaylock. -f forks once the screen is locked, so swayidle's before-sleep waits
+# exactly that long. -F shows failed attempts (i3lock's -f), -e ignores an empty password.
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    exec swaylock -f -e -F -c 15192a -i "$IMG" -s fill
+fi
+
 # xss-lock --transfer-sleep-lock passes a sleep-delay lock in XSS_SLEEP_LOCK_FD.
 # Release it once i3lock has locked the screen, or suspend waits the full
 # logind InhibitDelayMaxSec (30s) on every lid close.

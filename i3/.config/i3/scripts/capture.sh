@@ -6,15 +6,24 @@
 #   capture.sh rec toggle                 stop if recording, else select an area and start
 #   capture.sh menu                       all of the above as tiles
 # Area: drag a rectangle, or click a window to take exactly that window. Esc or right click cancels.
+# Wayland (niri): grim, slurp and wf-recorder do the same; an area is dragged (no window click).
 . "$HOME/.cache/theme/colors.sh" 2>/dev/null
 RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"   # never /tmp: the pid file decides what is stopped
 [ -d "$RUN" ] || (umask 077; mkdir -p "$RUN")
 PIDFILE="$RUN/rice-rec.pid"
+DESK="$HOME/.local/bin/desk"
+WL=; [ -n "${WAYLAND_DISPLAY:-}" ] && WL=1
+# the screen in front, for grim and wf-recorder (empty: all of them / the first one)
+output() { [ -n "${NIRI_SOCKET:-}" ] && niri msg -j focused-output | jq -r '.name // empty'; }
 OUTFILE="$RUN/rice-rec.path"
 
 # x y w h of a dragged rectangle or a clicked window. -o: plain X drawing, so the compositor
 # has nothing to blur or animate; the frame is 2 px in the accent colour.
 select_area() {
+  if [ -n "$WL" ]; then
+    slurp -w 2 -c "${accent:-#a2bcfe}ff" -b '#00000030' -f '%x %y %w %h' 2>/dev/null
+    return
+  fi
   local c=${accent_rgb:-162, 188, 254} r g b
   IFS=', ' read -r r g b <<< "$c"
   slop -o -b 2 -c "$(awk -v r="$r" -v g="$g" -v b="$b" 'BEGIN{printf "%.3f,%.3f,%.3f,1", r/255, g/255, b/255}')" -f '%x %y %w %h' 2>/dev/null
@@ -29,12 +38,21 @@ shot() {
             read -r x y w h <<< "$geom"
             [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
             sleep 0.15                                   # let the selection frame leave the screen
-            maim -u -g "${w}x${h}+${x}+${y}" "$f" ;;
-    window) win=$(xdotool getactivewindow 2>/dev/null) || { notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
-            maim -u -i "$win" "$f" ;;
-    *)      maim -u "$f" ;;
+            if [ -n "$WL" ]; then grim -g "${x},${y} ${w}x${h}" "$f"
+            else maim -u -g "${w}x${h}+${x}+${y}" "$f"; fi ;;
+    window) if [ -n "${NIRI_SOCKET:-}" ]; then        # niri draws the window alone, without what covers it
+              niri msg action screenshot-window --path "$f" >/dev/null || exit 1
+              for _ in $(seq 20); do [ -s "$f" ] && break; sleep 0.1; done
+              [ -s "$f" ] || exit 1
+            elif [ -n "$WL" ]; then
+              notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "window shots need niri"; exit 0
+            else
+              win=$(xdotool getactivewindow 2>/dev/null) || { notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
+              maim -u -i "$win" "$f"
+            fi ;;
+    *)      if [ -n "$WL" ]; then o=$(output); grim ${o:+-o "$o"} "$f"; else maim -u "$f"; fi ;;
   esac || exit 1
-  xclip -selection clipboard -t image/png < "$f"
+  "$DESK" copy image/png < "$f"
   notify-send -a capture -t 3500 -i "$f" "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
 }
 
@@ -47,7 +65,7 @@ rec_stop() {
   kill -INT "$pid"                                       # ffmpeg finishes the file on SIGINT
   for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   rm -f "$PIDFILE" "$OUTFILE"
-  printf %s "$f" | xclip -selection clipboard
+  printf %s "$f" | "$DESK" copy
   notify-send -a capture -t 5000 -i video-x-generic "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
 path is on the clipboard"
 }
@@ -60,6 +78,8 @@ rec_start() {
     read -r x y w h <<< "$geom"
     [ -n "$w" ] && [ "$w" -gt 16 ] || exit 0
     sleep 0.15
+  elif [ -n "$WL" ]; then
+    w=9999 h=9999                                        # the whole screen: wf-recorder takes its size
   else
     read -r w h < <(xdotool getdisplaygeometry)
   fi
@@ -81,14 +101,31 @@ rec_start() {
   for node in /dev/dri/renderD*; do
     case "$(basename "$(readlink -f "/sys/class/drm/${node##*/}/device/driver")")" in i915|xe|amdgpu|radeon) gpu=$node; break ;; esac
   done
+  if [ -n "$WL" ]; then
+    # wf-recorder: the compositor hands over frames (screencopy); VAAPI encodes on the Intel GPU
+    local wf=(wf-recorder -y -r 30 -f "$f") o
+    if [ "$1" = area ]; then wf+=(-g "${x},${y} ${w}x${h}"); else o=$(output); [ -n "$o" ] && wf+=(-o "$o"); fi
+    [ -n "$sink" ] && wf+=(--audio="$sink.monitor")
+    if [ -n "$gpu" ]; then
+      setsid "${wf[@]}" -c h264_vaapi -d "$gpu" >/dev/null 2>&1 < /dev/null &
+      echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
+      sleep 0.7
+    fi
+    if ! recording; then
+      rm -f "$f"
+      setsid "${wf[@]}" -c libx264 -p preset=ultrafast -p crf=22 >/dev/null 2>&1 < /dev/null &
+      echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
+      sleep 0.5
+    fi
+  fi
   local grab=(-f x11grab -framerate 30 -video_size "${w}x${h}" -i "${DISPLAY:-:0}+${x},${y}")
-  if [ -n "$gpu" ]; then
+  if [ -z "$WL" ] && [ -n "$gpu" ]; then
     setsid ffmpeg -loglevel error -vaapi_device "$gpu" "${grab[@]}" "${audio[@]}" \
       -vf 'format=bgr0,hwupload,scale_vaapi=format=nv12' -c:v h264_vaapi -qp 22 -movflags +faststart "$f" >/dev/null 2>&1 &
     echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
     sleep 0.7
   fi
-  if ! recording; then
+  if [ -z "$WL" ] && ! recording; then
     rm -f "$f"
     setsid ffmpeg -loglevel error "${grab[@]}" "${audio[@]}" \
       -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p -movflags +faststart "$f" >/dev/null 2>&1 &

@@ -16,6 +16,7 @@ import unicodedata
 from pathlib import Path
 
 HOME = Path.home()
+DESK = str(HOME / ".local/bin/desk")   # clipboard and typing in i3 and niri alike
 SNIPPETS = HOME / ".config/glyph/snippets.tsv"
 RECENT = HOME / ".local/state/glyph/recent"
 CACHE = HOME / ".cache/glyph" / f"unicode-{unicodedata.unidata_version}.tsv"
@@ -67,7 +68,7 @@ def fill(text):
     now = datetime.datetime.now()
     clip = ""
     if "{clipboard}" in text:
-        clip = subprocess.run(["xclip", "-o", "-selection", "clipboard"], capture_output=True, text=True).stdout
+        clip = subprocess.run([DESK, "paste"], capture_output=True, text=True).stdout
     return (text.replace("{date}", now.strftime("%Y-%m-%d")).replace("{time}", now.strftime("%H:%M"))
             .replace("{datetime}", now.strftime("%Y-%m-%d %H:%M")).replace("{weekday}", now.strftime("%A"))
             .replace("{clipboard}", clip).replace("\\n", "\n"))
@@ -106,10 +107,10 @@ def main():
     kind, text, _ = rows[int(r.stdout.strip())]
     remember(text)
     out = fill(text) if kind == "snippet" else text
-    subprocess.run(["xclip", "-selection", "clipboard"], input=out, text=True)
+    subprocess.run([DESK, "copy"], input=out, text=True)
     if r.returncode == 0:
         # rofi has gone; give the window under it a moment to take the keyboard back
-        subprocess.run(["xdotool", "sleep", "0.08", "type", "--clearmodifiers", "--delay", "4", "--", out])
+        subprocess.run([DESK, "type", out])
     else:
         subprocess.run(["notify-send", "-a", "glyph", "-t", "1500", out[:60], "copied"])
 

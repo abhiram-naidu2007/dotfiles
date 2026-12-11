@@ -6,7 +6,7 @@ choice=$(printf '%s\0' "$(tile 󰌾 lock)" "$(tile 󰍃 logout)" "$(tile 󰤄 su
 confirm() { [ "$(printf 'No\nYes\n' | rofi -dmenu -i -p "?" -mesg "$1 now?" -theme-str 'window {width: 20em;} listview {lines: 2;}')" = Yes ]; }
 case "$choice" in
   0) "$HOME/dotfiles/lockscreen/lock.sh" ;;
-  1) confirm Logout && i3-msg exit ;;
+  1) confirm Logout && "$HOME/.local/bin/desk" logout ;;
   2) systemctl suspend ;;
   3) confirm Reboot && systemctl reboot ;;
   4) confirm Shutdown && systemctl poweroff ;;

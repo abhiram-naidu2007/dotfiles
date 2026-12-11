@@ -41,7 +41,7 @@ XWS_COMMIT=b83eab900644e4c7c77982ce3d44cb490f0c5e1d       # xwayland-satellite v
 WL_PKGS=(libseat-dev libdisplay-info-dev libdbus-1-dev libwayland-dev wayland-protocols libgbm-dev libinput-dev
          libxkbcommon-dev libudev-dev libpango1.0-dev libpipewire-0.3-dev libegl-dev libxcb-cursor-dev clang pkg-config
          xwayland xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring
-         wl-clipboard grim slurp wtype swaylock swayidle swaybg wlsunset mako-notifier)
+         wl-clipboard grim slurp wtype swaylock swayidle swaybg wlsunset mako-notifier wf-recorder)
 
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 

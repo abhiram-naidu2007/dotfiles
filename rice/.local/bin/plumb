@@ -36,13 +36,16 @@ RUNS = {".desktop", ".sh", ".bash", ".zsh", ".py", ".pl", ".rb", ".appimage", ".
 TERM = os.environ.get("TERMINAL", "ghostty")
 
 
+DESK = str(Path.home() / ".local/bin/desk")   # clipboard and window title in i3 and niri alike
+
+
 def run(*cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
 def selection():
     for sel in ("primary", "clipboard"):
-        t = run("xclip", "-o", "-selection", sel, timeout=2).stdout.strip()
+        t = run(DESK, "paste", sel, timeout=2).stdout.strip()
         if t:
             return t
     return ""
@@ -50,7 +53,7 @@ def selection():
 
 def bases():
     """Folders a relative path may be relative to: the focused window's title, then home."""
-    title = run("xdotool", "getactivewindow", "getwindowname", timeout=2).stdout.strip()
+    title = run(DESK, "title", timeout=2).stdout.strip()
     out = []
     for m in re.finditer(r"(~?/[^\s:]*)", title):
         p = Path(m.group(1)).expanduser()
@@ -80,7 +83,7 @@ def open_with(target):
 
 def copy_say(text, title):
     """An action that copies `text` and shows it."""
-    return ["sh", "-c", 'printf %s "$1" | xclip -selection clipboard; notify-send -a plumb -t 4000 "$2" "$1"', "sh", text, title]
+    return ["sh", "-c", 'printf %s "$1" | "$HOME/.local/bin/desk" copy; notify-send -a plumb -t 4000 "$2" "$1"', "sh", text, title]
 
 
 def calc(expr):

@@ -63,6 +63,9 @@ def key(path, kind):
     return CACHE / h
 
 
+DESK = str(Path.home() / ".local/bin/desk")   # clipboard and screen size in i3 and niri alike
+
+
 def run(*cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
@@ -337,7 +340,7 @@ def close_open():
 def target(args):
     if args:
         return Path(args[0]).expanduser()
-    clip = run("xclip", "-o", "-selection", "clipboard", timeout=2).stdout.strip().removeprefix("file://")
+    clip = run(DESK, "paste", timeout=2).stdout.strip().removeprefix("file://")
     if clip and "\n" not in clip and Path(clip).expanduser().exists():
         return Path(clip).expanduser()
     downloads = HOME / "Downloads"
@@ -378,7 +381,7 @@ def main():
     title = f"{path.name}  ·  {kind}".replace("%", "%%") + (f"  ·  {len(pics)} pages" if len(pics) > 1 else "")
     env = dict(os.environ, XDG_CONFIG_HOME=str(conf), QL_TARGET=str(path))
     sw, sh = 1920, 1080
-    geo = run("xdotool", "getdisplaygeometry").stdout.split()
+    geo = run(DESK, "size", timeout=2).stdout.strip().split("x")
     if len(geo) == 2 and all(g.isdigit() for g in geo):
         sw, sh = int(geo[0]), int(geo[1])
     opener = 'evry open "$QL_TARGET" || xdg-open "$QL_TARGET"' if shutil.which("evry") else 'xdg-open "$QL_TARGET"'
@@ -387,7 +390,7 @@ def main():
          "--geometry", f"{int(sw * 0.62)}x{int(sh * 0.72)}",
          # Enter: open it for real and put the preview away, as on a Mac
          "--action", f";(setsid -f sh -c '{opener}' >/dev/null 2>&1 &); kill $PPID",
-         "--action1", ";printf %%s \"$QL_TARGET\" | xclip -selection clipboard; notify-send -t 1200 -a ql 'path copied'",
+         "--action1", ";printf %%s \"$QL_TARGET\" | \"$HOME/.local/bin/desk\" copy; notify-send -t 1200 -a ql 'path copied'",
          *pics], env=env, start_new_session=True)
     (RUN / "pid").write_text(str(p.pid))
     p.wait()

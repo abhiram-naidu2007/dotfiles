@@ -15,6 +15,13 @@ accel() {
 }
 notify() { # tag icon title value text
     [ "$1" = bri ] && "$HOME/.local/bin/loka" msg brightness "$4" >/dev/null 2>&1
+    # without loka (the niri session, for now): a notification with a bar, replacing the last one
+    if ! pgrep -xu "$EUID" loka >/dev/null; then
+        local idf="${XDG_RUNTIME_DIR:-$HOME/.cache/run}/osd-id" id
+        id=$(cat "$idf" 2>/dev/null)
+        notify-send -a osd -t 1500 -i "$2" -h "int:value:$4" ${id:+-r "$id"} -p "$3" "$5" > "$idf.new" 2>/dev/null \
+            && mv "$idf.new" "$idf"
+    fi
 }
 vol() {
     case "$1" in

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Drop-down terminal: Super+` shows it over whatever is open, the same key hides it again.
 # It is one terminal that keeps running in the scratchpad, so its shell and history stay.
+[ -n "${NIRI_SOCKET:-}" ] && exec "$HOME/.local/bin/desk" toggle 'dev\.rice\.dropterm' \
+    ghostty --class=dev.rice.dropterm --gtk-single-instance=false
 SEL='[class="^dev\.rice\.dropterm$"]'
 if ! i3-msg -t get_tree | grep -q '"class":"dev.rice.dropterm"'; then
     setsid ghostty --class=dev.rice.dropterm --gtk-single-instance=false >/dev/null 2>&1 &

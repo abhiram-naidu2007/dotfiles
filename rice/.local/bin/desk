@@ -1,0 +1,93 @@
+#!/bin/bash
+# desk: what scripts ask of the desktop, the same under i3 (X11) and niri (Wayland).
+#   desk session              niri, wayland or x11
+#   desk copy [MIME]          standard input to the clipboard (MIME e.g. image/png)
+#   desk paste [primary]      the clipboard (or the selected text) to standard output
+#   desk type TEXT            type TEXT into the focused window
+#   desk title                title of the focused window
+#   desk size                 WIDTHxHEIGHT of the focused screen, in logical pixels
+#   desk logout               end the session
+# niri only (i3 does these with its scratchpad: raise.sh, dropterm.sh):
+#   desk raise APP CMD...     focus the newest window of APP, else start CMD
+#   desk toggle APP CMD...    bring APP's window here, or park it when it has focus
+# APP is a regular expression for the whole app-id (X11 class under xwayland), case ignored.
+set -uo pipefail
+
+if [ -n "${NIRI_SOCKET:-}" ]; then S=niri
+elif [ -n "${WAYLAND_DISPLAY:-}" ]; then S=wayland
+else S=x11; fi
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+need_niri() { [ "$S" = niri ] || { echo "desk $1: needs niri (this is a $S session)" >&2; exit 2; }; }
+
+# id of the newest window whose app-id matches APP
+niri_win() {
+  niri msg -j windows | jq -r --arg a "$1" \
+    '[.[] | select(.app_id != null and (.app_id | test("^(" + $a + ")$"; "i")))] | max_by(.id) | .id // empty'
+}
+
+# index of the focused workspace, or of the last one (always empty in niri) on the same screen
+niri_ws() {
+  niri msg -j workspaces | jq -r --arg which "$1" \
+    '. as $all | ($all[] | select(.is_focused) | .output) as $o
+     | [$all[] | select(.output == $o)]
+     | if $which == "last" then (max_by(.idx) | .idx) else (.[] | select(.is_focused) | .idx) end'
+}
+
+start() {
+  command -v "$1" >/dev/null || { notify-send -u critical -a desk "$1 is not installed"; exit 1; }
+  setsid "$@" >/dev/null 2>&1 < /dev/null &
+}
+
+case "${1:-}" in
+  session) echo "$S" ;;
+  copy)
+    # xclip and wl-copy stay behind to serve the clipboard: they must not hold the caller's output
+    # open, or a caller that reads it (Python's capture_output) waits forever
+    if [ "$S" = x11 ]; then xclip -selection clipboard ${2:+-t "$2"} >/dev/null 2>&1
+    else wl-copy ${2:+--type "$2"} >/dev/null 2>&1; fi ;;
+  paste)
+    if [ "$S" = x11 ]; then xclip -o -selection "${2:-clipboard}" 2>/dev/null
+    elif [ "${2:-}" = primary ]; then wl-paste -n --primary 2>/dev/null
+    else wl-paste -n 2>/dev/null; fi ;;
+  type)
+    [ $# -ge 2 ] || usage
+    if [ "$S" = x11 ]; then xdotool sleep 0.08 type --clearmodifiers --delay 4 -- "$2"
+    else sleep 0.08; wtype -- "$2"; fi ;;
+  title)
+    case $S in
+      niri) niri msg -j focused-window | jq -r '.title // empty' ;;
+      x11)  xdotool getactivewindow getwindowname 2>/dev/null ;;
+    esac ;;
+  size)
+    case $S in
+      niri) niri msg -j focused-output | jq -r '"\(.logical.width)x\(.logical.height)"' ;;
+      x11)  xdotool getdisplaygeometry | tr ' ' x ;;
+      *)    echo 1920x1080 ;;
+    esac ;;
+  logout)
+    case $S in
+      niri) niri msg action quit --skip-confirmation ;;
+      x11)  i3-msg exit ;;
+      *)    echo "desk logout: unknown session" >&2; exit 1 ;;
+    esac ;;
+  raise)
+    need_niri raise; [ $# -ge 3 ] || usage
+    app=$2; shift 2
+    id=$(niri_win "$app")
+    if [ -n "$id" ]; then niri msg action focus-window --id "$id"; else start "$@"; fi ;;
+  toggle)
+    # niri has no hidden scratchpad: the window is parked on the empty workspace at the bottom
+    # of the screen (it shows in the overview there) and brought back to the workspace in view.
+    need_niri toggle; [ $# -ge 3 ] || usage
+    app=$2; shift 2
+    id=$(niri_win "$app")
+    if [ -z "$id" ]; then start "$@"; exit 0; fi           # the config's window rule floats it
+    if [ "$id" = "$(niri msg -j focused-window | jq -r '.id // empty')" ]; then
+      niri msg action move-window-to-workspace --window-id "$id" --focus false "$(niri_ws last)"
+    else
+      niri msg action move-window-to-workspace --window-id "$id" --focus false "$(niri_ws focused)"
+      niri msg action focus-window --id "$id"
+    fi ;;
+  *) usage ;;
+esac
