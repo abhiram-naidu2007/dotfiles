@@ -39,9 +39,6 @@ pub struct Look {
     pub edge: Rgba,
     pub edge_w: f32,
     pub radius: f32,
-    /// a solid copy of the chip drawn behind it, moved by (dx, dy): the comic-book offset of Verse
-    pub shadow: Option<(Rgba, f32, f32)>,
-    pub bar: Option<Rgba>,
     label: FontVec,
     caption: FontVec,
 }
@@ -82,9 +79,7 @@ impl Look {
             .unwrap_or_else(|| std::fs::read_to_string(home().join(".local/state/rice/world")).unwrap_or_default())
             .trim()
             .to_owned();
-        let paper = p.get("mode").map(String::as_str) == Some("paper");
         let bold = ["JetBrainsMonoNLNerdFontMono-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"];
-        let heavy = ["JetBrainsMonoNLNerdFontMono-ExtraBold.ttf", "JetBrainsMonoNLNerdFontMono-Bold.ttf"];
         let inter = ["/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", "JetBrainsMonoNLNerdFontMono-Medium.ttf"];
         let mut l = Look {
             bg: c("surface", "#202020"),
@@ -93,14 +88,13 @@ impl Look {
             edge: c("accent", "#bebebe"),
             edge_w: 1.5,
             radius: 8.0,
-            shadow: None,
-            bar: None,
             label: font(&bold),
             caption: font(&inter),
         };
+        // world names before December 2026 still work (katha, sakuga, sumi, meridian)
         match world.as_str() {
             // ink: a white card, black letters, square corners
-            "sumi" => {
+            "noir" | "sumi" => {
                 l.bg = c("fg", "#f2f2f2");
                 l.fg = c("crust", "#000000");
                 l.dim = c("surface2", "#555555");
@@ -108,37 +102,9 @@ impl Look {
                 l.edge_w = 2.0;
                 l.radius = 0.0;
             }
-            "meridian" => l.radius = 3.0,
-            "sakuga" => l.radius = 2.0,
-            "katha" => l.radius = 10.0,
-            "toon" => {
-                l.radius = 12.0;
-                l.edge_w = 2.0;
-            }
-            // Fluent: a quiet layer, a hairline edge and the accent as a short bar under the letters
-            "fluent" => {
-                l.bg = c("surface", "#2b2b2b");
-                l.edge = c("fg", "#ffffff").alpha(0.14);
-                l.edge_w = 1.0;
-                l.radius = 6.0;
-                l.bar = Some(c("accent", "#60cdff"));
-                l.caption = font(&inter);
-            }
-            // Spider-Verse: a yellow caption box, ink outline, cyan misprint behind it
-            "verse" => {
-                l.bg = c("bryellow", "#ffe14d");
-                l.fg = c("crust", "#0b0618");
-                l.dim = c("crust", "#0b0618").alpha(0.45);
-                l.edge = c("crust", "#0b0618");
-                l.edge_w = 2.5;
-                l.radius = 0.0;
-                l.shadow = Some((c("accent2", "#2de2e6"), 4.0, 4.0));
-                l.label = font(&heavy);
-            }
-            _ => {}
-        }
-        if paper && world != "sumi" {
-            l.shadow = l.shadow.map(|(_, dx, dy)| (c("dim", "#777777"), dx, dy));
+            "velvet" | "katha" => l.radius = 10.0,
+            "prism" | "sakuga" | "toon" | "fluent" | "verse" => l.radius = 2.0,
+            _ => l.radius = 3.0,
         }
         l
     }

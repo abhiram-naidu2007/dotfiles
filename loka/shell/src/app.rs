@@ -14,7 +14,7 @@ const FRAME: Duration = Duration::from_micros(6944);
 const FRAME_BATT: Duration = Duration::from_micros(16667);
 const STATS_EVERY: Duration = Duration::from_secs(3);
 
-const WORLDS: [&str; 7] = ["meridian", "sakuga", "sumi", "katha", "toon", "fluent", "verse"];
+const WORLDS: [&str; 4] = ["signal", "velvet", "prism", "noir"];
 const IDLE: [&str; 9] = ["xset", "s", "600", "600", "+dpms", "dpms", "0", "0", "900"];
 
 fn script(name: &str) -> String {

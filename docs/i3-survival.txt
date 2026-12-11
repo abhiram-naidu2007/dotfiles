@@ -39,17 +39,42 @@ SHELL (the bar and the island; every page works from the keyboard: Tab/arrows, E
        right click = nm-connection-editor / blueman-manager / pavucontrol / quick settings.
        Wheel over the speaker = volume, middle click = mute.
 
+JUMP, POINT, PICK (hop: no mouse needed)
+  Super+' .......... a letter on every window and tab: type it to go there (Shift+letter swaps)
+  Super+R .......... hints: letters on every link, button and field in the browser; elsewhere the keyboard pointer
+  Super+Ctrl+Up .... Mission Control: every workspace as a picture (digits go, Shift+digit takes the window)
+  Super+Ctrl+Down .. show the desktop; again goes back
+  Super+. .......... emoji, symbols, kaomoji, snippets: Enter types it, Shift+Enter copies
+  Super+Shift+Enter  plumb: the selected text goes where it belongs (file:42 -> Neovim, URL, DOI, 5 km to mi, #ff8800)
+                     Super+Ctrl+Enter lists every choice first
+  Super+Shift+P .... colour picker: the pixel's hex to the clipboard
+
+TRACKPAD (like a Mac: natural scrolling, two-finger click = right click, three-finger click = middle)
+  3 fingers left / right .... next / previous workspace (one per swipe; a quick flick is enough)
+  3 fingers up / down ....... Mission Control / a letter on every window
+  4 fingers left / right .... take the window to the next / previous workspace
+  4 fingers up / down ....... launcher / notifications
+  pinch in / out ............ launcher / show the desktop
+  corners ................... top-left Mission Control, top-right notifications, bottom-right desktop
+  Change any of them: ~/.config/hop/hop.conf (one NAME COMMAND per line, none = off)
+
+FOCUS, POWER, SOUND
+  Super+Alt+F ...... focus: 25 quiet minutes (notifications held, countdown in the bar, a chime at the end)
+  Super+Shift+D .... do not disturb: what arrives stays quiet, what you do still answers
+  Super+Ctrl+P ..... power profile (automatic: performance on mains, balanced on battery, saver at 20 %)
+  Sounds: rising = yes / on, falling = no / off. Your own set: rice-sound kit DIR   back: rice-sound reset all
+
 LOOK (one palette for every program; details: rice help)
   Super+Shift+T, then a letter (a popup lists them):
      t ............. worlds: wallpaper cards per world (Left/Right = wallpaper, Up/Down = world, Enter)
-     n ............. next world (Meridian -> Katha -> Sakuga -> Toon). Colours come from the world
+     n ............. next world (Signal -> Velvet -> Prism -> Noir). Colours come from the world
      a / l / s ..... new mathematical wallpaper / live wallpaper on-off / next live scene
      w ............. showcase layout on this workspace if empty, else the first free one (again to close)
      c / k ......... the desktop cat / kaomoji picker
   Mood (night / paper: cream and ink, every window through an e-ink shader): Super+I, the control centre, or rice mode next
   Live wallpapers move only while the workspace is empty and never on battery. Pick by sight: rice pick (terminal).
   Music: hover the island for what plays; the control centre has the media card.
-  Pictures live in ~/dotfiles/wallpaper/WORLD and ~/Pictures/wallpapers.   Terminal: rice world toon | rice wall next | rice art julia 42
+  Pictures live in ~/dotfiles/wallpaper/WORLD and ~/Pictures/wallpapers.   Terminal: rice world noir | rice wall next | rice art julia 42
 
 PDF (zathura; the page takes the palette's colours).  F1 inside zathura lists every key.
   j k h l scroll | d u half page | J K page | gg G first/last | 12G page 12 | / search, n N next/previous
@@ -122,11 +147,22 @@ MUSIC (limusic; not autostarted, launches on first press)
 
 MEDIA KEYS: volume, mute, brightness, play/next/prev work from the keyboard.
 
+NIRI (the Wayland session: pick "Niri" at login; same keys as here, Super+/ lists them)
+  Windows sit in columns that scroll sideways instead of being squeezed.
+  Super+Alt+R ...... column width: a third, a half, two thirds      Super+Shift+M ... column as wide as the screen
+  Super+V .......... pull the window into the column on its left (Super+Shift+V puts it back)
+  Super+T .......... the column as tabs      Super+Ctrl+K or Up ... overview of every desk      Alt+Tab ... recent windows
+  Trackpad: 3 fingers sideways move through columns, up / down through desks; 4 fingers up / down the overview
+
+SOMETHING BROKE
+  dots doctor ...... failing checks, dead services, recent errors, programs older than their source
+  dots undo HASH ... take one commit back       make e2e ... press every key in a hidden desktop
+
 WHERE THINGS LIVE (edit in ~/dotfiles, never in ~/.config; changes apply after Super+Shift+C)
   i3/.config/i3/config .......... keys and behaviour
   loka/ rofi/ picom/ ghostty/ bash/ gtk/ zathura/ evry/ rice/ art/ nvim/ mathwall/   (shell source: loka/shell)
   docs/nvim.md .................. Neovim keys, trainers, learning ladder (in nvim: Space t k)
-  theme/apply.py ................ palette per world (Sakuga: from the wallpaper). Re-theme everything:  rice
+  theme/apply.py ................ palette per world (Prism: from the wallpaper). Re-theme everything:  rice
   docs/bash.md .................. bash cheat sheet
   docs/keyboard.md .............. keyboard layers, tmux, speed habits
   docs/git.md ................... git and gh

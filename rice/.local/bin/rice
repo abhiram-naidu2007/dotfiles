@@ -23,10 +23,10 @@
 #                            on = a live scene moves while the workspace is empty and the machine is
 #                            on mains; always = also behind windows; off = a still frame of it
 #   rice mode night|paper|next     night = the world's own theme, paper = e-ink reading
-#   rice world meridian|sakuga|sumi|katha|toon|fluent|verse|next|none [FILE]
+#   rice world signal|velvet|prism|noir|next|none [FILE]
 #                            a loka world: its own hues for every program (the shell, terminal,
 #                            i3, rofi, GTK, Neovim ...) and one of its wallpapers, pictures or
-#                            videos (videos: Meridian only) in ~/dotfiles/wallpaper/NAME (FILE, else the last one used
+#                            videos (videos: Signal only) in ~/dotfiles/wallpaper/NAME (FILE, else the last one used
 #                            there). none = back to reading the hues from the wallpaper.
 #   rice world-walls NAME    that world's wallpapers: path, picture|video, thumbnail
 #   rice art [KIND] [SEED]   draw a new mathematical wallpaper and show it
@@ -51,9 +51,41 @@ PICTURES="$HOME/Pictures/wallpapers"
 WALLS=("$DOT/wallpaper" "$PICTURES")
 SCENE_DIR="$DATA/mathwall/scenes"
 MODES=(night paper)
-WORLDS=(meridian sakuga sumi katha toon fluent verse)
+WORLDS=(signal velvet prism noir)
+# the names before December 2026 (toon, fluent and verse were folded into prism)
+old_world() { case $1 in meridian) echo signal ;; katha) echo velvet ;; sakuga|toon|fluent|verse) echo prism ;; sumi) echo noir ;; *) echo "$1" ;; esac; }
 LOKA_WALLS="$DOT/wallpaper"
 mkdir -p "$STATE" "$CACHE"
+
+# Saved state from before the worlds were renamed: world names, per-world picks, paths into the
+# old wallpaper folders and the scene links named after them. Runs once; cheap when nothing is old.
+migrate_worlds() {
+  local f o n
+  for o in meridian katha sakuga sumi toon fluent verse; do
+    n=$(old_world "$o")
+    [ -f "$STATE/world-$o" ] && { [ -f "$STATE/world-$n" ] || mv "$STATE/world-$o" "$STATE/world-$n"; rm -f "$STATE/world-$o"; }
+  done
+  [ -f "$STATE/world" ] && { o=$(cat "$STATE/world"); n=$(old_world "$o"); [ "$o" = "$n" ] || echo "$n" > "$STATE/world"; }
+  for f in "$STATE"/wallpaper "$STATE"/scene "$STATE"/world-*; do
+    [ -f "$f" ] || continue
+    sed -i -E 's#/wallpaper/(meridian)/meridian\.#/wallpaper/signal/signal.#; s#/wallpaper/katha/katha\.#/wallpaper/velvet/velvet.#; s#/wallpaper/sakuga/sakuga\.#/wallpaper/prism/prism.#; s#/wallpaper/sumi/sumi\.#/wallpaper/noir/noir.#;
+               s#/wallpaper/meridian/#/wallpaper/signal/#; s#/wallpaper/katha/#/wallpaper/velvet/#; s#/wallpaper/(sakuga|toon)/#/wallpaper/prism/#; s#/wallpaper/sumi/#/wallpaper/noir/#;
+               s#^loka-meridian-meridian$#loka-signal-signal#; s#^loka-katha-katha$#loka-velvet-velvet#; s#^loka-sakuga-sakuga$#loka-prism-prism#; s#^loka-sumi-sumi$#loka-noir-noir#;
+               s#^loka-meridian-#loka-signal-#; s#^loka-katha-#loka-velvet-#; s#^loka-(sakuga|toon)-#loka-prism-#; s#^loka-sumi-#loka-noir-#' "$f"
+    # a pick from a dropped world (fluent, verse) is gone: forget it
+    grep -qE '/wallpaper/(fluent|verse)/|^loka-(fluent|verse)-' "$f" && : > "$f"
+  done
+  [ -s "$STATE/world-prism" ] || rm -f "$STATE/world-prism"
+  # scene links into the old folders
+  for f in "$SCENE_DIR"/loka-*; do [ -L "$f" ] && [ ! -e "$f" ] && rm -f "$f"; done
+}
+OLD='meridian|katha|sakuga|sumi|toon|fluent|verse'
+old_state() {
+  local f
+  for f in "$STATE"/world-*; do [[ ${f##*/world-} =~ ^($OLD)$ ]] && return 0; done
+  grep -qsE "^($OLD)\$|/wallpaper/($OLD)/|^loka-($OLD)-" "$STATE/world" "$STATE/wallpaper" "$STATE/scene" "$STATE"/world-* 2>/dev/null
+}
+old_state && migrate_worlds
 
 # what changed on screen: you see it, so no sound; fail: it did not work
 say() { notify-send -t 2500 -i preferences-desktop-wallpaper -h boolean:suppress-sound:true "$@" 2>/dev/null; }
@@ -63,7 +95,7 @@ fail() { notify-send -t 3000 -i dialog-warning -h string:sound-name:outcome-fail
 mode_now() { local m; m=$(cat "$STATE/mode" 2>/dev/null); case $m in night|paper) echo "$m" ;; *) echo night ;; esac; }
 world_items() {
   local video=()
-  [ "$1" = meridian ] && video=(-o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov')
+  [ "$1" = signal ] && video=(-o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov')
   find -L "$LOKA_WALLS/$1" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' "${video[@]}" \) 2>/dev/null | sort
 }
 is_video() { case "${1,,}" in *.mp4|*.webm|*.mkv|*.mov) return 0 ;; esac; return 1; }
@@ -97,7 +129,7 @@ wall_setting() { local w; w=$(cat "$STATE/wallpaper" 2>/dev/null); [ -n "$w" ] &
 wall_now() {
   local w; w=$(wall_setting)
   if [ "$w" = auto ]; then
-    w=$(world_items "$(world_now || echo meridian)" | grep -viE '\.(mp4|webm|mkv|mov)$' | head -1)
+    w=$(world_items "$(world_now || echo signal)" | grep -viE '\.(mp4|webm|mkv|mov)$' | head -1)
   fi
   echo "$w"
 }
@@ -439,7 +471,8 @@ wall() {
 }
 
 world() {
-  local w=${1:-} cur i
+  local w cur i
+  w=$(old_world "${1:-}")
   if [ "$w" = next ]; then
     cur=$(world_now); w=${WORLDS[0]}
     for i in "${!WORLDS[@]}"; do [ "${WORLDS[$i]}" = "$cur" ] && w=${WORLDS[$(( (i + 1) % ${#WORLDS[@]} ))]}; done

@@ -36,7 +36,7 @@ pub struct Walls {
     hits: Vec<(IRect, WAct)>,
     dirty: bool,
     loading: bool,
-    islands: [Island; 7],
+    islands: [Island; 4],
     waker: Waker,
 }
 
@@ -48,33 +48,17 @@ pub enum WAct {
     World(WorldId),
 }
 
-const ORDER: [WorldId; 7] = [WorldId::Meridian, WorldId::Sakuga, WorldId::Sumi, WorldId::Katha, WorldId::Toon, WorldId::Fluent, WorldId::Verse];
+const ORDER: [WorldId; 4] = WorldId::ALL;
 
 fn wname(w: WorldId) -> &'static str {
-    match w {
-        WorldId::Meridian => "meridian",
-        WorldId::Katha => "katha",
-        WorldId::Sakuga => "sakuga",
-        WorldId::Toon => "toon",
-        WorldId::Sumi => "sumi",
-        WorldId::Fluent => "fluent",
-        WorldId::Verse => "verse",
-    }
+    w.name()
 }
 
 fn title(w: WorldId) -> &'static str {
-    match w {
-        WorldId::Meridian => "Meridian",
-        WorldId::Katha => "Katha",
-        WorldId::Sakuga => "Sakuga",
-        WorldId::Toon => "Toon",
-        WorldId::Sumi => "Sumi",
-        WorldId::Fluent => "Fluent",
-        WorldId::Verse => "Verse",
-    }
+    w.title()
 }
 
-fn islands() -> [Island; 7] {
+fn islands() -> [Island; 4] {
     let mut t = Theme::load();
     ORDER.map(|w| {
         t.world = World::get(w);
@@ -105,7 +89,7 @@ impl Walls {
     pub fn new(waker: Waker) -> Self {
         Self {
             open: false,
-            world: WorldId::Meridian,
+            world: WorldId::Signal,
             items: Vec::new(),
             index: 0,
             pos: Spring::new(0.0, 0.38, 1.0),
@@ -204,7 +188,7 @@ impl Walls {
         self.hits.push((full, WAct::Close));
 
         let disp = World::get(self.world).display;
-        let tab_st = TextStyle::new(if self.world == WorldId::Katha { "Ramaraja" } else { disp }, 17.0, 600);
+        let tab_st = TextStyle::new(if self.world == WorldId::Velvet { "Ramaraja" } else { disp }, 17.0, 600);
         let mut widths = Vec::new();
         for wd in ORDER {
             widths.push(fonts.measure(title(wd), &tab_st) + 36.0);
@@ -318,14 +302,6 @@ impl Walls {
     }
 
     pub fn world_from_name(n: &str) -> WorldId {
-        match n {
-            "katha" => WorldId::Katha,
-            "sakuga" => WorldId::Sakuga,
-            "toon" => WorldId::Toon,
-            "sumi" => WorldId::Sumi,
-            "fluent" => WorldId::Fluent,
-            "verse" => WorldId::Verse,
-            _ => WorldId::Meridian,
-        }
+        WorldId::parse(n)
     }
 }

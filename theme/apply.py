@@ -10,7 +10,7 @@ Two moods share the same hues and differ only in lightness and chroma:
   paper  warm cream and ink for reading; hues are fixed, the wallpaper is ignored
 Every template in templates/ is rendered to the path on its first line:
   # target: ~/.config/x
-Usage: apply.py [--mode night|paper] [--world meridian|sakuga|sumi|katha|toon|fluent|verse] WALLPAPER
+Usage: apply.py [--mode night|paper] [--world signal|velvet|prism|noir] WALLPAPER
        apply.py --check ...   print the palette only
 """
 import json, math, os, shutil, subprocess, sys
@@ -99,20 +99,21 @@ MOODS = {
 PAPER_HUES = (85, 255, 35)   # cream paper, blue-black ink, sepia
 
 # Loka worlds: the hues come from the world's own colours (the same hex values as
-# ~/dotfiles/loka/shell/src/theme.rs; Meridian's base is tinted on purpose), not from the wallpaper. tint is the chroma of the
-# base layers, accent_c scales the chroma of the first accent (Meridian is monochrome).
+# ~/dotfiles/loka/shell/src/theme.rs; Signal's base is tinted on purpose), not from the wallpaper. tint is the chroma of the
+# base layers, accent_c scales the chroma of the first accent (Signal is monochrome).
 WORLDS = {
-    "meridian": dict(base="#1a1d24", accent="#eceff4", accent2="#d71921", tint=0.006, accent_c=0.15),
-    "sakuga":   dict(base="#0a0b10", accent="#e23a42", accent2="#5aa7e6", tint=0.016, accent_c=1.0, from_wall=True),
-    "katha":    dict(base="#0e1440", accent="#e8b04a", accent2="#f28fb0", tint=0.040, accent_c=1.05),
-    "toon":     dict(base="#2a2244", accent="#ffd45c", accent2="#8ee3c8", tint=0.034, accent_c=1.1),
-    # Sumi: ink on black, no tint, a white accent and the red of a seal stamp
-    "sumi":     dict(base="#000000", accent="#f2f2f2", accent2="#c8102e", tint=0.0, accent_c=0.0),
-    # Fluent: Mica greys with a breath of blue, the light-blue accent and a lilac second
-    "fluent":   dict(base="#1c2230", accent="#60cdff", accent2="#c3a6ff", tint=0.010, accent_c=1.0),
-    # Verse: night over the city, hot magenta, the cyan of a misprint
-    "verse":    dict(base="#170b30", accent="#ff2e88", accent2="#2de2e6", tint=0.045, accent_c=1.9, accent_L=0.64, accent_ratio=5.0),
+    # Signal: graphite and one red signal
+    "signal": dict(base="#1a1d24", accent="#eceff4", accent2="#d71921", tint=0.006, accent_c=0.15),
+    # Velvet: deep indigo, gold and rose
+    "velvet": dict(base="#0e1440", accent="#e8b04a", accent2="#f28fb0", tint=0.040, accent_c=1.05),
+    # Prism: the wallpaper's own hues
+    "prism":  dict(base="#0a0b10", accent="#e23a42", accent2="#5aa7e6", tint=0.016, accent_c=1.0, from_wall=True),
+    # Noir: ink on black, no tint, a white accent and the red of a seal stamp
+    "noir":   dict(base="#000000", accent="#f2f2f2", accent2="#c8102e", tint=0.0, accent_c=0.0),
 }
+# the names before December 2026; toon, fluent and verse were folded into prism
+OLD_WORLDS = {"meridian": "signal", "katha": "velvet", "sakuga": "prism", "sumi": "noir",
+              "toon": "prism", "fluent": "prism", "verse": "prism"}
 
 
 def world_hues(name):
@@ -170,7 +171,7 @@ def palette(wallpaper, mode="night", world=None):
         w = WORLDS[world]
         tint = w["tint"]
         L, C, ratio = m["accent"]
-        # accent_L: a deeper, louder accent for worlds that need saturation (Verse); readable()
+        # accent_L: a deeper, louder accent for a world that needs saturation; readable()
         # still lifts it until it meets the contrast target
         m["accent"] = (w.get("accent_L", L), C * w["accent_c"], w.get("accent_ratio", ratio))
     names = ("crust", "mantle", "bg", "surface", "surface1", "surface2")
@@ -287,6 +288,7 @@ if __name__ == "__main__":
     world = None
     if "--world" in args:
         world = args[args.index("--world") + 1]
+        world = OLD_WORLDS.get(world, world)
         del args[args.index("--world"):args.index("--world") + 2]
         if world not in WORLDS:
             sys.exit("apply.py: world is one of: " + " ".join(WORLDS))

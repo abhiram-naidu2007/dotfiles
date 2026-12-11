@@ -225,11 +225,7 @@ impl Overlay {
 
     fn render(&self, c: &Chip, w: f32, h: f32) -> Option<Pixmap> {
         let l = &self.look;
-        let (sx, sy) = l.shadow.map(|(_, dx, dy)| (dx, dy)).unwrap_or((0.0, 0.0));
-        let mut pm = Pixmap::new((w + sx) as u32 + 1, (h + sy) as u32 + 1)?;
-        if let Some((sc, dx, dy)) = l.shadow {
-            look::fill(&mut pm, dx, dy, w, h, l.radius, sc);
-        }
+        let mut pm = Pixmap::new(w as u32 + 1, h as u32 + 1)?;
         look::fill(&mut pm, 0.0, 0.0, w, h, l.radius, l.bg);
         look::stroke(&mut pm, 0.0, 0.0, w, h, l.radius, l.edge_w, l.edge);
         let lw = l.text_w(&c.label, c.size, false);
@@ -238,9 +234,6 @@ impl Overlay {
         for (i, ch) in c.label.chars().enumerate() {
             let col = if i < c.typed { l.dim } else { l.fg };
             x += look::text(&mut pm, l, &ch.to_string(), x, base, c.size, col, false);
-        }
-        if let Some(bar) = l.bar {
-            look::fill(&mut pm, w / 2.0 - lw / 2.0, c.size * 1.22, lw, 2.0, 1.0, bar);
         }
         if let Some(cap) = &c.caption {
             let s = (c.size * 0.5).max(11.0);

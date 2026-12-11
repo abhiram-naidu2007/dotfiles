@@ -66,6 +66,9 @@
     ([#k("Super+Shift+T") then key], [Look: `t` worlds, `n` next, `a` art, `l` live, `s` scene, `w` showcase, `c` cat, `k` kaomoji]),
     ([#k("Super+P") then key], [Displays: `m` mirror, `e` extend, `o` monitor, `l` laptop, `p` menu]),
     ([#k("Super+Shift+Esc")], [Lock screen]),
+    ([#k("Super+R") / #k("Super+'")], [Hints in the browser (else keyboard pointer) / a letter on every window]),
+    ([#k("Super+Shift+P") / #k("Super+Ctrl+P")], [Colour picker / power profile]),
+    ([#k("Super+Alt+F") / #k("Super+.")], [Focus 25 min / emoji, symbols, snippets]),
   ))
 ]
 

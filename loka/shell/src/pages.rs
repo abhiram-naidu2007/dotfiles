@@ -718,7 +718,7 @@ fn settings(ui: &mut Ui, m: &Model) {
     let y = ui.y;
     let bw = (w - 40.0) / 5.0;
     let bw4 = (w - 30.0) / 4.0;
-    let worlds = [("meridian", "Meridian"), ("sakuga", "Sakuga"), ("sumi", "Sumi"), ("katha", "Katha"), ("toon", "Toon"), ("fluent", "Fluent"), ("verse", "Verse")];
+    let worlds = [("signal", "Signal"), ("velvet", "Velvet"), ("prism", "Prism"), ("noir", "Noir")];
     for (i, (id, name)) in worlds.into_iter().enumerate() {
         let (row, col) = (i / 4, i % 4);
         ui.button(x + col as f32 * (bw4 + 10.0), y + row as f32 * 46.0, bw4, 36.0, "", name, m.world == id, Act::Cmd(format!("world {id}")));

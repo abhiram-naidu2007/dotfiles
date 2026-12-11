@@ -8,9 +8,6 @@ pub enum Ease {
     OutQuint,
     OutExpo,
     OutBack(f32),
-    OutElastic,
-    /// Held frames, like animation shot on twos: the cubic curve in four visible steps.
-    Twos,
 }
 
 impl Ease {
@@ -32,25 +29,13 @@ impl Ease {
                 let u = t - 1.0;
                 1.0 + (s + 1.0) * u * u * u + s * u * u
             }
-            Ease::Twos => {
-                let s = (t * 4.0).ceil() / 4.0;
-                1.0 - (1.0 - s).powi(3)
-            }
-            Ease::OutElastic => {
-                if t == 0.0 || t == 1.0 {
-                    t
-                } else {
-                    let p = 0.3;
-                    2f32.powf(-10.0 * t) * ((t - p / 4.0) * (2.0 * std::f32::consts::PI) / p).sin() + 1.0
-                }
-            }
         }
     }
 }
 
 /// One curve and one duration, chosen by what moves. Every animation in the shell picks
 /// one of these, so the whole shell moves the same way. The curves slow down into the
-/// target and never pass it; overshoot (OutBack, OutElastic) is kept for small touches.
+/// target and never pass it; overshoot (OutBack) is kept for small touches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Motion {
     pub dur: Duration,
@@ -233,7 +218,7 @@ mod tests {
 
     #[test]
     fn eases_hit_endpoints() {
-        for e in [Ease::Linear, Ease::InOutSine, Ease::OutCubic, Ease::OutQuint, Ease::OutExpo, Ease::OutBack(1.7), Ease::OutElastic] {
+        for e in [Ease::Linear, Ease::InOutSine, Ease::OutCubic, Ease::OutQuint, Ease::OutExpo, Ease::OutBack(1.7)] {
             assert!((e.at(0.0)).abs() < 1e-4, "{e:?} at 0");
             assert!((e.at(1.0) - 1.0).abs() < 1e-4, "{e:?} at 1");
         }

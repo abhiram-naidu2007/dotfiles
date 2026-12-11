@@ -20,7 +20,7 @@ esac
         print "desktop\t" line "\t" t[1]
       }' "$HOME/.config/niri/config.kdl"
   else
-    awk '/^## /{d=substr($0,4); next}
+    awk '/^## /{d = (d == "" ? "" : d " ") substr($0,4); next}
          /^bindsym /{ if (d != "") { k=$2; print "desktop\t" k "\t" d }; d="" }
          !/^## / && !/^bindsym /{d=""}' "$HOME/.config/i3/config" \
       | sed -e 's/\$mod/Super/; s/Control/Ctrl/g; s/Mod1/Alt/g; s/Return/Enter/; s/Escape/Esc/; s/grave/`/; s/semicolon/;/; s/equal/=/; s/period/./; s/slash/\//; s/Print/PrtSc/; s/space/Space/'

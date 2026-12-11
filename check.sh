@@ -117,9 +117,13 @@ check_lua() {
 }
 
 check_size() {
-    local f big=0
+    local f big=0 known
+    # blobs already in HEAD: a renamed or moved file adds nothing
+    known=$(git ls-tree -r HEAD 2>/dev/null | awk '{print $3}')
     while IFS= read -r f; do
-        [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1048576 ] && { echo "$f is over 1 MB: keep it out of git (or commit with --no-verify)"; big=1; }
+        [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1048576 ] || continue
+        grep -qxF "$(git hash-object "$f")" <<<"$known" && continue
+        echo "$f is over 1 MB: keep it out of git (or commit with --no-verify)"; big=1
     done <<<"$staged"
     return $big
 }

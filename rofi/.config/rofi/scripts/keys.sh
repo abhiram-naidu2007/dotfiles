@@ -8,7 +8,7 @@
 printf '\0markup-rows\x1ftrue\n'
 printf '\0message\x1f<b>keys and commands</b>   type to filter: desktop keyboard launcher files bar terminal tmux git gh nvim zathura browser\n'
 {
-  awk '/^## /{d=substr($0,4); next}
+  awk '/^## /{d = (d == "" ? "" : d " ") substr($0,4); next}
        /^bindsym /{ if (d != "") { k=$2
            gsub(/\$mod/, "Super", k); gsub(/Control/, "Ctrl", k); gsub(/Mod1/, "Alt", k)
            sub(/Return/, "Enter", k); sub(/Escape/, "Esc", k); sub(/grave/, "`", k); sub(/semicolon/, ";", k); sub(/minus/, "-", k)

@@ -2,7 +2,7 @@
 # Idempotent setup. Usage: ./install.sh [--dry-run] <step...>
 #   packages  apt + uv packages for the i3 desktop      (sudo)
 #   link      back up clashing files, then stow every package into ~
-#   build     compile evry (file search + rofi tabs), mochi (desktop cat), mathwall (live wallpaper), limusic (rice.so), the loka shell; Neovim plugins
+#   build     compile evry (file search + rofi tabs), mochi (desktop cat), mathwall (live wallpaper), limusic (rice.so), loka, hop; Neovim plugins
 #   extras    Pokémon terminal sprites, a first set of mathematical wallpapers
 #   theme     generate colours from the current wallpaper
 #   user      default apps, the evry index timer, lock hooks, XFCE keybinding (no sudo)

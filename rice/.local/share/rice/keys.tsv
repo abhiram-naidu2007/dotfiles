@@ -26,7 +26,7 @@ bar	picture / play	click: live wallpaper moves or holds (on a picture: world wal
 bar	palette / book	click: theme <-> paper (e-ink). right click: mood and wallpaper menu
 bar	power	click: power page. right click: power menu
 terminal	rice help	everything `rice` can do (worlds, wallpaper, paper, live wallpaper, math art)
-terminal	rice world NAME [FILE]	switch world: meridian sakuga sumi katha toon fluent verse (Super+Shift+T then t picks with cards)
+terminal	rice world NAME [FILE]	switch world: signal velvet prism noir (Super+Shift+T then t picks with cards)
 terminal	rice pick	picker: live wallpapers (scenes) and normal wallpapers (pictures in ~/Pictures/wallpapers)
 terminal	rice mode night|paper	the world's own theme, or e-ink paper
 terminal	rice scene next / rice live toggle	next live wallpaper / live wallpapers move or hold still

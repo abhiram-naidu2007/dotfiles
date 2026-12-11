@@ -12,4 +12,4 @@ pgrep -f "Xephyr $D" >/dev/null || {
     setsid Xephyr $D -screen 1920x1080 -no-host-grab -title loka-test >/dev/null 2>&1 &
     for _ in $(seq 1 25); do sleep 0.2; i3-msg -q '[title="loka-test"] floating enable, move to workspace 16' 2>/dev/null && break; done
 }
-env -u I3SOCK DISPLAY=$D LOKA_WALL="${LOKA_WALL:-$HOME/dotfiles/wallpaper/meridian/meridian.png}" setsid i3 -c "$CONF" >/tmp/loka-i3-test.log 2>&1 &
+env -u I3SOCK DISPLAY=$D LOKA_WALL="${LOKA_WALL:-$HOME/dotfiles/wallpaper/signal/signal.png}" setsid i3 -c "$CONF" >/tmp/loka-i3-test.log 2>&1 &

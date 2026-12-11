@@ -118,7 +118,6 @@ enum Part {
     Glyph(&'static str, f32, Rgba),
     Text(String, TextStyle, Rgba, f32),
     Blocks(i32, Rgba, Rgba),
-    Hearts(i32, Rgba, Rgba),
     Meter(i32, Rgba, Rgba),
     Lamp(i32, Rgba, Rgba),
     Icon(Pixmap),
@@ -130,7 +129,6 @@ impl Part {
             Part::Glyph(g, size, _) => fonts.measure(g, &TextStyle::new(ICON_FONT, *size, 400)),
             Part::Text(t, st, _, min_w) => fonts.measure(t, st).max(*min_w),
             Part::Blocks(..) => 10.0 * 4.0 + 9.0 * 2.0,
-            Part::Hearts(..) => 5.0 * fonts.measure("\u{f02d1}", &TextStyle::new(ICON_FONT, 15.0, 400)) + 4.0,
             Part::Meter(..) => 62.0,
             Part::Lamp(..) => 26.0,
             Part::Icon(p) => p.width() as f32,
@@ -152,15 +150,6 @@ impl Part {
                 for i in 0..10 {
                     let bx = x + i as f32 * 6.0;
                     canvas::fill_round(pm, bx, cy - 5.5, 4.0, 11.0, 0.0, if i < lit { *c } else { *faint }, id);
-                }
-            }
-            Part::Hearts(pct, c, dim) => {
-                let st = TextStyle::new(ICON_FONT, 15.0, 400);
-                let hw = fonts.measure("\u{f02d1}", &st);
-                for i in 0..5 {
-                    let fill = (*pct as f32 / 20.0 - i as f32).clamp(0.0, 1.0);
-                    let g = if fill >= 0.75 { "\u{f02d1}" } else if fill >= 0.25 { "\u{f06de}" } else { "\u{f02d5}" };
-                    fonts.draw(pm, g, &st, x + i as f32 * (hw + 1.0), cy, if fill >= 0.25 { *c } else { *dim }, None);
                 }
             }
             Part::Meter(pct, c, faint) => {
@@ -278,7 +267,6 @@ impl Bar {
         let here = id == self.focused;
         match self.theme.world.workspace {
             WsStyle::Akshara => if here { 22.0 } else { 6.0 },
-            WsStyle::Bubble => if here { 14.0 } else { 8.0 },
             WsStyle::Slash => if here { 22.0 } else { 7.0 },
             WsStyle::Dash => if here { 18.0 } else { 5.0 },
         }
@@ -428,8 +416,8 @@ impl Bar {
             let glyphs = wd.labels_are_glyphs();
             let lst = self.txt(11.0, 700);
             let vst = self.txt(13.0, wd.text_weight).tnum(true);
-            // Sumi is ink only: grey labels, white when busy, seal red when critical
-            let mono = wd.id == crate::theme::WorldId::Sumi;
+            // Noir is ink only: grey labels, white when busy, seal red when critical
+            let mono = wd.id == crate::theme::WorldId::Noir;
             let tints = if mono { [c.text2; 3] } else { [c.blue, c.magenta, c.cyan] };
             let mut parts = Vec::new();
             for (i, (&v, tint)) in self.stats.iter().zip(tints).enumerate() {
@@ -471,19 +459,17 @@ impl Bar {
             out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 7.0, parts, hits: vec![(Hit::Volume, None)] });
         }
         if let Some((pct, charging)) = self.battery {
-            let hp = if wd.id == crate::theme::WorldId::Sumi {
+            let hp = if wd.id == crate::theme::WorldId::Noir {
                 if pct <= 20 && !charging { c.crit } else { c.text1 }
             } else if charging { c.ok } else if pct <= 20 { c.crit } else if pct <= 50 { c.warn } else { c.ok };
             let mut parts = Vec::new();
-            if wd.id != crate::theme::WorldId::Katha {
+            if wd.id != crate::theme::WorldId::Velvet {
                 parts.push(Part::Text("HP".into(), self.txt(11.0, 700), c.text2, 0.0));
             }
             parts.push(match wd.id {
-                crate::theme::WorldId::Meridian | crate::theme::WorldId::Sumi => Part::Blocks(pct, hp, c.faint),
-                crate::theme::WorldId::Toon => Part::Hearts(pct, if pct <= 20 { c.crit } else { c.red }, c.text3),
-                crate::theme::WorldId::Katha => Part::Lamp(pct, if charging { c.on } else if pct <= 20 { c.crit } else { c.bryellow }, c.on),
-                crate::theme::WorldId::Sakuga | crate::theme::WorldId::Fluent => Part::Meter(pct, hp, c.faint),
-                crate::theme::WorldId::Verse => Part::Blocks(pct, hp, c.faint),
+                crate::theme::WorldId::Signal | crate::theme::WorldId::Noir => Part::Blocks(pct, hp, c.faint),
+                crate::theme::WorldId::Velvet => Part::Lamp(pct, if charging { c.on } else if pct <= 20 { c.crit } else { c.bryellow }, c.on),
+                crate::theme::WorldId::Prism => Part::Meter(pct, hp, c.faint),
             });
             let tc = if pct <= 20 && !charging { c.crit } else { c.text1 };
             parts.push(Part::Text(format!("{pct}%{}", if charging { " +" } else { "" }), self.txt(13.0, wd.text_weight).tnum(true), tc, 0.0));
@@ -501,7 +487,7 @@ impl Bar {
     }
 
     fn pad(&self) -> f32 {
-        if self.theme.world.id == crate::theme::WorldId::Toon { 14.0 } else { 12.0 }
+        12.0
     }
 
     pub fn set_stats(&mut self, v: [i32; 3]) {
@@ -552,7 +538,7 @@ impl Bar {
     fn txt(&self, size: f32, weight: u16) -> TextStyle {
         let w = &self.theme.world;
         TextStyle::new(w.text, size, weight)
-            .italic(w.id == crate::theme::WorldId::Sakuga && weight >= 700)
+            .italic(w.id == crate::theme::WorldId::Prism && weight >= 700)
             .tracking(w.tracking)
     }
 
@@ -561,12 +547,6 @@ impl Bar {
         let h = wd.pill_h;
         let r = wd.radius.min(h / 2.0);
         let t = canvas::skew_about(wd.skew, TOP + h / 2.0);
-        if wd.lift {
-            canvas::fill_round(pm, x, TOP + 3.0, w, h, wd.radius, fill.darker(1.9), t);
-        }
-        if wd.misprint {
-            canvas::fill_round(pm, x + 3.0, TOP + 3.0, w, h, r, self.col.cyan.alpha(0.9), t);
-        }
         canvas::fill_round(pm, x, TOP, w, h, r, fill, t);
         canvas::stroke_round(pm, x, TOP, w, h, r, border, if hot { self.col.line_hot } else { self.col.line }, t);
         if wd.lacquer {
@@ -575,13 +555,10 @@ impl Bar {
                 canvas::fill_round(pm, x + r * 0.6, y, w - r * 1.2, 1.0, 0.0, self.col.on.alpha(0.22), t);
             }
         }
-        if wd.lift {
-            canvas::fill_round(pm, x + r * 0.6, TOP + 4.0, w - r * 1.2, 4.0, 2.0, Rgba::new(1.0, 1.0, 1.0, 0.14), t);
-        }
     }
 
     fn pad_extra(&self) -> f32 {
-        if self.theme.world.id == crate::theme::WorldId::Sakuga { 12.0 } else { 0.0 }
+        if self.theme.world.id == crate::theme::WorldId::Prism { 12.0 } else { 0.0 }
     }
 
     pub fn render(&mut self, pm: &mut Pixmap, fonts: &mut Fonts, icons: &mut crate::icons::Icons, now: Instant) -> IRect {
@@ -641,9 +618,6 @@ impl Bar {
                 WsStyle::Dash => {
                     let dh = if here { 4.0 } else { 5.0 };
                     canvas::fill_round(pm, dx, cy - dh / 2.0, *w, dh, 0.0, c, tiny_skia::Transform::identity());
-                }
-                WsStyle::Bubble => {
-                    canvas::fill_round(pm, dx, cy - w / 2.0, *w, *w, w / 2.0, c, tiny_skia::Transform::identity());
                 }
                 WsStyle::Slash => {
                     let t = canvas::skew_about(-0.9, cy);

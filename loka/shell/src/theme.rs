@@ -7,16 +7,48 @@ use crate::config::home;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldId {
-    Meridian,
-    Katha,
-    Sakuga,
-    Toon,
+    /// Graphite and one red signal: near-monochrome, mono type, quick and exact. The default.
+    Signal,
+    /// Deep indigo, gold and rose: lacquered pills, Telugu letterforms, a slow sway.
+    Velvet,
+    /// The wallpaper's own colours (lightness and contrast stay fixed): slanted, bold, italic.
+    Prism,
     /// Ink: pure black and white, one seal-red accent, sharp corners.
-    Sumi,
-    /// Mica and acrylic: quiet layers, hairline edges, one light-blue accent.
-    Fluent,
-    /// Spider-Verse: magenta and cyan misprints, ink outlines, motion on twos.
-    Verse,
+    Noir,
+}
+
+impl WorldId {
+    pub const ALL: [WorldId; 4] = [WorldId::Signal, WorldId::Velvet, WorldId::Prism, WorldId::Noir];
+
+    /// A world by its name. The names before December 2026 still work: the three worlds that
+    /// were dropped (toon, fluent, verse) take their colours from the wallpaper now, as Prism.
+    pub fn parse(name: &str) -> Self {
+        match name.trim() {
+            "velvet" | "katha" => WorldId::Velvet,
+            "prism" | "sakuga" | "toon" | "fluent" | "verse" => WorldId::Prism,
+            "noir" | "sumi" => WorldId::Noir,
+            _ => WorldId::Signal,
+        }
+    }
+
+    /// The folder and file name: ~/dotfiles/wallpaper/NAME, ~/.cache/rice/world.
+    pub fn name(self) -> &'static str {
+        match self {
+            WorldId::Signal => "signal",
+            WorldId::Velvet => "velvet",
+            WorldId::Prism => "prism",
+            WorldId::Noir => "noir",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            WorldId::Signal => "Signal",
+            WorldId::Velvet => "Velvet",
+            WorldId::Prism => "Prism",
+            WorldId::Noir => "Noir",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +56,6 @@ pub enum WsStyle {
     Dash,
     Akshara,
     Slash,
-    Bubble,
 }
 
 #[derive(Clone, Debug)]
@@ -38,10 +69,7 @@ pub struct World {
     pub radius: f32,
     pub border: f32,
     pub skew: f32,
-    pub lift: bool,
     pub lacquer: bool,
-    /// a solid copy of each pill in the second accent, set off down and right like a misprint
-    pub misprint: bool,
     pub dur_ms: u32,
     pub ease: Ease,
     pub labels: [&'static str; 3],
@@ -50,82 +78,53 @@ pub struct World {
 
 impl World {
     pub fn get(id: WorldId) -> Self {
-        let (m, k, s, t) = (id == WorldId::Meridian, id == WorldId::Katha, id == WorldId::Sakuga, id == WorldId::Toon);
-        let u = id == WorldId::Sumi;
-        let (f, v) = (id == WorldId::Fluent, id == WorldId::Verse);
+        let (g, v, p, n) = (id == WorldId::Signal, id == WorldId::Velvet, id == WorldId::Prism, id == WorldId::Noir);
         World {
             id,
-            display: if m {
+            display: if g {
                 "Paper Mono"
-            } else if k {
-                "Ramaraja"
-            } else if t {
-                "Rounded Mplus 1c"
-            } else if f || v {
-                "Inter Display"
-            } else {
-                "Inter Tight"
-            },
-            text: if m {
-                "Paper Mono"
-            } else if k {
-                "Anek Telugu"
-            } else if t {
-                "Rounded Mplus 1c"
-            } else if f {
-                "Inter"
             } else if v {
-                "Inter Display"
+                "Ramaraja"
             } else {
                 "Inter Tight"
             },
-            text_weight: if m { 500 } else if v { 800 } else if s || t || u { 700 } else { 600 },
-            tracking: if m { 1.4 } else if s || v { 0.4 } else if u { 1.0 } else { 0.0 },
+            text: if g {
+                "Paper Mono"
+            } else if v {
+                "Anek Telugu"
+            } else {
+                "Inter Tight"
+            },
+            text_weight: if g { 500 } else if p || n { 700 } else { 600 },
+            tracking: if g { 1.4 } else if p { 0.4 } else if n { 1.0 } else { 0.0 },
             // one height for every world, so the bar (and the space i3 and niri keep for it) never changes
             pill_h: 22.0,
-            radius: if m { 3.0 } else if s { 2.0 } else if u || v { 0.0 } else if t { 11.0 } else if f { 6.0 } else { 11.0 },
-            border: if s { 0.0 } else if v { 2.5 } else if t || u { 2.0 } else { 1.0 },
-            skew: if s { -0.28 } else if v { -0.16 } else { 0.0 },
-            lift: t,
-            lacquer: k,
-            misprint: v,
-            // Meridian and Sakuga slow into place and never pass it; Katha sways, Toon bounces,
-            // Fluent decelerates hard, Verse holds each drawing for two frames
-            dur_ms: if m { 180 } else if k { 360 } else if s || u { 220 } else if f { 250 } else if v { 330 } else { 300 },
-            ease: if m || s || u {
-                Ease::OutQuint
-            } else if f {
-                Ease::OutExpo
-            } else if v {
-                Ease::Twos
-            } else if k {
-                Ease::InOutSine
-            } else {
-                Ease::OutElastic
-            },
-            labels: if m {
+            radius: if g { 3.0 } else if p { 2.0 } else if n { 0.0 } else { 11.0 },
+            border: if p { 0.0 } else if n { 2.0 } else { 1.0 },
+            skew: if p { -0.28 } else { 0.0 },
+            lacquer: v,
+            // Signal, Prism and Noir slow into place and never pass it; Velvet sways
+            dur_ms: if g { 180 } else if v { 360 } else { 220 },
+            ease: if v { Ease::InOutSine } else { Ease::OutQuint },
+            labels: if g {
                 ["SYS", "MEM", "GPU"]
-            } else if s || u || v {
-                ["CPU", "RAM", "GPU"]
-            } else if t {
-                ["\u{f04c5}", "\u{f035b}", "\u{f08ae}"]
-            } else {
+            } else if v {
                 ["\u{f035b}", "\u{f061a}", "\u{f08ae}"]
+            } else {
+                ["CPU", "RAM", "GPU"]
             },
-            workspace: if m || u || f {
-                WsStyle::Dash
-            } else if k {
+            workspace: if v {
                 WsStyle::Akshara
-            } else if s || v {
+            } else if p {
                 WsStyle::Slash
             } else {
-                WsStyle::Bubble
+                WsStyle::Dash
             },
         }
     }
 
     pub fn labels_are_glyphs(&self) -> bool {
-        matches!(self.id, WorldId::Katha | WorldId::Toon)
+        self.id == WorldId::Velvet
     }
 }
 
@@ -170,16 +169,7 @@ impl Theme {
             .map(|m| m.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_owned()))).collect())
             .unwrap_or_default();
         let name = std::env::var("LOKA_WORLD").ok().unwrap_or_else(|| std::fs::read_to_string(world_path()).unwrap_or_default());
-        let id = match name.trim() {
-            "katha" => WorldId::Katha,
-            "sakuga" => WorldId::Sakuga,
-            "toon" => WorldId::Toon,
-            "sumi" => WorldId::Sumi,
-            "fluent" => WorldId::Fluent,
-            "verse" => WorldId::Verse,
-            _ => WorldId::Meridian,
-        };
-        Theme { world: World::get(id), pal: Palette { map } }
+        Theme { world: World::get(WorldId::parse(&name)), pal: Palette { map } }
     }
 }
 
@@ -220,13 +210,10 @@ impl Island {
     pub fn from(t: &Theme) -> Self {
         let h = |s: &str| Rgba::hex(s).unwrap_or(Rgba::new(1.0, 1.0, 1.0, 1.0));
         let (mut bg, mut fg, mut on, mut crit) = match t.world.id {
-            WorldId::Meridian => (h("#000000"), h("#eceff4"), h("#eceff4"), h("#d71921")),
-            WorldId::Sakuga => (h("#0a0b10"), h("#f4f6fa"), h("#e23a42"), h("#ff4d57")),
-            WorldId::Katha => (h("#0e1440"), h("#f6ebd3"), h("#e8b04a"), h("#e2553f")),
-            WorldId::Toon => (h("#2a2244"), h("#fff5e4"), h("#ffd45c"), h("#ff7a8a")),
-            WorldId::Sumi => (h("#000000"), h("#f2f2f2"), h("#ffffff"), h("#c8102e")),
-            WorldId::Fluent => (h("#202020"), h("#ffffff"), h("#60cdff"), h("#ff99a4")),
-            WorldId::Verse => (h("#0b0618"), h("#fff8e7"), h("#ff2e88"), h("#ffd60a")),
+            WorldId::Signal => (h("#000000"), h("#eceff4"), h("#eceff4"), h("#d71921")),
+            WorldId::Prism => (h("#0a0b10"), h("#f4f6fa"), h("#e23a42"), h("#ff4d57")),
+            WorldId::Velvet => (h("#0e1440"), h("#f6ebd3"), h("#e8b04a"), h("#e2553f")),
+            WorldId::Noir => (h("#000000"), h("#f2f2f2"), h("#ffffff"), h("#c8102e")),
         };
         let p = &t.pal;
         if p.raw("accent").is_some() {
@@ -235,7 +222,7 @@ impl Island {
                 fg = p.c("fg", "#222222");
                 on = fg;
                 crit = p.c("red", "#aa3333");
-            } else if t.world.id == WorldId::Sakuga {
+            } else if t.world.id == WorldId::Prism {
                 bg = p.c("crust", "#0a0b10");
                 fg = p.c("fg", "#f4f6fa");
                 on = p.c("accent", "#e23a42");

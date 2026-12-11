@@ -93,7 +93,7 @@
 
 #card(title: "Look, Worlds & Music", tag: "rice + limusic", accent: accent)[
   #kv((
-    ([#k("Super+Shift+T") then `t` / `n`], [Worlds card picker / next world (Meridian → Katha → Sakuga → Toon)]),
+    ([#k("Super+Shift+T") then `t` / `n`], [Worlds card picker / next world (Signal → Velvet → Prism → Noir)]),
     ([#k("Super+Shift+T") then `a l s`], [New math art / live wallpaper toggle / next scene]),
     ([#k("Super+Shift+T") then `w c k`], [Showcase (first free ws) / desktop cat / kaomoji]),
     ([#k("Super+M")], [Toggle `limusic` scratchpad (`Ctrl+K` search, `Ctrl+H` keys)]),
@@ -197,5 +197,44 @@
   #colbreak()
   #card(title: "Flow: Multi-Monitor & Capture", tag: "display", accent: accent)[
     Plug in monitor → #k("Super+P") then `e` extends right → #k("Super+Ctrl+Shift+L") throws current workspace over. Need a clip? #k("Super+Ctrl+R") records area with live `REC` pill.
+  ]
+]
+
+#v(4pt)
+#columns(3, gutter: 7pt)[
+  #card(title: "Jump, Point & Pick", tag: "hop", accent: accent)[
+    #kv((
+      ([#k("Super+'")], [A letter on every window and tab (`Shift`+letter swaps)]),
+      ([#k("Super+R")], [Hints: letters on links and buttons in the browser; elsewhere the keyboard pointer]),
+      ([#k("Super+Ctrl+Up") / #k("Down")], [Mission Control / show the desktop]),
+      ([#k("Super+.")], [Emoji, symbols, kaomoji, snippets]),
+      ([#k("Super+Shift+Enter")], [Plumb the selection: `file:42`, URL, DOI, `5 km to mi`, `#ff8800` (`Ctrl`: choose)]),
+      ([#k("Super+Shift+P")], [Colour picker, hex to the clipboard]),
+    ))
+  ]
+  #colbreak()
+  #card(title: "Trackpad", tag: "like a Mac", accent: accent)[
+    #kv((
+      ([3 fingers ← →], [Next / previous workspace, one per swipe]),
+      ([3 fingers ↑ ↓], [Mission Control / window letters]),
+      ([4 fingers ← →], [Take the window along]),
+      ([4 fingers ↑ ↓], [Launcher / notifications]),
+      ([Pinch in / out], [Launcher / show the desktop]),
+      ([Corners], [↖ Mission Control · ↗ notifications · ↘ desktop]),
+    ))
+    #v(2pt)
+    Natural scrolling, two-finger click = right click, three = middle. Edit: `~/.config/hop/hop.conf`.
+  ]
+  #colbreak()
+  #card(title: "Focus, Power, Sound & niri", tag: "daily", accent: accent)[
+    #kv((
+      ([#k("Super+Alt+F")], [Focus: 25 quiet minutes, a chime at the end]),
+      ([#k("Super+Shift+D")], [Do not disturb: arrivals quiet, your actions still answer]),
+      ([#k("Super+Ctrl+P")], [Power profile (auto: mains fast, battery balanced, 20 % saver)]),
+      ([niri], [Columns scroll sideways · #k("Super+Alt+R") width · #k("Super+Shift+M") full · #k("Alt+Tab") recent]),
+      ([#cmd("dots doctor")], [Something broke: checks, services, errors, stale builds]),
+    ))
+    #v(2pt)
+    Sounds: rising = yes / on, falling = no / off.
   ]
 ]
