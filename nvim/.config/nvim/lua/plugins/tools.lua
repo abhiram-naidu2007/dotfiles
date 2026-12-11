@@ -6,7 +6,8 @@ end
 local function build_this_file()
   local file = vim.api.nvim_buf_get_name(0)
   local compiler = vim.bo.filetype == "cpp" and { "g++", "-std=c++20" } or { "gcc" }
-  local out = "/tmp/nvim-debug"
+  -- in your own cache, not /tmp: a fixed name there can be planted by another user
+  local out = vim.fn.stdpath("cache") .. "/nvim-debug"
   vim.cmd("silent update")
   local cmd = vim.list_extend(compiler, { "-g", "-O0", "-Wall", "-Wextra", file, "-o", out, "-lm" })
   local result = vim.system(cmd, { text = true }):wait()

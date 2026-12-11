@@ -26,6 +26,13 @@ class Nvim:
         time.sleep(1.0)
 
     def stop(self):
+        # quit nvim first and wait: killed with its terminal, it still writes its shada into
+        # the test's folder after that folder is gone, and leaves it behind in /tmp
+        self.expr("execute('qall!')")
+        for _ in range(30):
+            if sh("nvim", "--headless", "--server", self.sock, "--remote-expr", "1", env=self.env).returncode != 0:
+                break
+            time.sleep(0.1)
         sh("tmux", "-L", SOCK_NAME, "kill-server")
 
     def expr(self, e):
