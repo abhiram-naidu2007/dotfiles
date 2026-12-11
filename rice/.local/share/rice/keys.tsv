@@ -144,3 +144,17 @@ git	gfixup / gria	pick a recent commit: make a fixup for it / rebase from it, fi
 git	gamend	put staged changes into the last commit, same message
 git	grecent / ggone	branches by last commit / delete local branches whose remote is gone (asks first)
 tmux	Alt+S	sessions and project folders popup, no prefix needed
+hop	Super+'	letters on every window and hidden tab; type one to go there, Shift+letter swaps it with this window
+hop	Super+R	keyboard pointer: two letters jump to a cell, q w e r / a s d f / z x c v refine, h j k l nudge (Shift: 40 px)
+hop	Super+R then Enter	click. Shift+Enter right click, m middle, 2 double click, b hold for a drag, Ctrl+h j k l scroll, Tab leave the pointer
+hop	Super+Shift+P	colour picker: point with the keyboard, Enter copies the hex
+hop	Super+Ctrl+Up / Super+Ctrl+K	Mission Control: every workspace as a picture. number goes, Shift+number sends this window, n new space
+hop	Super+Ctrl+Down / Super+Ctrl+J	show the desktop (a free workspace); again comes back
+gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac)
+gesture	three fingers up / down	Mission Control / window letters
+gesture	four fingers left / right	take the window to the next / previous workspace
+gesture	four fingers up / down	launcher / notifications
+gesture	pinch in / out (thumb and three fingers)	launcher (Launchpad) / show the desktop
+corner	top left / top right / bottom right	Mission Control / notifications / desktop (hold the pointer there a moment)
+terminal	hop tile on|off|toggle	autotiling: a new window splits along the longer side of the focused one
+terminal	~/.config/hop/hop.conf	change any gesture or corner: NAME  COMMAND (i3 ... for i3 commands, none to turn it off); hop --help

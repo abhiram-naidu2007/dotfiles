@@ -4,6 +4,8 @@ dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null
 pgrep -x picom >/dev/null && ! systemctl --user -q is-active picom.service && pkill -x picom
 pgrep -x loka >/dev/null && ! systemctl --user -q is-active loka.service && pkill -x loka
 systemctl --user restart picom.service loka.service
+# gestures, hot corners, autotiling, Mission Control pictures (only once hop is installed)
+[ -x "$HOME/.local/bin/hop" ] && systemctl --user restart hop.service
 
 pgrep -x xsettingsd >/dev/null || setsid xsettingsd >/dev/null 2>&1 &
 

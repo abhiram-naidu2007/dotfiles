@@ -46,9 +46,10 @@ check_py() {
 
 check_rust() {
     local m
-    for m in loka/shell evry; do
+    for m in loka/shell evry hop; do
         cargo clippy --quiet --release --manifest-path "$m/Cargo.toml" -- -D warnings || return 1
     done
+    cargo test --quiet --release --manifest-path hop/Cargo.toml >/dev/null || return 1
 }
 
 check_c() {
@@ -142,7 +143,7 @@ check_secrets() {
 
 touched '\.sh$|/bin/|/scripts/|install\.sh|lockscreen|rice/' && stage shell check_sh
 touched '\.py$|/bin/' && stage python check_py
-touched '^(loka/shell|evry)/.*\.(rs|toml)$' && stage rust check_rust
+touched '^(loka/shell|evry|hop)/.*\.(rs|toml)$' && stage rust check_rust
 touched '\.c$' && stage c check_c
 touched '^i3/' && stage i3 check_i3
 touched '^picom/' && stage picom check_picom

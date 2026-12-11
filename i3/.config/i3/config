@@ -38,6 +38,18 @@ bindsym $mod+equal exec --no-startup-id ~/.config/rofi/scripts/launcher.sh calc
 bindsym $mod+w exec --no-startup-id ~/.config/rofi/scripts/launcher.sh windows
 ## go to the window that wants attention (a new WhatsApp message, a finished job)
 bindsym $mod+Shift+g [urgent=latest] focus
+## jump to any window or tab by its letter (Shift+letter swaps it with this one)
+bindsym $mod+apostrophe exec --no-startup-id hop win
+## mouse from the keyboard: two letters jump, q-v refine, h j k l nudge, Enter click, Shift+Enter right click, b drag
+bindsym $mod+r exec --no-startup-id hop pointer
+## colour picker: pick any pixel with the keyboard pointer, Enter copies its hex
+bindsym $mod+Shift+p exec --no-startup-id hop pick
+## Mission Control: every workspace as a picture (also: three fingers up, top-left corner)
+bindsym $mod+Control+Up exec --no-startup-id hop spaces
+bindsym $mod+Control+k exec --no-startup-id hop spaces
+## show the desktop; again goes back (also: pinch out, bottom-right corner)
+bindsym $mod+Control+Down exec --no-startup-id hop desktop
+bindsym $mod+Control+j exec --no-startup-id hop desktop
 ## scratchpad: show parked windows one by one / park this window (; on the home row)
 bindsym $mod+semicolon scratchpad show
 bindsym $mod+Shift+semicolon move scratchpad

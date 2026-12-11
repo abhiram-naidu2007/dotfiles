@@ -74,6 +74,8 @@ build() {
   run "$DOT/thorium/vimium.sh"
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
+  run cargo build --release --manifest-path "$DOT/hop/Cargo.toml"
+  run install -m755 "$DOT/hop/target/release/hop" "$HOME/.local/bin/hop"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
   command -v basedpyright-langserver >/dev/null || run uv tool install basedpyright
   [ -x "$HOME/.local/share/nvim/debugpy/bin/python" ] || {
