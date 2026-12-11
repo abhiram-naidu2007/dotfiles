@@ -110,6 +110,13 @@ impl App {
         self.set_focus(&f, now);
     }
 
+    fn refresh_win(&mut self, now: Instant) {
+        if self.i3.connected() {
+            let f = self.i3.focus();
+            self.set_focus(&f, now);
+        }
+    }
+
     fn set_focus(&mut self, f: &i3::Focus, now: Instant) {
         // the island itself takes no focus; keep the last real window for the window page
         if f.window != 0 {
@@ -168,6 +175,8 @@ impl App {
             }
             "record" => self.rec_status(),
             "battery" => services::battery_details(self.waker()),
+            // a floating window moved or resized with the mouse sends no event: read it now
+            "window" => self.refresh_win(now),
             _ => {}
         }
         if page == "main" {
@@ -413,6 +422,9 @@ impl App {
                     if p == "battery" {
                         services::battery_details(self.waker());
                     }
+                    if p == "window" {
+                        self.refresh_win(now);
+                    }
                     self.isl.go(p, now);
                 } else {
                     self.open(p, now);
@@ -543,6 +555,11 @@ impl App {
                 self.m.dnd = !self.m.dnd;
                 self.m.cfg.dnd = self.m.dnd;
                 self.m.cfg.save();
+                // pressed from the keyboard there is nothing else to see, so say it
+                if !self.isl.expanded {
+                    let what = if self.m.dnd { "On · notifications wait" } else { "Off" };
+                    self.isl.show(island::Toast::plain("\u{f0594}", "Do not disturb", what, None, now + Duration::from_millis(1600)), now);
+                }
             }
             Act::GameMode => {
                 if let Some((dnd, profile, live)) = self.game_prev.take() {
@@ -828,8 +845,7 @@ impl App {
             "launched" => self.launch_until = Some(now + Duration::from_secs(12)),
             "shotCopied" => {
                 let name = std::path::Path::new(arg).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                spawn(&["notify-send", "-a", "Screenshot", "-i", arg, "-h", "int:transient:1", "Screenshot", &format!("Copied to the clipboard · {name}")]);
-                sound("screenshot");
+                spawn(&["notify-send", "-a", "Screenshot", "-i", arg, "-h", "int:transient:1", "-h", "string:sound-name:screen-capture", "Screenshot", &format!("Copied to the clipboard · {name}")]);
             }
             "brightness" => {
                 let v = arg.parse::<f32>().unwrap_or(0.0) / 100.0;
@@ -1025,7 +1041,11 @@ impl App {
                 }
                 notify::save(&self.m.notifs);
                 if !self.m.dnd || n.critical {
-                    sound(if n.critical { "alert" } else { "notify" });
+                    match n.sound {
+                        Some("") => {}
+                        Some(s) if !n.critical => sound(s),
+                        _ => sound(if n.critical { "alert" } else { "notify" }),
+                    }
                     let secs = if n.critical { 10 } else if timeout > 0 { (timeout as u64 / 1000).clamp(2, 10) } else { self.m.cfg.toast_secs };
                     let action = n.actions.iter().find(|(k, _)| k != "default").cloned();
                     let has_default = n.actions.iter().any(|(k, _)| k == "default");
@@ -1433,6 +1453,7 @@ pub fn run() -> disp::Result<()> {
         app.disp.after_poll(d_ready)?;
         let now = Instant::now();
         app.bar.set_rec(app.m.rec.map(|r| (r.elapsed(), r.paused)));
+        app.bar.set_dnd(app.m.dnd);
         app.focus_tick(now);
         if h_ready {
             for m in app.hub.drain() {
@@ -1471,7 +1492,7 @@ pub fn run() -> disp::Result<()> {
                             && let Some(id) = c["id"].as_i64() {
                                 app.follow_launch(id, now);
                             }
-                        if c["focused"].as_bool() == Some(true) && matches!(change, "focus" | "title" | "new" | "fullscreen_mode") {
+                        if c["focused"].as_bool() == Some(true) && matches!(change, "focus" | "title" | "new" | "fullscreen_mode" | "floating" | "move" | "mark") {
                             app.set_focus(&i3::focus_of(c), now);
                         } else if change == "close" || change == "fullscreen_mode" {
                             resync = true;
@@ -1487,6 +1508,9 @@ pub fn run() -> disp::Result<()> {
                     if app.launch_until.is_some_and(|t| now < t) {
                         app.launched(id as i64, ws, class, title, now);
                     }
+                }
+                for p in c.shots {
+                    app.ipc(&format!("shotCopied {p}"), now);
                 }
                 resync |= c.workspaces || c.focus;
             }

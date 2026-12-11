@@ -62,6 +62,9 @@ pub struct Notif {
     #[serde(default)]
     pub stamp: i64,
     pub actions: Vec<(String, String)>,
+    /// loka's sound for it, from the freedesktop sound-name hint; "" for suppress-sound
+    #[serde(skip)]
+    pub sound: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

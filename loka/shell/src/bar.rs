@@ -109,6 +109,7 @@ enum Hit {
     Tray(usize),
     Rec,
     Focus,
+    Dnd,
     Power,
     Title,
 }
@@ -217,6 +218,8 @@ pub struct Bar {
     rec: Option<(i64, bool)>,
     /// focus session: seconds left, share of it left
     focus: Option<(i64, f32)>,
+    /// do not disturb (or game mode) is on: a moon, as notifications are held back
+    dnd: bool,
     hover: Option<Hit>,
     hits: Vec<(IRect, Hit)>,
     pills: Vec<IRect>,
@@ -249,6 +252,7 @@ impl Bar {
             open_page: None,
             rec: None,
             focus: None,
+            dnd: false,
             hover: None,
             hits: Vec::new(),
             pills: Vec::new(),
@@ -366,6 +370,13 @@ impl Bar {
         }
     }
 
+    pub fn set_dnd(&mut self, on: bool) {
+        if on != self.dnd {
+            self.dnd = on;
+            self.dirty = true;
+        }
+    }
+
     pub fn set_session(&mut self, f: Option<(i64, f32)>) {
         if f.map(|x| x.0) != self.focus.map(|x| x.0) {
             self.focus = f;
@@ -384,6 +395,10 @@ impl Bar {
                 Part::Text(t, self.txt(13.0, wd.text_weight).tnum(true), c.text1, 0.0),
             ];
             out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 7.0, parts, hits: vec![(Hit::Focus, None)] });
+        }
+        if self.dnd && self.focus.is_none() {
+            let parts = vec![Part::Glyph("\u{f0594}", 14.0, c.text1)];
+            out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 0.0, parts, hits: vec![(Hit::Dnd, None)] });
         }
         if let Some((secs, paused)) = self.rec {
             let t = format!("{:02}:{:02}", secs / 60, secs % 60);
@@ -683,6 +698,7 @@ impl Bar {
                 Hit::Battery => "main",
                 Hit::Power => "power",
                 Hit::Rec => "record",
+                Hit::Dnd => "notif",
                 _ => "",
             });
             if page.is_some() && page == open && !page.unwrap_or("").is_empty() {
@@ -810,6 +826,7 @@ impl Bar {
             (Some(Hit::Rec), 1) => Some(Click::Page("record")),
             (Some(Hit::Rec), 3) => Some(Click::Record),
             (Some(Hit::Focus), 3) => Some(Click::FocusStop),
+            (Some(Hit::Dnd), 1 | 3) => Some(Click::Page("notif")),
             (Some(Hit::Stats | Hit::Battery), 1) => Some(Click::Page("main")),
             (Some(Hit::Battery), 3) => exec("~/.config/i3/scripts/settings.sh"),
             (Some(Hit::Launcher), 1) => exec("~/.config/rofi/scripts/launcher.sh apps"),
