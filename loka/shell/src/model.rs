@@ -93,6 +93,8 @@ pub struct Model {
     pub clock: String,
     /// The focused window, for the window page.
     pub win: crate::i3::Focus,
+    /// The window manager is niri, not i3: window actions go through `niri msg`.
+    pub niri: bool,
     pub date: String,
     pub battery: Option<Battery>,
     pub wifi: Option<Wifi>,

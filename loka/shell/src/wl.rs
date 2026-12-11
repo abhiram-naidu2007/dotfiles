@@ -590,7 +590,9 @@ impl Display {
         s.bufs[i].data.busy.store(true, Ordering::Release);
         let wl = s.layer.wl_surface();
         wl.attach(Some(&s.bufs[i].wl), 0, 0);
-        wl.damage_buffer(d.x, d.y, d.w, d.h);
+        // all that was rewritten in this buffer, not only this frame's change: niri keeps a
+        // texture per buffer and uploads just the damaged part of it
+        wl.damage_buffer(r.x, r.y, r.w, r.h);
         wl.commit();
         Ok(())
     }

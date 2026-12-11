@@ -609,7 +609,7 @@ fn clipboard(ui: &mut Ui, m: &Model) {
     }
 }
 
-/// The focused window: what it is, and i3 actions on it.
+/// The focused window: what it is, and i3 (or niri) actions on it.
 fn window(ui: &mut Ui, m: &Model) {
     ui.header("Window", None);
     let f = &m.win;
@@ -629,19 +629,36 @@ fn window(ui: &mut Ui, m: &Model) {
     let (rx, ry, rw, rh) = f.rect;
     let state = [(f.floating, "floating"), (f.sticky, "sticky"), (f.fullscreen, "fullscreen")]
         .iter().filter(|s| s.0).map(|s| s.1).collect::<Vec<_>>().join(" · ");
-    let info = format!("{rw}×{rh} at {rx},{ry} · 0x{:x}{}{}", f.window, if state.is_empty() { "" } else { " · " }, state);
+    let wid = if m.niri { format!("id {}", f.window) } else { format!("0x{:x}", f.window) };
+    let info = format!("{rw}×{rh} at {rx},{ry} · {wid}{}{}", if state.is_empty() { "" } else { " · " }, state);
     ui.text_max(&info, &ss, x + 14.0, y + 68.0, th.muted, w - 28.0);
     ui.y = y + 102.0;
     let target = format!("[id={}]", f.window);
-    let cmd = |c: &str| Act::Exec(vec!["i3-msg".into(), "-q".into(), format!("{target} {c}")]);
-    let bw = (w - 30.0) / 4.0;
-    let y = ui.y;
-    let items = [
+    let id = f.window.to_string();
+    // the i3 command, or the niri action (niri has no sticky windows: that button is left out)
+    let cmd = |c: &str| {
+        if !m.niri {
+            return Act::Exec(vec!["i3-msg".into(), "-q".into(), format!("{target} {c}")]);
+        }
+        let a = match c {
+            "floating toggle" => "toggle-window-floating",
+            "fullscreen toggle" => "fullscreen-window",
+            _ => "close-window",
+        };
+        Act::Exec(["niri", "msg", "action", a, "--id", &id].map(String::from).to_vec())
+    };
+    let mut items = vec![
         ("\u{f0272}", "Float", f.floating, "floating toggle"),
         ("\u{f0403}", "Sticky", f.sticky, "sticky toggle"),
         ("\u{f0293}", "Fullscreen", f.fullscreen, "fullscreen toggle"),
         ("\u{f0156}", "Close", false, "kill"),
     ];
+    if m.niri {
+        items.retain(|i| i.3 != "sticky toggle");
+    }
+    let n = items.len() as f32;
+    let bw = (w - 10.0 * (n - 1.0)) / n;
+    let y = ui.y;
     for (i, (g, label, on, c)) in items.into_iter().enumerate() {
         ui.button(x + i as f32 * (bw + 10.0), y, bw, 40.0, g, label, on, cmd(c));
     }

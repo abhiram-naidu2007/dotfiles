@@ -547,7 +547,12 @@ impl App {
                     services::set_profile(p);
                     self.m.profile = p.to_owned();
                     let live = if live.is_empty() { "on".to_owned() } else { live };
-                    spawn(&["sh", "-c", &format!("~/.config/i3/scripts/compositor.sh; rice live {live}")]);
+                    if self.m.niri {
+                        // niri composites itself: there is no picom to bring back
+                        rice(&["live", &live]);
+                    } else {
+                        spawn(&["sh", "-c", &format!("~/.config/i3/scripts/compositor.sh; rice live {live}")]);
+                    }
                     self.isl.show(island::Toast::plain("\u{f0297}", "Game mode", "Off", None, now + Duration::from_millis(1800)), now);
                 } else {
                     self.game_prev = Some((self.m.dnd, self.m.profile.clone(), self.m.live.clone()));
@@ -555,8 +560,14 @@ impl App {
                     self.m.dnd = true;
                     services::set_profile("performance");
                     self.m.profile = "performance".into();
-                    spawn(&["sh", "-c", "pkill -x picom; rice live off"]);
-                    self.isl.show(island::Toast::plain("\u{f0297}", "Game mode", "On: compositor and live wallpaper off", None, now + Duration::from_millis(2200)), now);
+                    let what = if self.m.niri {
+                        rice(&["live", "off"]);
+                        "On: live wallpaper off"
+                    } else {
+                        spawn(&["sh", "-c", "pkill -x picom; rice live off"]);
+                        "On: compositor and live wallpaper off"
+                    };
+                    self.isl.show(island::Toast::plain("\u{f0297}", "Game mode", what, None, now + Duration::from_millis(2200)), now);
                 }
             }
             Act::NightLight => {
@@ -1294,6 +1305,7 @@ pub fn run() -> disp::Result<()> {
     if let Wm::Niri(n) = &mut app.i3 {
         let (w, h) = app.disp.screen_size();
         n.screen = (w as i64, h as i64);
+        app.m.niri = true;
     }
     let mut stats = stats::Stats::new();
     let run = crate::ipc::runtime_dir();
