@@ -432,6 +432,7 @@ pub fn start(hub: &Hub) {
     spawn_retrying("loka-wifi", hub.waker(), wifi);
     spawn_retrying("loka-bt", hub.waker(), bluetooth);
     crate::audio::start(hub.waker());
+    crate::sound::start();
     crate::tray::start(hub.waker());
 }
 

@@ -20,6 +20,7 @@ mod niri;
 mod notify;
 mod pages;
 mod services;
+mod sound;
 mod stats;
 mod text;
 mod theme;

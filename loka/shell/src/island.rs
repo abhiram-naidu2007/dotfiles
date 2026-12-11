@@ -351,6 +351,9 @@ impl Island {
             self.close(now);
             return;
         }
+        if !self.expanded {
+            crate::sound::play("open");
+        }
         self.page = page;
         self.root = page;
         self.expanded = true;
@@ -373,6 +376,7 @@ impl Island {
 
     pub fn close(&mut self, now: Instant) {
         if self.expanded {
+            crate::sound::play("close");
             self.expanded = false;
             self.drag = None;
             self.retarget(now);

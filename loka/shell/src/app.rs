@@ -41,11 +41,8 @@ fn media_pos_us(md: &model::Media) -> i64 {
     if md.length_us > 0 { p.min(md.length_us) } else { p }
 }
 
-fn sound(name: &str) {
-    if !crate::config::SOUNDS.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    spawn(&["pw-play", &assets().join(format!("sounds/{name}.wav")).to_string_lossy()]);
+fn sound(name: &'static str) {
+    crate::sound::play(name);
 }
 
 fn rec_parse(out: &str) -> Option<model::Rec> {
@@ -608,6 +605,7 @@ impl App {
                 let confirm = matches!(id, "logout" | "reboot" | "poweroff");
                 if confirm && self.m.power_arm != id {
                     self.m.power_arm = id.to_owned();
+                    sound("arm");
                 } else {
                     self.m.power_arm.clear();
                     self.isl.close(now);
@@ -818,6 +816,7 @@ impl App {
                 let cur = WORLDS.iter().position(|w| *w == self.m.world).unwrap_or(0);
                 rice(&["world", WORLDS[(cur + 1) % WORLDS.len()]]);
             }
+            "sounds" => crate::sound::reload(),
             "launched" => self.launch_until = Some(now + Duration::from_secs(12)),
             "shotCopied" => {
                 let name = std::path::Path::new(arg).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -854,7 +853,7 @@ impl App {
                         let mut t = island::Toast::plain("\u{f0083}", "Low battery", &format!("{}% left · plug in soon", b.pct), Some(b.pct as f32 / 100.0), now + Duration::from_millis(3500));
                         t.force = true;
                         self.isl.show(t, now);
-                        sound("disconnect");
+                        sound("alert");
                     }
                 }
                 self.m.battery = b.present.then_some(b.clone());
@@ -922,6 +921,10 @@ impl App {
                     let moved = (o.level - prev.level).abs() > 0.004 || o.muted != prev.muted;
                     if moved && !self.isl.expanded {
                         self.isl.show_osd("vol", o.level, o.muted, now);
+                        // the level you will hear, like macOS: the tick plays at the new volume
+                        if !o.muted {
+                            sound("tick");
+                        }
                     }
                 }
                 self.m.vol = a.out;
@@ -1014,6 +1017,7 @@ impl App {
                 }
                 notify::save(&self.m.notifs);
                 if !self.m.dnd || n.critical {
+                    sound(if n.critical { "alert" } else { "notify" });
                     let secs = if n.critical { 10 } else if timeout > 0 { (timeout as u64 / 1000).clamp(2, 10) } else { self.m.cfg.toast_secs };
                     let action = n.actions.iter().find(|(k, _)| k != "default").cloned();
                     let has_default = n.actions.iter().any(|(k, _)| k == "default");
@@ -1147,6 +1151,7 @@ impl App {
         let t0 = Instant::now();
         let mut drew = false;
         self.bar.set_open_page(if self.isl.expanded { Some(self.isl.page) } else { None });
+        crate::sound::QUIET.store(self.m.dnd || self.m.game, std::sync::atomic::Ordering::Relaxed);
         if self.bar.needs_frame(now) {
             let d = self.bar.render(&mut self.bar_s.pixmap, &mut self.fonts, &mut self.icons, now);
             self.disp.present(&mut self.bar_s, d)?;
