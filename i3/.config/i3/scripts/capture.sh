@@ -40,10 +40,10 @@ shot() {
             sleep 0.15                                   # let the selection frame leave the screen
             if [ -n "$WL" ]; then grim -g "${x},${y} ${w}x${h}" "$f"
             else maim -u -g "${w}x${h}+${x}+${y}" "$f"; fi ;;
-    window) if [ -n "${NIRI_SOCKET:-}" ]; then        # niri draws the window alone, without what covers it
+    window) if [ -n "${NIRI_SOCKET:-}" ]; then        # niri draws the window alone, without what covers it;
+              # it copies the shot and tells loka, which shows it and plays the shutter
               niri msg action screenshot-window --path "$f" >/dev/null || exit 1
-              for _ in $(seq 20); do [ -s "$f" ] && break; sleep 0.1; done
-              [ -s "$f" ] || exit 1
+              exit 0
             elif [ -n "$WL" ]; then
               notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "window shots need niri"; exit 0
             else
@@ -53,7 +53,7 @@ shot() {
     *)      if [ -n "$WL" ]; then o=$(output); grim ${o:+-o "$o"} "$f"; else maim -u "$f"; fi ;;
   esac || exit 1
   "$DESK" copy image/png < "$f"
-  notify-send -a capture -t 3500 -i "$f" "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
+  notify-send -a capture -t 3500 -i "$f" -h string:sound-name:screen-capture "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
 }
 
 recording() { [ -s "$PIDFILE" ] && kill -0 "$(<"$PIDFILE")" 2>/dev/null; }

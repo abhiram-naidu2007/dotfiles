@@ -40,6 +40,9 @@ impl Server {
             return id;
         }
         let urgency = hints.get("urgency").and_then(|v| u8::try_from(v).ok()).unwrap_or(1);
+        let quiet = hints.get("suppress-sound").and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
+        let named = hints.get("sound-name").and_then(|v| <&str>::try_from(v).ok()).and_then(sound_for);
+        let sound = if quiet { Some("") } else { named };
         let n = Notif {
             id,
             app: if app_name.is_empty() { "Notification".into() } else { app_name },
@@ -49,6 +52,7 @@ impl Server {
             time: chrono::Local::now().format("%H:%M").to_string(),
             stamp: chrono::Local::now().timestamp(),
             actions: actions.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0].clone(), c[1].clone())).collect(),
+            sound,
         };
         self.w.send(Msg::Notify(n, expire_timeout));
         id
@@ -68,6 +72,20 @@ impl Server {
 
     #[zbus(signal)]
     async fn action_invoked(em: &SignalEmitter<'_>, id: u32, action_key: &str) -> zbus::Result<()>;
+}
+
+/// loka's sound for a freedesktop sound-theme name (the sound-name hint).
+pub fn sound_for(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "screen-capture" | "camera-shutter" => "screenshot",
+        "device-added" | "network-connectivity-established" | "bluetooth-connect" => "connect",
+        "device-removed" | "network-connectivity-lost" | "bluetooth-disconnect" => "disconnect",
+        "power-plug" => "charge",
+        "power-unplug" => "disconnect",
+        "battery-low" | "battery-caution" | "dialog-warning" | "dialog-error" | "suspend-error" => "alert",
+        "message-new-instant" | "message-new-email" | "message" | "bell" | "dialog-information" | "complete" => "notify",
+        _ => return None,
+    })
 }
 
 fn strip_markup(s: &str) -> String {

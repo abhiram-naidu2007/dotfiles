@@ -2,7 +2,7 @@
 # desk: what scripts ask of the desktop, the same under i3 (X11) and niri (Wayland).
 #   desk session              niri, wayland or x11
 #   desk copy [MIME]          standard input to the clipboard (MIME e.g. image/png)
-#   desk paste [primary]      the clipboard (or the selected text) to standard output
+#   desk paste [primary]      the clipboard (or the selected text) as text to standard output
 #   desk type TEXT            type TEXT into the focused window
 #   desk title                title of the focused window
 #   desk size                 WIDTHxHEIGHT of the focused screen, in logical pixels
@@ -49,9 +49,15 @@ case "${1:-}" in
     if [ "$S" = x11 ]; then xclip -selection clipboard ${2:+-t "$2"} >/dev/null 2>&1
     else wl-copy ${2:+--type "$2"} >/dev/null 2>&1; fi ;;
   paste)
-    if [ "$S" = x11 ]; then xclip -o -selection "${2:-clipboard}" 2>/dev/null
-    elif [ "${2:-}" = primary ]; then wl-paste -n --primary 2>/dev/null
-    else wl-paste -n 2>/dev/null; fi ;;
+    # text only: a copied image (a screenshot) must not come out as PNG bytes
+    if [ "$S" = x11 ]; then
+      types=$(xclip -o -selection "${2:-clipboard}" -t TARGETS 2>/dev/null)
+      # xclip answers any type with what it holds, so look at what is offered first
+      if [ -z "$types" ] || grep -qxE 'UTF8_STRING|STRING|TEXT|text/plain.*' <<<"$types"; then
+        xclip -o -selection "${2:-clipboard}" 2>/dev/null
+      fi
+    elif [ "${2:-}" = primary ]; then wl-paste -n --primary --type text 2>/dev/null
+    else wl-paste -n --type text 2>/dev/null; fi ;;
   type)
     [ $# -ge 2 ] || usage
     if [ "$S" = x11 ]; then xdotool sleep 0.08 type --clearmodifiers --delay 4 -- "$2"
