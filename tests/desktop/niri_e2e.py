@@ -135,6 +135,16 @@ def main():
         failed = 1
         print(f"FAIL  {e}", flush=True)
     finally:
+        # niri's own children first (xwayland-satellite): stopped after niri, they lose their
+        # compositor, panic and log that to the user's journal as an error
+        for pid in os.listdir("/proc"):
+            try:
+                if pid.isdigit() and f"XDG_RUNTIME_DIR={tmp}".encode() in open(f"/proc/{pid}/environ", "rb").read().split(b"\0"):
+                    if open(f"/proc/{pid}/comm").read().startswith("xwayland-sat"):
+                        os.kill(int(pid), 15)
+            except OSError:
+                pass
+        time.sleep(0.3)
         for p in reversed(procs):
             if p.poll() is None:
                 p.terminate()

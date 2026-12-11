@@ -42,6 +42,25 @@ unit() {
     fi
 }
 
+# A built program is a copy: newer source does nothing until it is built and installed again.
+# Each entry: source dirs, then the installed file.
+installed() {
+    local e srcs file last inst stale=0
+    for e in "loka/shell:$HOME/.local/bin/loka" "hop:$HOME/.local/bin/hop" "evry:$HOME/.local/bin/evry" \
+             "evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" "mochi:$HOME/.local/bin/mochi" \
+             "mathwall:$HOME/.local/bin/mathwall" "limusic:$HOME/.local/lib/limusic-rice/rice.so"; do
+        srcs=${e%%:*} file=${e#*:}
+        [ -e "$file" ] || { echo "  ${DIM}${file/#$HOME/\~}: not installed${R}"; continue; }
+        last=$(git -C "$DOT" log -1 --format=%ct -- "$srcs" 2>/dev/null)
+        inst=$(stat -c %Y "$file")
+        if [ -n "$last" ] && [ "$last" -gt "$inst" ]; then
+            echo "  ${RED}behind${R} ${file/#$HOME/\~}: $srcs changed $(date -d "@$last" '+%b %-d %H:%M'), installed $(date -d "@$inst" '+%b %-d %H:%M')"
+            stale=1
+        fi
+    done
+    [ $stale = 1 ] && echo "  ${DIM}fix: ~/dotfiles/install.sh build${R}" || echo "  ${GRN}ok${R}    all current"
+}
+
 doctor() {
     echo "${B}1. checks${R} (make check)"
     local out line stage
@@ -65,15 +84,19 @@ doctor() {
 
     echo "${B}3. errors since login${R}"
     local errs
-    errs=$(journalctl --user -b -p err --no-pager -q --since "-6h" 2>/dev/null | grep -vE 'obexd|evolution|gnome-keyring' | tail -6)
+    # first lines only: a multi-line message (a Rust error's Debug dump) would fill the six
+    errs=$(journalctl --user -b -p err --no-pager -q --since "-6h" 2>/dev/null | grep -v '^[[:space:]]' | grep -vE 'obexd|evolution|gnome-keyring' | tail -6 | cut -c1-200)
     [ -n "$errs" ] && sed 's/^/  /' <<<"$errs" || echo "  none"
 
-    echo "${B}4. uncommitted edits${R}"
+    echo "${B}4. installed builds${R} (copies made by install.sh build, not links)"
+    installed
+
+    echo "${B}5. uncommitted edits${R}"
     local dirty
     dirty=$(git -C "$DOT" status --short)
     [ -n "$dirty" ] && sed 's/^/  /' <<<"$dirty" || echo "  none"
 
-    echo "${B}5. last 5 commits${R}"
+    echo "${B}6. last 5 commits${R}"
     git -C "$DOT" log -5 --format='  %h %ar  %s'
 }
 
