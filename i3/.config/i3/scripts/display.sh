@@ -1,6 +1,27 @@
 #!/bin/bash
 # External monitor layout. Usage: display.sh mirror|extend|monitor|laptop|auto|menu
 # Laptop panel = eDP*, external = first other connected output (name changes with GPU driver).
+# Under niri the same choices go to `niri msg output` (until the config is reloaded); niri cannot
+# mirror, so mirror extends there.
+if [ -n "${NIRI_SOCKET:-}" ]; then
+  outs=$(niri msg -j outputs | jq -r 'keys[]')
+  int=$(grep -m1 '^eDP' <<<"$outs"); ext=$(grep -v '^eDP' <<<"$outs" | head -1)
+  mode=${1:-menu}
+  if [ "$mode" = menu ]; then
+    mode=$(printf '%s\n' "󰍹  extend" "󰹑  monitor" "󰌢  laptop" \
+      | rofi -dmenu -i -p "󰍹" -mesg "display layout" -theme-str 'window {width: 22em;} listview {lines: 3;}' \
+      | awk '{print $NF}')
+  fi
+  [ -z "$ext" ] && { [ -n "$mode" ] && notify-send -u low "Display" "No external monitor connected"; exit 0; }
+  [ "$mode" = auto ] && mode=extend
+  [ "$mode" = mirror ] && { notify-send "Display" "niri cannot mirror; extending instead"; mode=extend; }
+  case "$mode" in
+    extend)  niri msg output "$int" on; niri msg output "$ext" on ;;
+    monitor) niri msg output "$ext" on; niri msg output "$int" off ;;
+    laptop)  niri msg output "$int" on; niri msg output "$ext" off ;;
+  esac
+  exit 0
+fi
 xr=$(xrandr)
 int=$(awk '/^eDP[^ ]* connected/ {print $1; exit}' <<<"$xr")
 ext=$(awk '/^[^ ]+ connected/ && $1 !~ /^eDP/ {print $1; exit}' <<<"$xr")
