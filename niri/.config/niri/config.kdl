@@ -122,6 +122,8 @@ spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 // loka: bar, island, notifications, tray, clipboard history, night light (its Wayland backend).
 // mako takes the notifications only if loka cannot start (an old X11-only build).
 spawn-sh-at-startup "~/.local/bin/loka || exec mako"
+// a lone window fills the screen, a second one splits it in halves, as under i3 (niri-fill --help)
+spawn-sh-at-startup "~/.local/bin/niri-fill"
 // Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
 spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill'"
 
