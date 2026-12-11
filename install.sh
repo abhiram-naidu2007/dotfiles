@@ -183,6 +183,8 @@ system() {
   echo "Switch display manager: sudo dpkg-reconfigure sddm   (rollback: lightdm)"
   run sudo apt-get install -y keyd
   run sudo install -Dm644 "$DOT/keyd/default.conf" /etc/keyd/default.conf
+  # keyd types through a virtual keyboard: mark it built in, or disable-while-typing never fires
+  run sudo install -Dm644 "$DOT/keyd/local-overrides.quirks" /etc/libinput/local-overrides.quirks
   run sudo systemctl enable keyd
   run sudo systemctl restart keyd
 }
@@ -251,6 +253,7 @@ wayland() {
     run mv "$cfg" "$backup/.config/niri/config.kdl"
   fi
   run stow --no-folding -d "$DOT" -t "$HOME" -R niri
+  run systemctl --user daemon-reload                    # the niri unit without X11 autostart
   [ "$DRY" = 1 ] || { niri --version; niri validate -c "$cfg"; }
 }
 

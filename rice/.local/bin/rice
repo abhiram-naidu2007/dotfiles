@@ -184,6 +184,7 @@ tell_programs() {
   nudge ghostty 12                                      # SIGUSR2: reload config
   nudge nvim 10                                         # SIGUSR1: Signal autocmd re-runs the colorscheme
   nudge cava 12                                         # SIGUSR2: reload colours
+  if running mako; then makoctl reload 2>/dev/null; fi   # niri session: notification colours
   for pid in $(pids xsettingsd); do kill -HUP "$pid" 2>/dev/null; done   # running GTK apps follow
   for pid in $(pids zathura); do
     dbus-send --type=method_call --dest="org.pwmt.zathura.PID-$pid" /org/pwmt/zathura \

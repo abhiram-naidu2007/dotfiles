@@ -1,0 +1,9 @@
+# keyd sends every key from its own "keyd virtual keyboard". libinput pairs a laptop's touchpad
+# only with keyboards it takes to be built in, so without this "disable while typing" never
+# fires, and a palm brushing the touchpad taps the text cursor somewhere else while you type.
+# Installed to /etc/libinput/local-overrides.quirks by `install.sh system`; read at login.
+# https://github.com/rvaiya/keyd/issues/66
+[keyd virtual keyboard]
+MatchUdevType=keyboard
+MatchName=keyd virtual keyboard
+AttrKeyboardIntegration=internal

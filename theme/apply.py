@@ -13,7 +13,7 @@ Every template in templates/ is rendered to the path on its first line:
 Usage: apply.py [--mode night|paper] [--world meridian|sakuga|sumi|katha|toon|fluent|verse] WALLPAPER
        apply.py --check ...   print the palette only
 """
-import json, math, os, subprocess, sys
+import json, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -229,6 +229,29 @@ def render(p):
         print("wrote", target)
 
 
+def gsettings_sync(p):
+    """GTK apps on Wayland, and libadwaita apps everywhere, take the theme from gsettings
+    (org.gnome.desktop.interface) rather than from xsettingsd. Only changed keys are written.
+    The icon theme only in a Wayland session: announcing Papirus makes snapd's desktop helper
+    warn about missing themes, which is why xsettingsd leaves it out too."""
+    if os.environ.get("RICE_QUIET") or not shutil.which("gsettings"):
+        return
+    want = {
+        "gtk-theme": p["gtk_theme"],
+        "color-scheme": "prefer-dark" if p["prefer_dark"] == "1" else "prefer-light",
+        "cursor-theme": "catppuccin-mocha-peach-cursors",
+        "cursor-size": "24",
+        "font-name": "Inter 10",
+    }
+    if os.environ.get("WAYLAND_DISPLAY"):
+        want["icon-theme"] = p["icon_theme"]
+    schema = "org.gnome.desktop.interface"
+    for key, val in want.items():
+        now = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True).stdout.strip()
+        if now.strip("'") != val:
+            subprocess.run(["gsettings", "set", schema, key, val], capture_output=True)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     check = "--check" in args
@@ -254,3 +277,4 @@ if __name__ == "__main__":
         # the same palette for shell scripts: . ~/.cache/theme/colors.sh; echo $accent
         (cache / "colors.sh").write_text("".join(f"{k.lstrip('_')}='{v}'\n" for k, v in pal.items()))
         render(pal)
+        gsettings_sync(pal)
