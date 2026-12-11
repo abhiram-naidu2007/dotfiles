@@ -12,7 +12,7 @@ use std::os::unix::net::{SocketAddr, UnixListener};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use x11rb::connection::Connection;
@@ -23,6 +23,7 @@ use x11rb::rust_connection::RustConnection;
 
 use crate::conf::Conf;
 use crate::i3::{self, I3};
+use crate::motion::Swipe;
 use crate::overlay::{GrabScratch, grab_screen_into};
 use crate::tile;
 
@@ -182,24 +183,31 @@ pub fn run() -> Res<()> {
 
     // X side: gestures and corners
     let debug = std::env::var_os("HOP_DEBUG").is_some();
-    let swipe = Mutex::new((0u32, 0f32, 0f32));
+    // three or more fingers: two are the apps' own (scrolling, the browser's back and forward)
+    let mut swipe: Option<Swipe> = None;
     let mut pinch = (0u32, 1f32);
+    let act = |fingers: u32, dirs: Vec<&'static str>| {
+        for d in dirs {
+            conf.fire(&format!("swipe{}-{d}", fingers.min(4)));
+        }
+    };
     loop {
         match conn.wait_for_event()? {
-            Event::XinputGestureSwipeBegin(e) => *swipe.lock().unwrap() = (e.detail, 0.0, 0.0),
+            Event::XinputGestureSwipeBegin(e) => swipe = (e.detail >= 3).then(|| Swipe::new(e.detail)),
             Event::XinputGestureSwipeUpdate(e) => {
-                let mut s = swipe.lock().unwrap();
-                s.1 += fixed(e.delta_unaccel_x);
-                s.2 += fixed(e.delta_unaccel_y);
+                if let Some(s) = swipe.as_mut() {
+                    let dirs = s.update(e.time, fixed(e.delta_unaccel_x), fixed(e.delta_unaccel_y));
+                    act(s.fingers, dirs);
+                }
             }
             Event::XinputGestureSwipeEnd(e) => {
-                let (fingers, dx, dy) = *swipe.lock().unwrap();
-                let cancelled = u32::from(e.flags) & 1 != 0;
-                if debug {
-                    eprintln!("hop: swipe {fingers} fingers dx {dx:.0} dy {dy:.0}{}", if cancelled { " (cancelled)" } else { "" });
-                }
-                if let Some(dir) = direction(dx, dy).filter(|_| !cancelled && fingers >= 3) {
-                    conf.fire(&format!("swipe{}-{dir}", fingers.min(4)));
+                if let Some(mut s) = swipe.take() {
+                    let cancelled = u32::from(e.flags) & 1 != 0;
+                    let dirs = s.end(e.time, cancelled);
+                    if debug {
+                        eprintln!("hop: swipe {} fingers {:?} end {dirs:?}{}", s.fingers, s.axis(), if cancelled { " (cancelled)" } else { "" });
+                    }
+                    act(s.fingers, dirs);
                 }
             }
             Event::XinputGesturePinchBegin(e) => pinch = (e.detail, 1.0),
@@ -240,21 +248,6 @@ pub fn run() -> Res<()> {
             _ => {}
         }
     }
-}
-
-/// Which way a swipe went, or None when it was too short to mean anything.
-pub fn direction(dx: f32, dy: f32) -> Option<&'static str> {
-    const MIN: f32 = 90.0;
-    if dx.abs().max(dy.abs()) < MIN {
-        return None;
-    }
-    Some(if dx.abs() > dy.abs() * 1.2 {
-        if dx < 0.0 { "left" } else { "right" }
-    } else if dy.abs() > dx.abs() * 1.2 {
-        if dy < 0.0 { "up" } else { "down" }
-    } else {
-        return None;
-    })
 }
 
 fn fullscreen() -> bool {
@@ -303,17 +296,3 @@ fn watch_i3(conn: &RustConnection, corners: &[Window], thumbs: &mpsc::Sender<()>
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::direction;
-
-    #[test]
-    fn swipes() {
-        assert_eq!(direction(-300.0, 20.0), Some("left"));
-        assert_eq!(direction(250.0, -40.0), Some("right"));
-        assert_eq!(direction(10.0, -200.0), Some("up"));
-        assert_eq!(direction(-5.0, 180.0), Some("down"));
-        assert_eq!(direction(40.0, 30.0), None);
-        assert_eq!(direction(200.0, 190.0), None);
-    }
-}

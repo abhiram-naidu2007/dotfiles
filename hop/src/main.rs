@@ -13,6 +13,7 @@ mod daemon;
 mod grid;
 mod i3;
 mod look;
+mod motion;
 mod overlay;
 mod spaces;
 mod tile;
@@ -36,7 +37,7 @@ pub fn copy(s: &str) {
         // xclip stays alive to serve the selection; do not wait for it
 }
 
-const USAGE: &str = "usage: hop win | pointer | pick | spaces | desktop | tile [on|off|toggle|status] | daemon";
+const USAGE: &str = "usage: hop win | pointer | pick | spaces | desktop | ws next|prev [take] | tile [on|off|toggle|status] | daemon";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -47,6 +48,10 @@ fn main() {
         Some("tile") => tile::run(args.get(1).map(String::as_str)),
         Some("spaces") => spaces::run(),
         Some("desktop") => spaces::desktop(),
+        Some("ws") => match args.get(1).map(String::as_str) {
+            Some(d @ ("next" | "prev")) => spaces::step(if d == "next" { 1 } else { -1 }, args.get(2).is_some_and(|a| a == "take")),
+            _ => Err(USAGE.into()),
+        },
         Some("daemon") => daemon::run(),
         Some("-h") | Some("--help") | Some("help") => {
             println!("{USAGE}");

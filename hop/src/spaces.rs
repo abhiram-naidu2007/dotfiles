@@ -59,6 +59,44 @@ pub fn desktop() -> Res<()> {
     Ok(())
 }
 
+/// The workspace one step along on this output (`by` -1 or +1), as a swipe moves on a Mac:
+/// no wrapping round at the ends. Past the last one there is a new empty workspace, as in
+/// niri, unless this one is already empty. `take` brings the focused window along.
+pub fn step(by: i32, take: bool) -> Res<()> {
+    let mut i3 = I3::connect()?;
+    let wss = i3.ask(i3::GET_WORKSPACES, "")?;
+    let all: Vec<&Value> = wss.as_array().into_iter().flatten().collect();
+    let Some(cur) = all.iter().find(|w| w["focused"].as_bool() == Some(true)) else { return Ok(()) };
+    let output = cur["output"].as_str().unwrap_or("");
+    let mut here: Vec<&&Value> = all.iter().filter(|w| w["output"].as_str() == Some(output)).collect();
+    // i3's own order: numbered ones by number, then named ones by name
+    here.sort_by_key(|w| (w["num"].as_i64().filter(|n| *n >= 0).unwrap_or(i64::MAX), w["name"].as_str().unwrap_or("").to_owned()));
+    let i = here.iter().position(|w| w["focused"].as_bool() == Some(true)).unwrap_or(0) as i32 + by;
+    let target = if (0..here.len() as i32).contains(&i) {
+        let name = here[i as usize]["name"].as_str().unwrap_or("").replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{name}\"")
+    } else if by > 0 {
+        let tree = i3.ask(i3::GET_TREE, "")?;
+        let cur_name = cur["name"].as_str().unwrap_or("");
+        let empty = apps_by_workspace(&tree).into_iter().find(|(n, _)| n == cur_name).is_none_or(|(_, a)| a.is_empty());
+        if empty {
+            return Ok(());
+        }
+        let num = cur["num"].as_i64().unwrap_or(0).max(0);
+        let used: Vec<i64> = all.iter().filter_map(|w| w["num"].as_i64()).collect();
+        let n = (num + 1..).find(|n| !used.contains(n)).unwrap_or(num + 1);
+        format!("number {n}")
+    } else {
+        return Ok(());
+    };
+    if take {
+        i3.run(&format!("move container to workspace {target}, workspace {target}"))?;
+    } else {
+        i3.run(&format!("workspace {target}"))?;
+    }
+    Ok(())
+}
+
 fn pixmap(w: u32, h: u32, rgba: Vec<u8>) -> Option<Pixmap> {
     Pixmap::from_vec(rgba, IntSize::from_wh(w, h)?)
 }

@@ -156,10 +156,11 @@ plumb	Super+Ctrl+Enter	the same, but choose where from a menu (open, Quick Look,
 ql	ql FILE	Quick Look from a terminal: pictures, PDF pages, video frames, audio wave, code, folders; ql alone shows the clipboard path or newest download
 focus	Super+Alt+F	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
 focus	loka msg focus 50	any length: minutes, or seconds with s (focus 90s); loka msg focus stop ends it
-gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac)
+gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac); a quick flick is enough, a long sweep goes several
+gesture	niri: three fingers	sideways through columns, up and down through workspaces, tracking the fingers
 gesture	three fingers up / down	Mission Control / window letters
 gesture	four fingers left / right	take the window to the next / previous workspace
-gesture	four fingers up / down	launcher / notifications
+gesture	four fingers up / down	launcher / notifications (niri: the overview)
 gesture	pinch in / out (thumb and three fingers)	launcher (Launchpad) / show the desktop
 corner	top left / top right / bottom right	Mission Control / notifications / desktop (hold the pointer there a moment)
 terminal	hop tile on|off|toggle	autotiling: a new window splits along the longer side of the focused one

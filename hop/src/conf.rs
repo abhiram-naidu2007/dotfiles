@@ -6,13 +6,13 @@ use std::process::{Command, Stdio};
 
 pub const DEFAULTS: &str = "\
 # three fingers: Spaces and Mission Control (fingers left = the space on the right, as on a Mac)
-swipe3-left    i3 workspace next_on_output
-swipe3-right   i3 workspace prev_on_output
+swipe3-left    hop ws next
+swipe3-right   hop ws prev
 swipe3-up      hop spaces
 swipe3-down    hop win
 # four fingers: take the window along, Launchpad, Notification Centre
-swipe4-left    i3 move container to workspace next_on_output, workspace next_on_output
-swipe4-right   i3 move container to workspace prev_on_output, workspace prev_on_output
+swipe4-left    hop ws next take
+swipe4-right   hop ws prev take
 swipe4-up      ~/.config/rofi/scripts/launcher.sh apps
 swipe4-down    ~/.local/bin/loka-key notifications
 # pinch with thumb and three fingers: Launchpad / show the desktop
@@ -73,7 +73,14 @@ impl Conf {
         if dry() {
             return true;
         }
-        if let Some(c) = cmd.strip_prefix("i3 ") {
+        if let Some(c) = cmd.strip_prefix("hop ws ") {
+            // in this process, so the steps of one long swipe happen in order
+            let mut a = c.split_whitespace();
+            let by = if a.next() == Some("prev") { -1 } else { 1 };
+            if let Err(e) = crate::spaces::step(by, a.next() == Some("take")) {
+                eprintln!("hop: {e}");
+            }
+        } else if let Some(c) = cmd.strip_prefix("i3 ") {
             if let Ok(mut i3) = crate::i3::I3::connect() {
                 let _ = i3.run(c);
             }
@@ -101,6 +108,6 @@ mod tests {
         let c = Conf { map: m };
         assert_eq!(c.get("swipe3-up"), Some("i3 workspace 1"));
         assert_eq!(c.get("corner-tl"), None);
-        assert_eq!(c.get("swipe3-left"), Some("i3 workspace next_on_output"));
+        assert_eq!(c.get("swipe3-left"), Some("hop ws next"));
     }
 }

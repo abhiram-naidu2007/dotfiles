@@ -20,6 +20,9 @@ tp=$(xinput list --name-only | grep -i touchpad | head -1)
 if [ -n "$tp" ]; then
     xinput set-prop "$tp" "libinput Tapping Enabled" 1
     xinput set-prop "$tp" "libinput Natural Scrolling Enabled" 0
+    # press with two fingers = right click, three = middle, anywhere on the pad: as on a Mac
+    # and as in niri (click-method "clickfinger"), not the bottom corner zones
+    xinput set-prop "$tp" "libinput Click Method Enabled" 0 1 2>/dev/null
 fi
 if pgrep -f "xfce-settings.sh --watch" >/dev/null; then
     ~/.config/i3/scripts/xfce-settings.sh >/dev/null 2>&1 &

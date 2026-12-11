@@ -171,13 +171,15 @@ Ranking: name matches beat path matches, your files beat system files and caches
 
 | Gesture or corner | Does (Mac default) |
 |---|---|
-| three fingers left / right | next / previous workspace |
+| three fingers left / right | next / previous workspace; a long sweep goes on, one per 7.6 mm; past the last, a new empty one |
 | three fingers up / down | Mission Control / a letter on every window |
 | four fingers left / right | take the window to the next / previous workspace |
 | four fingers up, pinch in | launcher |
 | four fingers down, top-right corner | notifications |
 | pinch out, bottom-right corner | show the desktop |
 | top-left corner | Mission Control |
+
+A swipe moves the way niri's does (`hop/src/motion.rs`): the axis is fixed after 0.4 mm, sideways steps happen while the fingers move (and coming back a whole step takes one back), and when the fingers lift, the speed of the last 150 ms is projected to where the motion would stop: past half a step, it counts. So a short quick flick works and a slow nudge does nothing. Swiping never wraps round from the last workspace to the first.
 
 Change any of them in `~/.config/hop/hop.conf`, one `NAME COMMAND` per line (`none` turns one off, `i3 ...` is an i3 command). A corner fires after 0.1 s and never over a fullscreen window. `hop tile off` stops autotiling. `HOP_DRY=1 hop daemon` only prints what it would do.
 

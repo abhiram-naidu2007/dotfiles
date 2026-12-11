@@ -18,7 +18,9 @@ input {
         dwt
         // two fingers click = right click, three = middle, anywhere on the pad, as on a Mac
         click-method "clickfinger"
-        // scrolling direction as in the X11 session (not natural)
+        // scrolling direction as in the X11 session (not natural). niri turns its three-finger
+        // swipes round with this setting: without natural-scroll the view moves against the
+        // fingers, like a scroll bar; with it, it follows them, as on a Mac.
     }
     // i3's workspace_auto_back_and_forth: Super+2 on workspace 2 goes back to the last one
     workspace-auto-back-and-forth
@@ -68,6 +70,11 @@ overview {
     zoom 0.5
 }
 
+// Touchpad gestures are niri's own: three fingers sideways move through the columns, up and down
+// through the workspaces, four fingers up and down open the overview. They track the fingers
+// 1:1 (300 units, 7.6 mm, per workspace) and, on lifting, project the speed of the last 150 ms
+// to where the motion would stop; the spring (animations, left at niri's critically damped
+// defaults: about 0.2 s, no bounce) starts at the fingers' speed. hop does the same on i3.
 gestures {
     hot-corners {
         top-left
