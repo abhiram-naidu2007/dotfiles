@@ -209,7 +209,7 @@ memory() {
 # niri as a second session: pick "Niri" at login; i3 stays as it is. Sources are fetched at the
 # pinned commits, built as you (cargo), and only the finished files are installed with sudo.
 # Undo: sudo rm /usr/local/bin/{niri,niri-session,xwayland-satellite} /etc/systemd/user/niri{.service,-shutdown.target}
-#       /usr/share/wayland-sessions/niri.desktop /usr/local/share/xdg-desktop-portal/niri-portals.conf
+#       /usr/local/share/wayland-sessions/niri.desktop /usr/local/share/xdg-desktop-portal/niri-portals.conf
 #       /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json; stow -D -d ~/dotfiles -t ~ niri;
 #       systemctl --user unmask localsearch-3.service (and the other localsearch units); rm ~/.config/autostart/localsearch*
 wayland() {
@@ -245,8 +245,14 @@ wayland() {
   run sudo install -Dm755 "$src/niri/target/release/niri" "$src/niri/resources/niri-session" -t /usr/local/bin
   run sudo install -Dm755 "$src/xwayland-satellite/target/release/xwayland-satellite" -t /usr/local/bin
   run sudo install -Dm644 "$src/niri/resources/niri.service" "$src/niri/resources/niri-shutdown.target" -t /etc/systemd/user
-  run sudo install -Dm644 "$src/niri/resources/niri.desktop" /usr/share/wayland-sessions/niri.desktop
-  run sudo sed -i 's|^Exec=niri-session$|Exec=/usr/local/bin/niri-session|' /usr/share/wayland-sessions/niri.desktop
+  # the login screen lists Wayland sessions from /usr/local/share/wayland-sessions only (sddm theme.conf)
+  run sudo install -Dm644 "$src/niri/resources/niri.desktop" /usr/local/share/wayland-sessions/niri.desktop
+  run sudo sed -i 's|^Exec=niri-session$|Exec=/usr/local/bin/niri-session|' /usr/local/share/wayland-sessions/niri.desktop
+  run sudo install -Dm644 "$DOT/sddm/sddm.conf.d/theme.conf" /etc/sddm.conf.d/theme.conf
+  # an earlier version of this step put it in /usr/share (no package owns it there)
+  if [ -e /usr/share/wayland-sessions/niri.desktop ] && ! dpkg -S /usr/share/wayland-sessions/niri.desktop >/dev/null 2>&1; then
+    run sudo rm /usr/share/wayland-sessions/niri.desktop
+  fi
   run sudo install -Dm644 "$DOT/wayland/niri-portals.conf" /usr/local/share/xdg-desktop-portal/niri-portals.conf
   run sudo install -Dm644 "$DOT/wayland/nvidia-niri.json" /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json
   # the niri config: linked like every other package (a config niri wrote itself is backed up)
