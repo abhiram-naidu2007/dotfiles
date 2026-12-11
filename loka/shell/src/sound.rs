@@ -11,13 +11,17 @@
 //! licences such as Epidemic Sound's forbid passing the files on), else from the
 //! generated set in `~/dotfiles/loka/sounds/` (made by `loka/sounds/make.py`).
 //!
-//! Rules (the why is in make.py):
+//! Rules (the why is in loka/sounds/make.py):
 //! - a sound says what the eyes may miss: notifications, connections, charging,
 //!   the volume level; never what you just did and watch (switching workspaces)
-//! - frequent sounds are the shortest and quietest
+//! - takes: `open.wav`, `open-2.wav`, `open-3.wav` play in turn, so a sound heard all
+//!   day is never quite the same twice; your own `open.wav` replaces all three
+//! - the volume tick is a note on the scale: `vol0` (low) to `vol10` (high), else `tick`
+//! - priority: while an important sound plays, smaller ones wait their turn (are dropped)
 //! - Do not Disturb and game mode silence all but `alert`
-//! - one sound name at most every 70 ms, so a held key does not rattle
+//! - one sound at most every 70 ms, so a held key does not rattle
 
+use std::collections::HashMap;
 use std::ffi::CString;
 use std::io::{BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -29,29 +33,49 @@ use std::time::{Duration, Instant};
 
 use pulseaudio::protocol::{self, ChannelMap, Command, Prop, SampleFormat, SampleSpec};
 
-/// Every sound loka plays; each needs a `<name>.wav`.
+/// Every event loka plays, most important first; each needs at least `<name>.wav`.
 pub const NAMES: &[&str] = &[
-    "open", "close", "tick", "notify", "alert", "connect", "disconnect", "charge", "screenshot", "arm",
+    "alert", "charge", "notify", "connect", "disconnect", "screenshot", "arm", "open", "close", "tick",
 ];
+
+fn priority(event: &str) -> u8 {
+    match event {
+        "alert" => 5,
+        "charge" => 4,
+        "notify" | "connect" | "disconnect" => 3,
+        "screenshot" | "arm" => 2,
+        "open" | "close" => 1,
+        _ => 0,
+    }
+}
 
 /// Set by the app: Do not Disturb or game mode is on.
 pub static QUIET: AtomicBool = AtomicBool::new(false);
 
 enum Req {
-    Play(&'static str),
+    Play(&'static str, Option<u8>),
     Reload,
 }
 
 static TX: OnceLock<Sender<Req>> = OnceLock::new();
 
-/// Play a sound now. Honours the Sound effects setting, quiet mode and the 70 ms limit.
-pub fn play(name: &'static str) {
+fn send(name: &'static str, step: Option<u8>) {
     if !crate::config::SOUNDS.load(Ordering::Relaxed) || (QUIET.load(Ordering::Relaxed) && name != "alert") {
         return;
     }
     if let Some(tx) = TX.get() {
-        let _ = tx.send(Req::Play(name));
+        let _ = tx.send(Req::Play(name, step));
     }
+}
+
+/// Play an event's sound now (its next take).
+pub fn play(name: &'static str) {
+    send(name, None);
+}
+
+/// The volume tick, as the note for `level` (0.0 to 1.0) on the scale.
+pub fn play_level(level: f32) {
+    send("tick", Some((level.clamp(0.0, 1.0) * 10.0).round() as u8));
 }
 
 /// Upload every sound again (after `rice-sound import`).
@@ -159,66 +183,134 @@ impl Conn {
     }
 }
 
-fn cache_name(name: &str) -> String {
-    format!("loka-{name}")
+fn own_dir() -> PathBuf {
+    crate::config::home().join(".local/share/rice/sounds")
 }
 
-pub fn file(name: &str) -> PathBuf {
-    let own = crate::config::home().join(".local/share/rice/sounds").join(format!("{name}.wav"));
-    if own.is_file() { own } else { crate::config::assets().join(format!("sounds/{name}.wav")) }
+fn builtin_dir() -> PathBuf {
+    crate::config::assets().join("sounds")
 }
 
-fn upload_all(c: &mut Conn) -> Res<()> {
-    for n in NAMES {
-        match std::fs::read(file(n)).map_err(Into::into).and_then(|b| Wav::parse(&b)) {
-            Ok(w) => c.upload(&cache_name(n), &w)?,
-            Err(e) => eprintln!("loka: sound {n}: {e}"),
+/// The files for one event, in the order they take turns: your own if you have one,
+/// else the built-in takes. Volume steps are separate events (`vol0` .. `vol10`).
+pub fn files(event: &str) -> Vec<PathBuf> {
+    let own = own_dir().join(format!("{event}.wav"));
+    if own.is_file() {
+        return vec![own];
+    }
+    let b = builtin_dir();
+    [event.to_owned(), format!("{event}-2"), format!("{event}-3")]
+        .iter()
+        .map(|n| b.join(format!("{n}.wav")))
+        .filter(|p| p.is_file())
+        .collect()
+}
+
+fn events() -> Vec<String> {
+    let mut v: Vec<String> = NAMES.iter().map(|n| (*n).to_owned()).collect();
+    // your own tick replaces the whole scale
+    if !own_dir().join("tick.wav").is_file() {
+        v.extend((0..=10).map(|i| format!("vol{i}")));
+    }
+    v
+}
+
+/// What the cache holds: event -> (sample names in turn, length of the first).
+type Table = HashMap<String, (Vec<String>, Duration)>;
+
+fn upload_all(c: &mut Conn) -> Res<Table> {
+    let mut t = Table::new();
+    for ev in events() {
+        let mut names = Vec::new();
+        let mut len = Duration::ZERO;
+        for (i, path) in files(&ev).iter().enumerate() {
+            match std::fs::read(path).map_err(Into::into).and_then(|b| Wav::parse(&b)) {
+                Ok(w) => {
+                    let name = format!("loka-{ev}-{i}");
+                    c.upload(&name, &w)?;
+                    if names.is_empty() {
+                        len = w.duration();
+                    }
+                    names.push(name);
+                }
+                Err(e) => eprintln!("loka: sound {}: {e}", path.display()),
+            }
+        }
+        if !names.is_empty() {
+            t.insert(ev, (names, len));
         }
     }
-    Ok(())
+    Ok(t)
 }
 
-fn worker(rx: Receiver<Req>) {
-    let mut conn: Option<Conn> = None;
-    let mut last: Vec<(&'static str, Instant)> = Vec::new();
-    // samples go up at start, so the first sound is as fast as any other
-    let ensure = |conn: &mut Option<Conn>| {
-        if conn.is_none() {
-            *conn = match Conn::open().and_then(|mut c| upload_all(&mut c).map(|_| c)) {
-                Ok(c) => Some(c),
+struct Player {
+    conn: Option<(Conn, Table)>,
+    turn: HashMap<String, usize>,
+    last: Instant,
+    /// The important sound playing now: its priority and when it ends.
+    busy: (u8, Instant),
+}
+
+impl Player {
+    fn ensure(&mut self) {
+        if self.conn.is_none() {
+            self.conn = match Conn::open().and_then(|mut c| upload_all(&mut c).map(|t| (c, t))) {
+                Ok(ct) => Some(ct),
                 Err(e) => {
                     eprintln!("loka: sounds: {e}");
                     None
                 }
             };
         }
-    };
-    ensure(&mut conn);
+    }
+
+    fn play(&mut self, event: &str, step: Option<u8>) {
+        let now = Instant::now();
+        let prio = priority(event);
+        if now.duration_since(self.last) < Duration::from_millis(70) && prio == 0 {
+            return;
+        }
+        if now < self.busy.1 && prio < self.busy.0 {
+            return; // something more important is still sounding
+        }
+        self.ensure();
+        let Some((_, table)) = self.conn.as_ref() else { return };
+        let key = match step {
+            Some(i) if table.contains_key(&format!("vol{i}")) => format!("vol{i}"),
+            _ => event.to_owned(),
+        };
+        let Some((names, len)) = table.get(&key) else { return };
+        let turn = self.turn.entry(key.clone()).or_default();
+        let name = names[*turn % names.len()].clone();
+        *turn += 1;
+        self.last = now;
+        if prio > 0 {
+            self.busy = (prio, now + len.mul_f32(0.8));
+        }
+        let ok = self.conn.as_mut().is_some_and(|(c, _)| c.play(&name).is_ok());
+        if !ok {
+            // the server restarted (and lost the cache): reconnect, upload, retry once
+            self.conn = None;
+            self.ensure();
+            if let Some((c, _)) = self.conn.as_mut() {
+                let _ = c.play(&name);
+            }
+        }
+    }
+}
+
+fn worker(rx: Receiver<Req>) {
+    let now = Instant::now();
+    let mut p = Player { conn: None, turn: HashMap::new(), last: now, busy: (0, now) };
+    // samples go up at start, so the first sound is as fast as any other
+    p.ensure();
     while let Ok(r) = rx.recv() {
         match r {
             Req::Reload => {
-                conn = None;
-                ensure(&mut conn);
+                p.conn = None;
+                p.ensure();
             }
-            Req::Play(name) => {
-                let now = Instant::now();
-                if last.iter().any(|(n, t)| *n == name && now.duration_since(*t) < Duration::from_millis(70)) {
-                    continue;
-                }
-                last.retain(|(n, _)| *n != name);
-                last.push((name, now));
-                ensure(&mut conn);
-                if let Some(c) = conn.as_mut()
-                    && c.play(&cache_name(name)).is_err()
-                {
-                    // the server restarted (and lost the cache): reconnect, upload, retry once
-                    conn = None;
-                    ensure(&mut conn);
-                    if let Some(c) = conn.as_mut() {
-                        let _ = c.play(&cache_name(name));
-                    }
-                }
-            }
+            Req::Play(name, step) => p.play(name, step),
         }
     }
 }
@@ -230,6 +322,11 @@ pub struct Wav {
 }
 
 impl Wav {
+    pub fn duration(&self) -> Duration {
+        let frame = self.spec.channels as usize * if self.spec.format == SampleFormat::S16Le { 2 } else { 4 };
+        Duration::from_secs_f64((self.data.len() / frame) as f64 / self.spec.sample_rate as f64)
+    }
+
     pub fn parse(b: &[u8]) -> Res<Self> {
         if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
             return Err("not a WAV file".into());
@@ -314,9 +411,10 @@ mod tests {
     #[test]
     fn every_sound_ships() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../sounds");
-        for n in NAMES {
+        for n in events() {
             let b = std::fs::read(dir.join(format!("{n}.wav"))).unwrap_or_else(|_| panic!("sounds/{n}.wav missing"));
-            Wav::parse(&b).unwrap();
+            let w = Wav::parse(&b).unwrap();
+            assert!(w.duration() < Duration::from_secs(1), "{n} is too long for a UI sound");
         }
     }
 }
