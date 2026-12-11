@@ -1,0 +1,202 @@
+#!/usr/bin/python3 -I
+"""rice-sound: fit sounds from any library (Epidemic Sound, ...) to loka's UI sounds.
+
+  rice-sound list                  each event, what it wants, and which file plays it
+  rice-sound rank EVENT FILE...    score candidate files for an event, best first
+  rice-sound import EVENT FILE     fit FILE and use it for EVENT
+  rice-sound reset EVENT|all       back to the built-in sound
+  rice-sound play EVENT            hear it (through loka's own player)
+
+Fitting: decode (ffmpeg, any format), mono, 48 kHz; cut the silence before and after;
+cut to the event's longest length with a short fade; set the level of the loud part to
+the event's level (the same levels as loka/sounds/make.py), peaks under -3 dBFS.
+Fitted files go to ~/.local/share/rice/sounds/ and are never committed: library
+licences such as Epidemic Sound's do not allow passing the files on.
+
+rank measures what a UI sound needs: length near the event's, a fast start (the sound
+must begin on the frame the motion does), most energy between 500 Hz and 5 kHz (laptop
+speakers; no shrill top), and the pitch direction the event means (up for open and
+connect, down for close and disconnect).
+"""
+import json
+import math
+import shutil
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+
+RATE = 48000
+OWN = Path.home() / ".local/share/rice/sounds"
+BUILTIN = Path.home() / "dotfiles/loka/sounds"
+
+# event: (level dB RMS of the loud part, ideal ms, longest ms, pitch direction, what it is)
+EVENTS = {
+    "open":       (-30, 220, 320, +1, "panel opens: short, soft, rising"),
+    "close":      (-31, 160, 240, -1, "panel closes: shorter than open, falling"),
+    "tick":       (-29, 50, 90, 0, "volume step: tiny, dry, one pitch"),
+    "notify":     (-24, 450, 800, +1, "notification: gentle chime, two or three notes"),
+    "alert":      (-21, 600, 1000, -1, "critical (low battery): clear, insistent, falling"),
+    "connect":    (-25, 320, 500, +1, "Wi-Fi, Bluetooth, device in: rising pair"),
+    "disconnect": (-26, 320, 500, -1, "device out: falling pair"),
+    "charge":     (-22, 600, 900, +1, "charger in: rising, bright, a little longer"),
+    "screenshot": (-25, 160, 300, 0, "shutter: dry mechanical click"),
+    "arm":        (-27, 200, 320, 0, "power menu armed: press again to confirm"),
+}
+
+
+def decode(path):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
+                       capture_output=True, timeout=60)
+    if r.returncode != 0 or not r.stdout:
+        raise ValueError(f"cannot decode {path}: {r.stderr.decode(errors='replace').strip()[:200]}")
+    return np.frombuffer(r.stdout, dtype="<f4").astype(np.float64)
+
+
+def trim(x, floor_db=-45):
+    env = np.abs(x)
+    keep = np.nonzero(env > env.max() * 10 ** (floor_db / 20))[0]
+    if len(keep) == 0:
+        raise ValueError("silent")
+    a = max(0, keep[0] - int(0.001 * RATE))
+    return x[a : keep[-1] + 1]
+
+
+def level(x, db):
+    loud = x[np.abs(x) > 0.1 * np.abs(x).max()]
+    x = x * 10 ** (db / 20) / math.sqrt(float(np.mean(loud**2)))
+    peak = np.abs(x).max()
+    return x * (10 ** (-3 / 20) / peak if peak > 10 ** (-3 / 20) else 1)
+
+
+def fit(x, event):
+    db, _, longest, _, _ = EVENTS[event]
+    x = trim(x)
+    n = int(longest / 1000 * RATE)
+    if len(x) > n:
+        x = x[:n].copy()
+    k = min(len(x) // 3, int(0.015 * RATE))
+    x[-k:] *= np.linspace(1, 0, k) ** 2
+    return level(x - x.mean(), db)
+
+
+def pitch_track(x):
+    """Dominant frequency over time (FFT peak per 20 ms frame, loud frames only)."""
+    n, hop = 2048, int(0.02 * RATE)
+    win = np.hanning(n)
+    out, peak = [], np.abs(x).max()
+    for i in range(0, max(1, len(x) - n), hop):
+        f = x[i : i + n]
+        if len(f) < n or np.abs(f).max() < 0.15 * peak:
+            continue
+        s = np.abs(np.fft.rfft(f * win))
+        out.append((i / RATE, np.argmax(s[10:]) + 10))
+    return [(t, b * RATE / n) for t, b in out]
+
+
+def measure(x):
+    x = trim(x)
+    env = np.abs(x)
+    attack = np.argmax(env >= 0.5 * env.max()) / RATE * 1000
+    spec = np.abs(np.fft.rfft(x)) ** 2
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    band = spec[(f >= 500) & (f <= 5000)].sum() / max(spec.sum(), 1e-12)
+    high = spec[f > 8000].sum() / max(spec.sum(), 1e-12)
+    track = pitch_track(x)
+    slope = 0.0
+    if len(track) >= 2:
+        first, last = track[0][1], track[-1][1]
+        slope = math.log2(last / first) if first > 0 and last > 0 else 0.0
+    return {"ms": len(x) / RATE * 1000, "attack_ms": attack, "band": band, "high": high, "octaves": slope}
+
+
+def score(m, event):
+    _, ideal, longest, direction, _ = EVENTS[event]
+    s = 100.0
+    s -= 30 * min(1, abs(math.log2(max(m["ms"], 1) / ideal)))        # length
+    s -= 20 * min(1, max(0, m["attack_ms"] - 8) / 40)                 # starts late
+    s -= 25 * (1 - m["band"])                                         # outside 0.5-5 kHz
+    s -= 25 * min(1, m["high"] / 0.15)                                # shrill
+    if direction:
+        s -= 20 * min(1, max(0, -direction * m["octaves"]) / 0.3)     # wrong way
+        s -= 8 * (1 - min(1, abs(m["octaves"]) / 0.1))                # no direction at all
+        s += 5 * min(1, max(0, direction * m["octaves"]) / 0.3)
+    if m["ms"] > longest * 2.5:
+        s -= 15                                                       # mostly cut away
+    return s
+
+
+def write(path, x):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with wave.open(str(tmp), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+    tmp.replace(path)
+
+
+def loka(msg):
+    try:
+        subprocess.run([str(Path.home() / ".local/bin/loka"), "msg", msg], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass  # loka not running: it reads the files when it starts
+
+
+def need(event):
+    if event not in EVENTS:
+        sys.exit(f"rice-sound: no event {event!r}; events: {', '.join(EVENTS)}")
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    cmd = a[0]
+    if cmd == "list":
+        for e, (db, ideal, longest, d, what) in EVENTS.items():
+            src = OWN / f"{e}.wav"
+            print(f"{e:11} {what:52} {'own' if src.exists() else 'built-in'}")
+        return 0
+    if cmd == "rank" and len(a) >= 3:
+        need(a[1])
+        rows = []
+        for f in a[2:]:
+            try:
+                m = measure(decode(f))
+                rows.append((score(m, a[1]), f, m))
+            except (ValueError, subprocess.SubprocessError) as e:
+                print(f"skip {f}: {e}", file=sys.stderr)
+        for s, f, m in sorted(rows, reverse=True):
+            print(f"{s:5.1f}  {m['ms']:5.0f} ms  attack {m['attack_ms']:3.0f} ms  band {m['band']:.2f}"
+                  f"  high {m['high']:.2f}  pitch {m['octaves']:+.2f} oct  {Path(f).name}")
+        if "--json" in a:
+            print(json.dumps([{"score": s, "file": f, **m} for s, f, m in rows]))
+        return 0
+    if cmd == "import" and len(a) == 3:
+        need(a[1])
+        write(OWN / f"{a[1]}.wav", fit(decode(a[2]), a[1]))
+        loka("sounds")
+        print(f"{a[1]}: now {Path(a[2]).name}")
+        return 0
+    if cmd == "reset" and len(a) == 2:
+        for e in EVENTS if a[1] == "all" else [a[1]]:
+            need(e)
+            (OWN / f"{e}.wav").unlink(missing_ok=True)
+        loka("sounds")
+        return 0
+    if cmd == "play" and len(a) == 2:
+        need(a[1])
+        src = OWN / f"{a[1]}.wav"
+        src = src if src.exists() else BUILTIN / f"{a[1]}.wav"
+        player = shutil.which("pw-play") or shutil.which("paplay")
+        return subprocess.run([player, str(src)]).returncode
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
