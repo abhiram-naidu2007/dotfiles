@@ -19,11 +19,16 @@ xsetroot -cursor_name left_ptr
 tp=$(xinput list --name-only | grep -i touchpad | head -1)
 if [ -n "$tp" ]; then
     xinput set-prop "$tp" "libinput Tapping Enabled" 1
-    xinput set-prop "$tp" "libinput Natural Scrolling Enabled" 0
     # press with two fingers = right click, three = middle, anywhere on the pad: as on a Mac
     # and as in niri (click-method "clickfinger"), not the bottom corner zones
     xinput set-prop "$tp" "libinput Click Method Enabled" 0 1 2>/dev/null
 fi
+# natural scrolling, as on a Mac: the content follows the fingers (and the wheel), on every
+# pointer that has the setting. XFCE's Mouse and Touchpad dialog can still change it per device.
+xinput list --id-only 2>/dev/null | while read -r id; do
+    xinput list-props "$id" 2>/dev/null | grep -q "libinput Natural Scrolling Enabled (" &&
+        xinput set-prop "$id" "libinput Natural Scrolling Enabled" 1 2>/dev/null
+done
 if pgrep -f "xfce-settings.sh --watch" >/dev/null; then
     ~/.config/i3/scripts/xfce-settings.sh >/dev/null 2>&1 &
 else

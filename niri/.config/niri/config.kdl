@@ -18,9 +18,14 @@ input {
         dwt
         // two fingers click = right click, three = middle, anywhere on the pad, as on a Mac
         click-method "clickfinger"
-        // scrolling direction as in the X11 session (not natural). niri turns its three-finger
-        // swipes round with this setting: without natural-scroll the view moves against the
-        // fingers, like a scroll bar; with it, it follows them, as on a Mac.
+        // natural scrolling, as on a Mac (and in the i3 session): the content follows the
+        // fingers. niri's three-finger swipes follow this setting too: without it the view
+        // would move against the fingers, like a scroll bar.
+        natural-scroll
+    }
+    // a mouse wheel scrolls the same way, as on a Mac (one setting there for both)
+    mouse {
+        natural-scroll
     }
     // i3's workspace_auto_back_and_forth: Super+2 on workspace 2 goes back to the last one
     workspace-auto-back-and-forth
