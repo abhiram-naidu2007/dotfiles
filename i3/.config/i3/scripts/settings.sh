@@ -1,13 +1,22 @@
 #!/bin/bash
-# Quick settings menu (Super+I). Entries run the tools that work under i3.
+# Quick settings menu (Super+I).
+if [ -n "${NIRI_SOCKET:-}" ]; then
+  display_cmd="$HOME/.config/i3/scripts/display.sh menu"
+  cfg_cmd="ghostty -e nvim ~/dotfiles/niri/.config/niri/config.kdl"
+  cfg_label="󰆍  Open niri config"
+else
+  display_cmd="arandr"
+  cfg_cmd="ghostty -e nvim ~/dotfiles/i3/.config/i3/config"
+  cfg_label="󰆍  Open i3 config"
+fi
 declare -A CMD=(
-  ["󰍹  Display"]="arandr"
+  ["󰍹  Display"]="$display_cmd"
   ["󰕾  Sound"]="pavucontrol"
   ["󰖩  Wi-Fi networks"]="$HOME/.config/i3/scripts/wifi.sh"
   ["󰖩  Saved connections"]="nm-connection-editor"
   ["󰒓  All settings (XFCE)"]="xfce4-settings-manager"
   ["󰂯  Bluetooth"]="blueman-manager"
-  ["󰆍  Open i3 config"]="ghostty -e nvim ~/dotfiles/i3/.config/i3/config"
+  ["$cfg_label"]="$cfg_cmd"
   ["󰸉  Mood and wallpaper"]="$HOME/.local/bin/rice menu"
   ["󰑓  Re-theme from wallpaper"]="$HOME/.local/bin/rice apply"
 )

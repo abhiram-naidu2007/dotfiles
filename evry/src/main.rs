@@ -629,12 +629,10 @@ fn search(ix: &Index, q: &Query, limit: usize, history: &HashMap<Vec<u8>, (u32, 
     let browse = q.norm == 0; // no plain word: newest first
     let unfiltered = q.terms.is_empty() && q.exts.is_empty() && q.want_dir.is_none() && q.want_home.is_none();
     let words = || q.terms.iter().filter(|t| t.bit & q.norm != 0);
-    let mut acc = vec![0u16; n];
-    acc[0] = own[0];
     let mut hits: Vec<Hit> = Vec::new();
     for i in 1..n {
-        let (above, me) = (acc[parent[i] as usize], own[i]);
-        acc[i] = above | me;
+        let (above, me) = (own[parent[i] as usize], own[i]);
+        own[i] = above | me;
         if (me | above) & q.norm != q.norm || above & q.anc != q.anc || (!browse && me & q.norm == 0) {
             continue;
         }
@@ -688,7 +686,7 @@ fn search(ix: &Index, q: &Query, limit: usize, history: &HashMap<Vec<u8>, (u32, 
         let mut more = Vec::new();
         for i in 1..n {
             let (f, lname) = (flags[i], &lower[span(i)]);
-            if acc[parent[i] as usize] & q.anc != q.anc || !q.admits(f, lname) {
+            if own[parent[i] as usize] & q.anc != q.anc || !q.admits(f, lname) {
                 continue;
             }
             let name = &names[span(i)];

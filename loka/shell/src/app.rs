@@ -84,6 +84,8 @@ struct App {
     menu_x: i32,
     pointer: bool,
     low_warned: u8,
+    /// Day of the year the date line was made for (it changes at midnight, or on waking after it).
+    date_day: u32,
     launch_until: Option<Instant>,
     /// Last slider drag: audio reports that arrive within 400 ms keep the dragged value,
     /// so the knob does not jump back while PipeWire catches up.
@@ -135,6 +137,7 @@ impl App {
     }
 
     fn tick_clock(&mut self) {
+        use chrono::Datelike;
         let t = chrono::Local::now();
         let fmt = match (self.m.cfg.clock24, self.m.cfg.seconds) {
             (true, false) => "%H:%M",
@@ -143,9 +146,14 @@ impl App {
             (false, true) => "%-I:%M:%S",
         };
         self.m.clock = t.format(fmt).to_string();
-        self.night_light();
-        self.m.date = t.format("%A, %-d %B").to_string();
-        self.isl.date = self.m.date.clone();
+        if self.m.cfg.night_light {
+            self.night_light();
+        }
+        if t.ordinal() != self.date_day {
+            self.date_day = t.ordinal();
+            self.m.date = t.format("%A, %-d %B").to_string();
+            self.isl.date = self.m.date.clone();
+        }
         self.isl.mark();
     }
 
@@ -1298,6 +1306,7 @@ pub fn run() -> disp::Result<()> {
         menu_x: 0,
         pointer: false,
         low_warned: 0,
+        date_day: 0,
         launch_until: None,
         held: None,
         seek_at: None,
@@ -1407,15 +1416,18 @@ pub fn run() -> disp::Result<()> {
             let wfd = watch.fd();
             let hfd = app.hub.fd();
             let ifd = app.i3.fd();
-            let mut fds = vec![PollFd::new(&xfd, PollFlags::IN), PollFd::new(&wfd, PollFlags::IN), PollFd::new(&hfd, PollFlags::IN)];
-            if let Some(f) = ifd.as_ref() {
-                fds.push(PollFd::new(f, PollFlags::IN));
-            }
-            match rustix::event::poll(&mut fds, Some(&ts)) {
+            let mut fds = [
+                PollFd::new(&xfd, PollFlags::IN),
+                PollFd::new(&wfd, PollFlags::IN),
+                PollFd::new(&hfd, PollFlags::IN),
+                PollFd::new(ifd.as_ref().unwrap_or(&xfd), PollFlags::IN),
+            ];
+            let n = if ifd.is_some() { 4 } else { 3 };
+            match rustix::event::poll(&mut fds[..n], Some(&ts)) {
                 Ok(_) | Err(rustix::io::Errno::INTR) => {}
                 Err(e) => return Err(e.into()),
             }
-            let r = |i: usize| fds.get(i).map(|f| !f.revents().is_empty()).unwrap_or(false);
+            let r = |i: usize| i < n && !fds[i].revents().is_empty();
             (r(0), r(1), r(3), r(2))
         };
         app.disp.after_poll(d_ready)?;

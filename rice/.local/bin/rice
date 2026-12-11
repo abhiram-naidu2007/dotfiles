@@ -567,7 +567,7 @@ pick() {
   if [ "$choice" = 0 ]; then live toggle
   elif [ "$choice" -lt "$n" ]; then scene "${scenes[$((choice - first))]}"
   elif [ "$choice" -ge $(( n + ${#list[@]} )) ]; then          # the folder tile: your own pictures go here
-    mkdir -p "$PICTURES"; exec exo-open --launch FileManager "$PICTURES"
+    mkdir -p "$PICTURES"; exec xdg-open "$PICTURES"
   else wall "${list[$((choice - n))]}"; fi
 }
 menu() {

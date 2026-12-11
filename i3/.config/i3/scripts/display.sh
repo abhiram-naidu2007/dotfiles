@@ -12,7 +12,8 @@ if [ -n "${NIRI_SOCKET:-}" ]; then
       | rofi -dmenu -i -p "󰍹" -mesg "display layout" -theme-str 'window {width: 22em;} listview {lines: 3;}' \
       | awk '{print $NF}')
   fi
-  [ -z "$ext" ] && { [ -n "$mode" ] && notify-send -u low "Display" "No external monitor connected"; exit 0; }
+  # auto (at login) stays quiet when there is nothing to arrange
+  [ -z "$ext" ] && { [ -n "$mode" ] && [ "$mode" != auto ] && notify-send -u low "Display" "No external monitor connected"; exit 0; }
   [ "$mode" = auto ] && mode=extend
   [ "$mode" = mirror ] && { notify-send "Display" "niri cannot mirror; extending instead"; mode=extend; }
   case "$mode" in

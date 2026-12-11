@@ -1,5 +1,8 @@
 #!/bin/bash
 systemctl --user import-environment DISPLAY XAUTHORITY PATH XDG_SESSION_TYPE XDG_CURRENT_DESKTOP
+# a niri session that ended without cleaning up must not leave Wayland set: picom.service
+# refuses to start while WAYLAND_DISPLAY is in the environment
+systemctl --user unset-environment WAYLAND_DISPLAY NIRI_SOCKET
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null
 pgrep -x picom >/dev/null && ! systemctl --user -q is-active picom.service && pkill -x picom
 pgrep -x loka >/dev/null && ! systemctl --user -q is-active loka.service && pkill -x loka

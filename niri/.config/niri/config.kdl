@@ -118,6 +118,7 @@ debug {
 }
 
 spawn-sh-at-startup "swaybg -m fill -i \"$(cat ~/.cache/rice/shown)\""
+spawn-sh-at-startup "~/.config/i3/scripts/display.sh auto"
 spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"
 // loka: bar, island, notifications, tray, clipboard history, night light (its Wayland backend).
 // mako takes the notifications only if loka cannot start (an old X11-only build).
@@ -209,8 +210,18 @@ binds {
     Mod+W { spawn "desk" "windows"; }
     Mod+Shift+T hotkey-overlay-title="Look: worlds, math art, showcase" { spawn-sh "~/.config/i3/scripts/look.sh"; }
     Mod+B hotkey-overlay-title="Browser" { spawn-sh "~/.config/i3/scripts/raise.sh Thorium-browser thorium-browser"; }
+    Mod+Shift+B { spawn-sh "~/.config/i3/scripts/browser.sh"; }
     Mod+Alt+B { spawn "thorium-browser" "--new-window"; }
+    Mod+Z hotkey-overlay-title="WhatsApp" { spawn "loka-zapfast"; }
+    Mod+Shift+Z { spawn "zapfast" "quit"; }
     Mod+E { spawn "exo-open" "--launch" "FileManager"; }
+    Mod+I hotkey-overlay-title="Settings" { spawn-sh "~/.config/i3/scripts/settings.sh"; }
+    Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
+    Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
+    Mod+Y hotkey-overlay-title="Calendar" { spawn "loka-key" "calendar"; }
+    Mod+Shift+D hotkey-overlay-title="Do not disturb" { spawn "loka-key" "dnd"; }
+    Mod+C hotkey-overlay-title="Clipboard history" { spawn "loka-key" "clipboard"; }
+    Mod+Alt+F hotkey-overlay-title="Focus timer" { spawn "loka" "msg" "focus"; }
     Mod+Period hotkey-overlay-title="Emoji and symbols" { spawn "glyph"; }
     Mod+Shift+Return hotkey-overlay-title="Send selection where it belongs" { spawn "plumb"; }
     Mod+Ctrl+Return { spawn "plumb" "--menu"; }

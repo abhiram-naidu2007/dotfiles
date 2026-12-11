@@ -1,5 +1,6 @@
 [Unit]
 Description=picom compositor with the mood of the current palette
+ConditionEnvironment=!WAYLAND_DISPLAY
 StartLimitIntervalSec=60
 StartLimitBurst=10
 

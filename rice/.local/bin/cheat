@@ -12,10 +12,19 @@ case "$1" in
     exit 0 ;;
 esac
 {
-  awk '/^## /{d=substr($0,4); next}
-       /^bindsym /{ if (d != "") { k=$2; print "desktop\t" k "\t" d }; d="" }
-       !/^## / && !/^bindsym /{d=""}' "$HOME/.config/i3/config" \
-    | sed -e 's/\$mod/Super/; s/Control/Ctrl/g; s/Mod1/Alt/g; s/Return/Enter/; s/Escape/Esc/; s/grave/`/; s/semicolon/;/; s/equal/=/; s/period/./; s/slash/\//; s/Print/PrtSc/; s/space/Space/'
+  if [ -n "${NIRI_SOCKET:-}" ] && [ -f "$HOME/.config/niri/config.kdl" ]; then
+    awk '
+      match($0, /hotkey-overlay-title="([^"]+)"/, t) {
+        line=$0; sub(/^[[:space:]]+/, "", line); sub(/[[:space:]].*/, "", line)
+        gsub(/Mod\+/, "Super+", line)
+        print "desktop\t" line "\t" t[1]
+      }' "$HOME/.config/niri/config.kdl"
+  else
+    awk '/^## /{d=substr($0,4); next}
+         /^bindsym /{ if (d != "") { k=$2; print "desktop\t" k "\t" d }; d="" }
+         !/^## / && !/^bindsym /{d=""}' "$HOME/.config/i3/config" \
+      | sed -e 's/\$mod/Super/; s/Control/Ctrl/g; s/Mod1/Alt/g; s/Return/Enter/; s/Escape/Esc/; s/grave/`/; s/semicolon/;/; s/equal/=/; s/period/./; s/slash/\//; s/Print/PrtSc/; s/space/Space/'
+  fi
   cat "$keys"
 } | awk -F'\t' 'NF == 3 { printf "%-9s %-34s %s\n", $1, $2, $3 }' \
   | fzf --no-sort --query "$*" --prompt 'cheat > ' --height 100% --layout reverse

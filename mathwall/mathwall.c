@@ -292,7 +292,10 @@ static void load_palette(void) {
     while (f && fgets(line, sizeof line, f)) {
         if (sscanf(line, "%63[^=]='%127[^']'", key, val) != 2) continue;
         if (!strcmp(key, "variant")) light_mood = !strcmp(val, "light");
-        if (!strcmp(key, "world")) world_style = !strcmp(val, "meridian") ? 1 : !strcmp(val, "sakuga") ? 2 : !strcmp(val, "katha") ? 3 : 0;
+        if (!strcmp(key, "world"))
+            world_style = !strcmp(val, "meridian") ? 1
+                        : (!strcmp(val, "sakuga") || !strcmp(val, "sumi") || !strcmp(val, "toon") || !strcmp(val, "verse")) ? 2
+                        : !strcmp(val, "katha") ? 3 : 0;
         for (int c = 0; c < NCOL; c++) {
             unsigned r, g, b;
             if (!strcmp(key, COLOUR_KEYS[c]) && sscanf(val, "#%2x%2x%2x", &r, &g, &b) == 3) {

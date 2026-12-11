@@ -728,9 +728,19 @@ fn settings(ui: &mut Ui, m: &Model) {
     ui.y = y + 46.0;
     ui.label("Apps");
     let y = ui.y;
-    let keys = format!("{}/dotfiles/i3/.config/i3/config", std::env::var("HOME").unwrap_or_default());
+    let home = std::env::var("HOME").unwrap_or_default();
+    let displays = if m.niri {
+        vec![format!("{home}/.config/i3/scripts/display.sh"), "menu".to_owned()]
+    } else {
+        vec!["arandr".to_owned()]
+    };
+    let keys = if m.niri {
+        format!("{home}/dotfiles/niri/.config/niri/config.kdl")
+    } else {
+        format!("{home}/dotfiles/i3/.config/i3/config")
+    };
     for (i, (g, l, argv)) in [
-        ("\u{f0379}", "Displays", vec!["arandr".to_owned()]),
+        ("\u{f0379}", "Displays", displays),
         ("\u{f057e}", "Sound", vec!["pavucontrol".to_owned()]),
         ("\u{f05a9}", "Network", vec!["nm-connection-editor".to_owned()]),
         ("\u{f030c}", "Keys", vec!["ghostty".to_owned(), "-e".to_owned(), "nvim".to_owned(), keys.clone()]),

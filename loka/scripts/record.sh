@@ -26,7 +26,7 @@ read_state() {
 
 write_state() {
     # -g: the file is sourced inside read_state, and must set globals there
-    declare -p PID STARTED PAUSED_AT PAUSED_TOTAL FILE MODULES ARGS SEGS | sed 's/^declare /declare -g /' > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+    declare -p PID STARTED PAUSED_AT PAUSED_TOTAL FILE MODULES REC_BIN ARGS SEGS | sed 's/^declare /declare -g /' > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 }
 
 # SIGINT lets ffmpeg finish the file; TERM after 5 s if it hangs.
@@ -37,9 +37,13 @@ stop_ffmpeg() {
     kill -TERM "$1" 2>/dev/null
 }
 
-# Start ffmpeg with ARGS into $1; true when it is still running after a moment.
+# Start ffmpeg or wf-recorder with ARGS into $1; true when it is still running after a moment.
 attempt() {
-    setsid ffmpeg -loglevel error "${ARGS[@]}" "$1" >"$STATE_DIR/record.log" 2>&1 < /dev/null &
+    if [ "${REC_BIN:-ffmpeg}" = "wf-recorder" ]; then
+        setsid wf-recorder "${ARGS[@]}" -f "$1" >"$STATE_DIR/record.log" 2>&1 < /dev/null &
+    else
+        setsid ffmpeg -loglevel error "${ARGS[@]}" "$1" >"$STATE_DIR/record.log" 2>&1 < /dev/null &
+    fi
     PID=$!
     sleep 0.6
     kill -0 "$PID" 2>/dev/null
@@ -134,29 +138,6 @@ case "$1" in
             AUDIO_DEV="$MIC_DEV"
         fi
 
-        X=0; Y=0
-        read -r W H < <(xdotool getdisplaygeometry)
-        if [ "$OUTPUT" = area ]; then
-            sel=$(slop -o -b 2 -c 1,1,1,1 -f '%x %y %w %h' 2>/dev/null) || { unload_modules "$MODULES"; exit 1; }
-            read -r X Y W H <<< "$sel"
-            sleep 0.15
-        elif [ -n "$OUTPUT" ]; then
-            geo=$(xrandr --listmonitors 2>/dev/null | awk -v o="$OUTPUT" '$NF == o { print $3 }')
-            if [ -n "$geo" ]; then
-                W=${geo%%/*}; rest=${geo#*x}; H=${rest%%/*}
-                X=$(sed -E 's/.*\+([0-9]+)\+([0-9]+)$/\1/' <<< "$geo"); Y=$(sed -E 's/.*\+([0-9]+)\+([0-9]+)$/\2/' <<< "$geo")
-            fi
-        fi
-        W=$(( W / 2 * 2 )); H=$(( H / 2 * 2 ))
-        if [ "$W" -lt 160 ] || [ "$H" -lt 120 ]; then
-            unload_modules "$MODULES"
-            notify-send -a Recording -i dialog-warning "Recording not started" "area ${W}x${H} is too small"
-            exit 1
-        fi
-        grab=(-f x11grab -framerate "$FPS" -video_size "${W}x${H}" -i "${DISPLAY:-:0}+${X},${Y}")
-        audio=()
-        [ -n "$AUDIO_DEV" ] && audio=(-f pulse -i "$AUDIO_DEV" -c:a aac -b:a 160k)
-
         gpu=""
         for node in /dev/dri/renderD*; do
             case "$(basename "$(readlink -f "/sys/class/drm/${node##*/}/device/driver")")" in i915|xe|amdgpu|radeon) gpu=$node; break ;; esac
@@ -164,15 +145,67 @@ case "$1" in
 
         SEGS=("${FILE%.mp4}.part0.mp4")
         started=0
-        if [ -n "$gpu" ]; then
-            ARGS=(-vaapi_device "$gpu" "${grab[@]}" "${audio[@]}" \
-                -vf 'format=bgr0,hwupload,scale_vaapi=format=nv12' -c:v h264_vaapi -qp 22)
-            attempt "${SEGS[0]}" && started=1
-        fi
-        if [ "$started" = 0 ]; then
-            rm -f "${SEGS[0]}"
-            ARGS=("${grab[@]}" "${audio[@]}" -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p)
-            attempt "${SEGS[0]}" && started=1
+        if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+            if ! command -v wf-recorder >/dev/null; then
+                unload_modules "$MODULES"
+                notify-send -a Recording -u critical "Recording not started" "wf-recorder is not installed"
+                exit 1
+            fi
+            REC_BIN="wf-recorder"
+            wl_geo=()
+            if [ "$OUTPUT" = area ]; then
+                sel=$(slurp 2>/dev/null) || { unload_modules "$MODULES"; exit 1; }
+                wl_geo=(-g "$sel")
+                sleep 0.15
+            elif [ -n "$OUTPUT" ]; then
+                wl_geo=(-o "$OUTPUT")
+            fi
+            wl_audio=()
+            [ -n "$AUDIO_DEV" ] && wl_audio=(--audio="$AUDIO_DEV")
+            if [ -n "$gpu" ]; then
+                ARGS=("${wl_geo[@]}" "${wl_audio[@]}" -c h264_vaapi -d "$gpu")
+                attempt "${SEGS[0]}" && started=1
+            fi
+            if [ "$started" = 0 ]; then
+                rm -f "${SEGS[0]}"
+                ARGS=("${wl_geo[@]}" "${wl_audio[@]}" -c libx264)
+                attempt "${SEGS[0]}" && started=1
+            fi
+        else
+            REC_BIN="ffmpeg"
+            X=0; Y=0
+            read -r W H < <(xdotool getdisplaygeometry)
+            if [ "$OUTPUT" = area ]; then
+                sel=$(slop -o -b 2 -c 1,1,1,1 -f '%x %y %w %h' 2>/dev/null) || { unload_modules "$MODULES"; exit 1; }
+                read -r X Y W H <<< "$sel"
+                sleep 0.15
+            elif [ -n "$OUTPUT" ]; then
+                geo=$(xrandr --listmonitors 2>/dev/null | awk -v o="$OUTPUT" '$NF == o { print $3 }')
+                if [ -n "$geo" ]; then
+                    W=${geo%%/*}; rest=${geo#*x}; H=${rest%%/*}
+                    X=$(sed -E 's/.*\+([0-9]+)\+([0-9]+)$/\1/' <<< "$geo"); Y=$(sed -E 's/.*\+([0-9]+)\+([0-9]+)$/\2/' <<< "$geo")
+                fi
+            fi
+            W=$(( W / 2 * 2 )); H=$(( H / 2 * 2 ))
+            if [ "$W" -lt 160 ] || [ "$H" -lt 120 ]; then
+                unload_modules "$MODULES"
+                notify-send -a Recording -i dialog-warning "Recording not started" "area ${W}x${H} is too small"
+                exit 1
+            fi
+            grab=(-f x11grab -framerate "$FPS" -video_size "${W}x${H}" -i "${DISPLAY:-:0}+${X},${Y}")
+            audio=()
+            [ -n "$AUDIO_DEV" ] && audio=(-f pulse -i "$AUDIO_DEV" -c:a aac -b:a 160k)
+
+            if [ -n "$gpu" ]; then
+                ARGS=(-vaapi_device "$gpu" "${grab[@]}" "${audio[@]}" \
+                    -vf 'format=bgr0,hwupload,scale_vaapi=format=nv12' -c:v h264_vaapi -qp 22)
+                attempt "${SEGS[0]}" && started=1
+            fi
+            if [ "$started" = 0 ]; then
+                rm -f "${SEGS[0]}"
+                ARGS=("${grab[@]}" "${audio[@]}" -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p)
+                attempt "${SEGS[0]}" && started=1
+            fi
         fi
 
         if [ "$started" = 0 ]; then

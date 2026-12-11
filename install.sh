@@ -101,7 +101,7 @@ build() {
     run mv "$HOME/.local/opt/nvim-linux-x86_64" "$HOME/.local/opt/nvim-$NVIM_VERSION"
     run ln -sfn "$HOME/.local/opt/nvim-$NVIM_VERSION/bin/nvim" "$HOME/.local/bin/nvim"
   fi
-  run make -C "$DOT/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
+  run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" make -C "$DOT/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
   run make -C "$DOT/mochi" install     # ~/.local/bin/mochi
   run make -C "$DOT/mathwall" install  # ~/.local/bin/mathwall (live wallpaper)
   run make -C "$DOT/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)
@@ -111,9 +111,9 @@ build() {
   command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@v0.4.2
   command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
   command -v shellcheck >/dev/null || run uv tool install 'shellcheck-py==0.11.0.1'
-  run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
+  run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
-  run cargo build --release --manifest-path "$DOT/hop/Cargo.toml"
+  run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" cargo build --release --manifest-path "$DOT/hop/Cargo.toml"
   run install -m755 "$DOT/hop/target/release/hop" "$HOME/.local/bin/hop"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
   command -v basedpyright-langserver >/dev/null || run uv tool install 'basedpyright==1.40.2'

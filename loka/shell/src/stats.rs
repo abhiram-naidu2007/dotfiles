@@ -1,5 +1,6 @@
-use std::fs;
-use std::path::PathBuf;
+use std::fs::{self, File};
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub struct Stats {
@@ -12,16 +13,26 @@ pub struct Stats {
     pub igpu: i32,
 }
 
-fn read(p: &std::path::Path) -> Option<String> {
-    fs::read_to_string(p).ok()
+fn read_small<'a>(p: &Path, buf: &'a mut [u8; 512]) -> Option<&'a str> {
+    let mut f = File::open(p).ok()?;
+    let n = f.read(buf).ok()?;
+    std::str::from_utf8(&buf[..n]).ok()
 }
 
 fn cpu_times() -> Option<(u64, u64)> {
-    let s = read("/proc/stat".as_ref())?;
+    let mut buf = [0u8; 512];
+    let s = read_small(Path::new("/proc/stat"), &mut buf)?;
     let line = s.lines().next()?;
-    let v: Vec<u64> = line.split_whitespace().skip(1).filter_map(|x| x.parse().ok()).collect();
-    let idle = v.get(3).copied()? + v.get(4).copied().unwrap_or(0);
-    Some((v.iter().sum(), idle))
+    let mut total = 0u64;
+    let mut idle = 0u64;
+    for (idx, field) in line.split_whitespace().skip(1).enumerate() {
+        let v: u64 = field.parse().ok()?;
+        total += v;
+        if idx == 3 || idx == 4 {
+            idle += v;
+        }
+    }
+    Some((total, idle))
 }
 
 impl Stats {
@@ -45,14 +56,20 @@ impl Stats {
             self.prev_total = t;
             self.prev_idle = i;
         }
-        if let Some(s) = read("/proc/meminfo".as_ref()) {
+        let mut buf = [0u8; 512];
+        if let Some(s) = read_small(Path::new("/proc/meminfo"), &mut buf) {
             let mut total = 0u64;
             let mut avail = 0u64;
             for l in s.lines() {
                 let mut it = l.split_whitespace();
                 match (it.next(), it.next().and_then(|v| v.parse::<u64>().ok())) {
                     (Some("MemTotal:"), Some(v)) => total = v,
-                    (Some("MemAvailable:"), Some(v)) => avail = v,
+                    (Some("MemAvailable:"), Some(v)) => {
+                        avail = v;
+                        if total > 0 {
+                            break;
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -61,7 +78,7 @@ impl Stats {
             }
         }
         if let Some(p) = &self.rc6
-            && let Some(r) = read(p).and_then(|s| s.trim().parse::<u64>().ok()) {
+            && let Some(r) = read_small(p, &mut buf).and_then(|s| s.trim().parse::<u64>().ok()) {
                 let now = Instant::now();
                 if let Some((pr, pt)) = self.prev_rc6 {
                     let span = now.duration_since(pt).as_millis() as u64;
