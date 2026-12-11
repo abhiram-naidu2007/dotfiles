@@ -39,6 +39,7 @@ git clone <this repo> ~/dotfiles && cd ~/dotfiles
 ./install.sh packages link build extras theme user  # the desktop
 ./install.sh system                                 # optional: SDDM login theme
 ./install.sh memory                                 # optional: zram swap, no more frozen desktop
+./install.sh wayland                                # optional: niri, a Wayland session next to i3
 ```
 
 Each step is idempotent. `link` moves any clashing file to `.backup/<date>/` first. To undo a package: `stow -D -t ~ <pkg>`. Every download is pinned: Neovim by SHA-256, ble.sh and the sprites by commit, Go and Python tools by version; a mismatch stops the install.
@@ -56,6 +57,7 @@ Each step is idempotent. `link` moves any clashing file to `.backup/<date>/` fir
 | `user` | default apps, the evry index timer, lock hooks, Thorium flags |
 | `system` | SDDM with the Dog Samurai theme (sudo) |
 | `memory` | compressed swap in RAM (zram, zstd, up to 8 GB), swap tuned for it, and the kernel's thrashing protection: under memory pressure the biggest job is stopped instead of the desktop freezing. Files in `memory/` (sudo) |
+| `wayland` | builds niri and xwayland-satellite from pinned commits and adds "Niri" to the login screen; i3 stays the default. Same keys as i3 (Super+/ lists them), Mission Control on Super+Ctrl+Up, the top-left corner or four fingers up, Alt+Tab with previews. Files in `wayland/`, config in `niri/` (sudo) |
 
 Not in apt: JetBrainsMono Nerd Font, ghostty, Thorium, the limusic AppImage, cargo (rustup.rs), typst, the catppuccin cursor.
 
@@ -273,6 +275,8 @@ Not in the repo: Pokémon sprites (`~/.local/share/pokemon-colorscripts`, fetche
 | xsettingsd | idle, 3 MB |
 | mathwall | only when live is on, and asleep unless the workspace is empty |
 | terminal greeting | 3 ms |
+
+Measure it instead of trusting this table: `deskbench 60` (leave the machine alone, on battery for watts) prints the CPU and memory of the desktop processes, interrupts per second, how deep the CPU sleeps and whether the NVIDIA GPU stayed off. Run it once in i3 and once in niri; `deskbench --history` puts the runs side by side.
 
 ## Notes
 

@@ -1,0 +1,314 @@
+// niri: the Wayland session. Pick "Niri" at login; i3 stays as the X11 session.
+// Keys follow the i3 config so both sessions feel the same; Super+/ lists them all.
+// niri reloads this file on save. Check it with: niri validate
+// Docs: ~/.cache/rice/src/niri/docs/wiki (the version installed here, v26.04).
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+        // the same as `xset r rate 220 50` in the X11 session
+        repeat-delay 220
+        repeat-rate 50
+        numlock
+    }
+    touchpad {
+        tap
+        dwt
+        // two fingers click = right click, three = middle, anywhere on the pad, as on a Mac
+        click-method "clickfinger"
+        // scrolling direction as in the X11 session (not natural)
+    }
+    // i3's workspace_auto_back_and_forth: Super+2 on workspace 2 goes back to the last one
+    workspace-auto-back-and-forth
+}
+
+output "eDP-1" {
+    // no refresh rate given: niri takes the panel's highest (144 Hz)
+    mode "1920x1080"
+    scale 1
+    // variable refresh only for windows that ask for it (games, video: see the window rules)
+    variable-refresh-rate on-demand=true
+}
+
+layout {
+    gaps 10
+    center-focused-column "on-overflow"
+    always-center-single-column
+    default-column-width { proportion 0.5; }
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        proportion 1.0
+    }
+    focus-ring {
+        off
+    }
+    // colours come from the wallpaper (theme/templates/niri-colors, included below)
+    border {
+        width 2
+    }
+    shadow {
+        on
+        softness 30
+        spread 4
+        offset x=0 y=6
+        color "#00000070"
+    }
+}
+
+// Colours generated from the wallpaper by theme/apply.py; optional, so a fresh install still starts.
+include optional=true "~/.cache/theme/niri.kdl"
+
+// Mission Control: Super+Ctrl+Up, the top-left hot corner, or four fingers up.
+overview {
+    zoom 0.5
+}
+
+gestures {
+    hot-corners {
+        top-left
+    }
+}
+
+// Alt+Tab, as on a Mac's Cmd+Tab: hold Alt, Tab through recent windows with previews.
+// (Super+Tab stays i3's "previous workspace".)
+recent-windows {
+    binds {
+        Alt+Tab         { next-window; }
+        Alt+Shift+Tab   { previous-window; }
+        Alt+grave       { next-window     filter="app-id"; }
+        Alt+Shift+grave { previous-window filter="app-id"; }
+    }
+}
+
+cursor {
+    xcursor-theme "catppuccin-mocha-peach-cursors"
+    xcursor-size 24
+    hide-when-typing
+    hide-after-inactive-ms 3000
+}
+
+// Apps draw no title bars of their own: windows look as they do under i3.
+prefer-no-csd
+
+screenshot-path "~/Pictures/shot-%Y-%m-%d_%H-%M-%S.png"
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+environment {
+    // Qt and Electron apps run natively on Wayland, falling back to X11 when they cannot
+    QT_QPA_PLATFORM "wayland;xcb"
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+    // Java apps (Ghidra, JetBrains) show blank windows under xwayland-satellite without this
+    _JAVA_AWT_WM_NONREPARENTING "1"
+}
+
+// Battery: draw with the Intel GPU so the RTX 3050 stays in D3cold (off, 0 W). niri already
+// picks the boot GPU (Intel); this pins it. The by-path name stays the same across boots.
+// For an external monitor on the HDMI port (wired to the NVIDIA card) that lags, render on
+// "/dev/dri/by-path/pci-0000:01:00.0-render" instead while docked, at the cost of battery.
+debug {
+    render-drm-device "/dev/dri/by-path/pci-0000:00:02.0-render"
+}
+
+spawn-sh-at-startup "swaybg -m fill -i \"$(cat ~/.cache/rice/shown)\""
+spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"
+// Notifications until loka runs on Wayland
+spawn-at-startup "mako"
+// Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
+spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -i ~/.cache/theme/lock.png -s fill'"
+
+// ---- windows
+
+// Rounded corners everywhere, 12 px as under picom.
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+// Password managers never show up in screenshots or screen shares.
+window-rule {
+    match app-id=r#"(?i)keepassxc"#
+    match app-id=r#"(?i)bitwarden"#
+    match app-id=r#"(?i)1password"#
+    block-out-from "screen-capture"
+}
+
+// Floating, as in the i3 config.
+window-rule {
+    match app-id=r#"^ql$"#
+    match app-id=r#"(?i)pavucontrol"#
+    match app-id=r#"(?i)nm-connection-editor"#
+    match app-id=r#"(?i)xfce4-.*settings"#
+    match app-id=r#"(?i)limusic"#
+    match title="^Picture-in-Picture$"
+    open-floating true
+}
+
+window-rule {
+    match app-id=r#"^dev\.rice\.dropterm$"#
+    open-floating true
+    default-column-width { fixed 1280; }
+    default-window-height { fixed 680; }
+}
+
+// Variable refresh for video and games only (on-demand on the panel above).
+window-rule {
+    match app-id=r#"^mpv$"#
+    match app-id=r#"^steam_app_"#
+    match app-id=r#"^gamescope$"#
+    variable-refresh-rate true
+}
+
+// Blur behind menus only, like the picom setup: rofi and notifications. Blur over windows that
+// move all the time costs a lot (niri docs); behind a still wallpaper it is computed once.
+layer-rule {
+    match namespace="^rofi$"
+    match namespace="^notifications$"
+    background-effect {
+        blur true
+    }
+    shadow {
+        on
+    }
+    geometry-corner-radius 16
+}
+
+// ---- keys (Mod = Super; inside a nested niri window, Mod = Alt)
+
+binds {
+    Mod+Slash { show-hotkey-overlay; }
+
+    // apps
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "ghostty"; }
+    Ctrl+Alt+T { spawn "ghostty"; }
+    Mod+Space hotkey-overlay-title="Launcher" { spawn-sh "~/.config/rofi/scripts/launcher.sh apps"; }
+    Mod+O hotkey-overlay-title="Find files" { spawn-sh "~/.config/rofi/scripts/launcher.sh files"; }
+    Mod+Shift+O { spawn-sh "~/.config/rofi/scripts/launcher.sh docs"; }
+    Mod+U { spawn-sh "~/.config/rofi/scripts/launcher.sh web"; }
+    Mod+Equal { spawn-sh "~/.config/rofi/scripts/launcher.sh calc"; }
+    Mod+W { spawn-sh "~/.config/rofi/scripts/launcher.sh windows"; }
+    Mod+B hotkey-overlay-title="Browser" { spawn-sh "~/.config/i3/scripts/raise.sh Thorium-browser thorium-browser"; }
+    Mod+Alt+B { spawn "thorium-browser" "--new-window"; }
+    Mod+E { spawn "exo-open" "--launch" "FileManager"; }
+    Mod+Period hotkey-overlay-title="Emoji and symbols" { spawn "glyph"; }
+    Mod+Shift+Return hotkey-overlay-title="Send selection where it belongs" { spawn "plumb"; }
+    Mod+Ctrl+Return { spawn "plumb" "--menu"; }
+    Mod+Shift+P hotkey-overlay-title="Pick a colour" { spawn-sh "niri msg pick-color | sed -n 's/^Hex: //p' | tr -d '\\n' | wl-copy && notify-send -a niri -t 2000 \"$(wl-paste)\" copied"; }
+
+    // Mission Control
+    Mod+Ctrl+Up repeat=false { toggle-overview; }
+    Mod+Ctrl+K repeat=false { toggle-overview; }
+
+    // screenshots: Print the screen, Super+Shift+S an area (or window) in niri's own picker
+    Print { screenshot-screen; }
+    Mod+Shift+S { screenshot; }
+    Mod+Print { screenshot-window; }
+
+    // session
+    Mod+Shift+Escape hotkey-overlay-title="Lock" { spawn-sh "swaylock -f -i ~/.cache/theme/lock.png -s fill"; }
+    Mod+Shift+E { quit; }
+    Mod+Alt+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+
+    // windows
+    Mod+Q repeat=false { close-window; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+Shift+M { maximize-column; }
+    Mod+Shift+Space { toggle-window-floating; }
+    Mod+Alt+Space { switch-focus-between-floating-and-tiling; }
+    Mod+T { toggle-column-tabbed-display; }
+    Mod+Alt+R { switch-preset-column-width; }
+    Mod+Alt+C { center-column; }
+
+    Mod+H     { focus-column-left; }
+    Mod+J     { focus-window-or-workspace-down; }
+    Mod+K     { focus-window-or-workspace-up; }
+    Mod+L     { focus-column-right; }
+    Mod+Left  { focus-column-left; }
+    Mod+Down  { focus-window-or-workspace-down; }
+    Mod+Up    { focus-window-or-workspace-up; }
+    Mod+Right { focus-column-right; }
+
+    Mod+Shift+H     { move-column-left; }
+    Mod+Shift+J     { move-window-down-or-to-workspace-down; }
+    Mod+Shift+K     { move-window-up-or-to-workspace-up; }
+    Mod+Shift+L     { move-column-right; }
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
+    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Right { move-column-right; }
+
+    // i3's split v / split h: stack the window into the column on its left, or take it out
+    Mod+V { consume-or-expel-window-left; }
+    Mod+Shift+V { expel-window-from-column; }
+    Mod+BracketLeft  { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+
+    Mod+Alt+H { set-column-width "-10%"; }
+    Mod+Alt+L { set-column-width "+10%"; }
+    Mod+Alt+J { set-window-height "+10%"; }
+    Mod+Alt+K { set-window-height "-10%"; }
+
+    // workspaces: digits and the home row, as in i3
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+    Mod+A { focus-workspace 1; }
+    Mod+S { focus-workspace 2; }
+    Mod+D { focus-workspace 3; }
+    Mod+F { focus-workspace 4; }
+    Mod+G { focus-workspace 5; }
+
+    // take the window along (Ctrl) or send it away and stay (Shift)
+    Mod+Ctrl+A { move-column-to-workspace 1; }
+    Mod+Ctrl+S { move-column-to-workspace 2; }
+    Mod+Ctrl+D { move-column-to-workspace 3; }
+    Mod+Ctrl+F { move-column-to-workspace 4; }
+    Mod+Ctrl+G { move-column-to-workspace 5; }
+    Mod+Shift+1 { move-column-to-workspace 1 focus=false; }
+    Mod+Shift+2 { move-column-to-workspace 2 focus=false; }
+    Mod+Shift+3 { move-column-to-workspace 3 focus=false; }
+    Mod+Shift+4 { move-column-to-workspace 4 focus=false; }
+    Mod+Shift+5 { move-column-to-workspace 5 focus=false; }
+    Mod+Shift+6 { move-column-to-workspace 6 focus=false; }
+    Mod+Shift+7 { move-column-to-workspace 7 focus=false; }
+    Mod+Shift+8 { move-column-to-workspace 8 focus=false; }
+    Mod+Shift+9 { move-column-to-workspace 9 focus=false; }
+    Mod+Shift+0 { move-column-to-workspace 10 focus=false; }
+
+    Mod+Ctrl+Right { focus-workspace-down; }
+    Mod+Ctrl+L     { focus-workspace-down; }
+    Mod+Ctrl+Left  { focus-workspace-up; }
+    Mod+Ctrl+H     { focus-workspace-up; }
+    Mod+Tab        { focus-workspace-previous; }
+    Mod+Ctrl+Shift+H { move-workspace-to-monitor-left; }
+    Mod+Ctrl+Shift+L { move-workspace-to-monitor-right; }
+
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
+    Mod+WheelScrollRight { focus-column-right; }
+    Mod+WheelScrollLeft  { focus-column-left; }
+
+    // sound, brightness, media: work on the lock screen too
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    XF86AudioMute         allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute      allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "5%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "5%-"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+}

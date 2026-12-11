@@ -8,11 +8,12 @@
 #   user      default apps, the evry index timer, lock hooks, XFCE keybinding (no sudo)
 #   system    SDDM + Dog Samurai theme, keyd (Caps Lock and the Right Alt layer)   (sudo)
 #   memory    zram swap, swap tuning, thrashing protection: no more frozen desktop   (sudo)
+#   wayland   niri (Wayland) as a second session at login, built from pinned sources  (sudo)
 #   all       packages link build extras theme user system memory
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$DOT/lockscreen/lock.sh"
-STOW_PKGS=(i3 rofi picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux flow)
+STOW_PKGS=(i3 niri rofi picom ghostty bash gtk systemd zathura fastfetch rice apps nvim fontconfig tmux flow)
 APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
           policykit-1-gnome brightnessctl playerctl maim slop xdotool ffmpeg obs-studio xclip xfce4-clipman network-manager-gnome
           btop tty-clock ncal fastfetch cava gawk
@@ -34,6 +35,13 @@ NVIM_VERSION=0.12.7
 NVIM_SHA256=bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
 BLESH_COMMIT=152942758f567e51fd17bdc7b3783d27b3c476aa    # 0.4.0-devel4, sourced by every bash
 SPRITES_COMMIT=5802ff67520be2ff6117a0abc78a08501f6252ad  # printed straight to the terminal
+NIRI_COMMIT=8ed0da44d974c32c6877d2f4630c314da0717ecb      # niri v26.04
+XWS_COMMIT=b83eab900644e4c7c77982ce3d44cb490f0c5e1d       # xwayland-satellite v0.8.3 (X11 apps on niri)
+# niri's build needs, then what a Wayland session uses in place of the X11 tools
+WL_PKGS=(libseat-dev libdisplay-info-dev libdbus-1-dev libwayland-dev wayland-protocols libgbm-dev libinput-dev
+         libxkbcommon-dev libudev-dev libpango1.0-dev libpipewire-0.3-dev libegl-dev libxcb-cursor-dev clang pkg-config
+         xwayland xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring
+         wl-clipboard grim slurp wtype swaylock swayidle swaybg wlsunset mako-notifier)
 
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
@@ -194,11 +202,41 @@ memory() {
   [ "$DRY" = 1 ] || swapon --show
 }
 
+# niri as a second session: pick "Niri" at login; i3 stays as it is. Sources are fetched at the
+# pinned commits, built as you (cargo), and only the finished files are installed with sudo.
+# Undo: sudo rm /usr/local/bin/{niri,niri-session,xwayland-satellite} /etc/systemd/user/niri{.service,-shutdown.target}
+#       /usr/share/wayland-sessions/niri.desktop /usr/local/share/xdg-desktop-portal/niri-portals.conf
+#       /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json
+wayland() {
+  local src="${XDG_CACHE_HOME:-$HOME/.cache}/rice/src" name url commit
+  run sudo apt-get install -y "${WL_PKGS[@]}"
+  run mkdir -p "$src"
+  for name in niri xwayland-satellite; do
+    case $name in
+      niri) url=https://github.com/niri-wm/niri.git commit=$NIRI_COMMIT ;;
+      *) url=https://github.com/Supreeeme/xwayland-satellite.git commit=$XWS_COMMIT ;;
+    esac
+    [ -d "$src/$name/.git" ] || git_at "$url" "$commit" "$src/$name"
+    if [ "$DRY" != 1 ] && [ "$(git -C "$src/$name" rev-parse HEAD)" != "$commit" ]; then
+      echo "$src/$name is not at the pinned commit $commit; remove it and run again"; return 1
+    fi
+    run nice cargo build --release --locked --manifest-path "$src/$name/Cargo.toml"
+  done
+  run sudo install -Dm755 "$src/niri/target/release/niri" "$src/niri/resources/niri-session" -t /usr/local/bin
+  run sudo install -Dm755 "$src/xwayland-satellite/target/release/xwayland-satellite" -t /usr/local/bin
+  run sudo install -Dm644 "$src/niri/resources/niri.service" "$src/niri/resources/niri-shutdown.target" -t /etc/systemd/user
+  run sudo install -Dm644 "$src/niri/resources/niri.desktop" /usr/share/wayland-sessions/niri.desktop
+  run sudo sed -i 's|^Exec=niri-session$|Exec=/usr/local/bin/niri-session|' /usr/share/wayland-sessions/niri.desktop
+  run sudo install -Dm644 "$DOT/wayland/niri-portals.conf" /usr/local/share/xdg-desktop-portal/niri-portals.conf
+  run sudo install -Dm644 "$DOT/wayland/nvidia-niri.json" /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json
+  [ "$DRY" = 1 ] || { niri --version; niri validate -c "$HOME/.config/niri/config.kdl"; }
+}
+
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
 [ $# -eq 0 ] && { sed -n '2,10p' "$0"; exit 1; }
 for step in "$@"; do
   case "$step" in
-    packages|link|build|extras|theme|user|system|memory) "$step" ;;
+    packages|link|build|extras|theme|user|system|memory|wayland) "$step" ;;
     all) packages; link; build; extras; theme; user; system; memory ;;
     *) echo "unknown step: $step"; exit 1 ;;
   esac

@@ -66,6 +66,19 @@ check_i3() {
     return $missing
 }
 
+check_niri() {
+    local p missing=0
+    # the config parser is niri itself: until `./install.sh wayland` has run, only the paths are checked
+    if command -v niri >/dev/null; then
+        niri validate -c niri/.config/niri/config.kdl || return 1
+    fi
+    while IFS= read -r p; do
+        p=${p/#\~/$HOME}
+        [ -e "$p" ] || { echo "niri config points at a missing file: $p"; missing=1; }
+    done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' niri/.config/niri/config.kdl | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
+    return $missing
+}
+
 check_picom() {
     local out
     out=$(timeout 5 picom --config picom/.config/picom/picom.conf --diagnostics 2>&1)
@@ -147,6 +160,7 @@ touched '^(loka/shell|evry|hop)/.*\.(rs|toml)$' && stage rust check_rust
 touched '\.c$' && stage c check_c
 touched '^i3/' && stage i3 check_i3
 touched '^picom/' && stage picom check_picom
+touched '^niri/' && stage niri check_niri
 touched '^systemd/' && stage systemd check_systemd
 touched '^nvim/.*\.lua$' && stage lua check_lua
 touched '^nvim/' && stage nvim check_nvim

@@ -302,7 +302,7 @@ curtain_down() {   # $1 = seconds the bar and the compositor need to be back; ri
 
 # ---- make the desktop match the three settings
 apply() {
-  local wall mode scene source shown look before after picom_before picom_after p settle=0.2 world
+  local wall mode scene source shown look before after picom_before picom_after p settle=0.2 world oldbg
   scan
   wall=$(wall_now); mode=$(mode_now); scene=$(scene_now); world=$(world_now)
   [ -r "$wall" ] || { echo "rice: no such wallpaper: $wall" >&2; return 1; }
@@ -344,7 +344,11 @@ apply() {
     HANDED=1
   fi
   echo "$shown" > "$CACHE/shown"                        # what is on the desktop now (rice status)
-  if [ -n "$RICE_QUIET" ] || running i3; then
+  if [ -n "$NIRI_SOCKET" ] || running niri; then   # Wayland session: swaybg draws it, once
+    oldbg=$(pids swaybg)   # the new one starts first, so no bare frame shows in between
+    setsid nice -n 19 swaybg -m fill -i "$shown" >/dev/null 2>&1 < /dev/null &
+    [ -n "$oldbg" ] && (sleep 0.5; for p in $oldbg; do kill "$p" 2>/dev/null; done) &
+  elif [ -n "$RICE_QUIET" ] || running i3; then
     nice -n 19 feh --no-fehbg --bg-fill "$shown"
   else   # XFCE session
     for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
