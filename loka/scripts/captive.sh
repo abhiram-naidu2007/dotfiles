@@ -9,5 +9,10 @@ for _ in 1 2 3 4; do
 done
 [ -z "$code" ] || [ "$code" = 000 ] && exit 0
 url=${out#* }
+# the address comes from the network itself: open only a web page, never file:// or an app's own scheme
+case $url in
+  http://*|https://*) ;;
+  *) url= ;;
+esac
 act=$(notify-send -a Wi-Fi -i network-wireless -u critical -A "open=Sign in" "Network sign-in required" "${1:+$1 — }Open the sign-in page to get internet access")
-[ "$act" = open ] && setsid xdg-open "${url:-$check}" >/dev/null 2>&1
+[ "$act" = open ] && setsid xdg-open "${url:-$check}" </dev/null >/dev/null 2>&1

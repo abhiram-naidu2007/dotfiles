@@ -1274,7 +1274,7 @@ pub fn run() -> x11::Result<()> {
     };
     spawn(&IDLE);
     let mut stats = stats::Stats::new();
-    let run = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+    let run = crate::ipc::runtime_dir();
     let watch = watch::Watch::new(&[
         (&home().join(".cache/theme"), watch::THEME, &[]),
         (&home().join(".local/state/rice"), watch::THEME, &[]),
@@ -1513,7 +1513,10 @@ pub fn run() -> x11::Result<()> {
                         app.isl.mark();
                     }
                 }
-                Event::XfixesSelectionNotify(_) => drop(std::thread::spawn(clip::store)),
+                Event::XfixesSelectionNotify(_) => {
+                    let class = app.m.win.class.clone();
+                    drop(std::thread::spawn(move || clip::store(&class)));
+                }
                 _ => {}
             }
         }

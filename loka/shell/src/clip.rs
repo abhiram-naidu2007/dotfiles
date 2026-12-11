@@ -5,7 +5,23 @@ use std::sync::Mutex;
 
 const KEEP: usize = 200;
 const SHOWN: usize = 40;
+/// Larger copies are not kept: a screenshot fits, a pasted video does not.
+const MAX_BYTES: u64 = 24 << 20;
 static STORE: Mutex<()> = Mutex::new(());
+static PRIVATE: std::sync::Once = std::sync::Once::new();
+
+/// Apps whose copies are secrets: what they put on the clipboard is never written down.
+const SECRET_APPS: [&str; 9] = ["keepassxc", "keepass", "bitwarden", "1password", "enpass", "proton pass", "seahorse", "secrets", "kwalletmanager"];
+
+/// Password managers mark a secret with this target (KDE convention, used by KeePassXC).
+fn secret_hint(targets: &str) -> bool {
+    targets.lines().any(|t| t.trim() == "x-kde-passwordManagerHint")
+}
+
+fn secret_app(class: &str) -> bool {
+    let c = class.to_lowercase();
+    SECRET_APPS.iter().any(|a| c.contains(a))
+}
 
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -61,7 +77,28 @@ fn pins() -> Vec<u32> {
 
 fn save_pins(p: &[u32]) {
     let s: Vec<String> = p.iter().map(|i| i.to_string()).collect();
-    let _ = std::fs::write(pins_path(), s.join("\n"));
+    let _ = write_private(&pins_path(), s.join("\n").as_bytes());
+}
+
+/// Write a file only the user can read (0600).
+fn write_private(p: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(p)?.write_all(data)
+}
+
+/// The history folder, made 0700; the first time, older entries are made 0600 as well.
+fn private_dir() -> PathBuf {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let d = dir();
+    let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&d);
+    PRIVATE.call_once(|| {
+        let _ = std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700));
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let _ = std::fs::set_permissions(e.path(), std::fs::Permissions::from_mode(0o600));
+        }
+    });
+    d
 }
 
 /// Pin or unpin an entry.
@@ -101,12 +138,29 @@ fn ext(p: &std::path::Path) -> &str {
 }
 
 fn xclip(args: &[&str]) -> Vec<u8> {
-    Command::new("xclip").args(["-selection", "clipboard"]).args(args).stderr(Stdio::null()).output().map(|o| o.stdout).unwrap_or_default()
+    xclip_capped(args, MAX_BYTES).unwrap_or_default()
 }
 
-pub fn store() {
+/// The clipboard in this form, or None when it is larger than `max` (xclip is stopped then).
+fn xclip_capped(args: &[&str], max: u64) -> Option<Vec<u8>> {
+    let mut c = Command::new("xclip").args(["-selection", "clipboard"]).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut out = Vec::new();
+    let read = c.stdout.take().map(|s| s.take(max + 1).read_to_end(&mut out));
+    let too_big = out.len() as u64 > max;
+    if too_big {
+        let _ = c.kill();
+    }
+    let _ = c.wait();
+    (read.is_some_and(|r| r.is_ok()) && !too_big).then_some(out)
+}
+
+/// Keep what was just copied. `class` is the focused window's class, to leave password managers out.
+pub fn store(class: &str) {
     let _lock = STORE.lock();
     let targets = String::from_utf8_lossy(&xclip(&["-t", "TARGETS", "-o"])).into_owned();
+    if secret_hint(&targets) || secret_app(class) {
+        return;
+    }
     let (data, kind) = if let Some(t) = targets.lines().find(|t| matches!(*t, "image/png" | "image/jpeg" | "image/webp")) {
         (xclip(&["-t", t, "-o"]), &t[6..])
     } else if targets.lines().any(|t| matches!(t, "UTF8_STRING" | "STRING") || t.starts_with("text/plain")) {
@@ -117,8 +171,7 @@ pub fn store() {
     if data.is_empty() {
         return;
     }
-    let d = dir();
-    let _ = std::fs::create_dir_all(&d);
+    let d = private_dir();
     let old = entries();
     for (_, p) in &old {
         if ext(p) == kind && std::fs::read(p).is_ok_and(|b| b == data) {
@@ -126,7 +179,7 @@ pub fn store() {
         }
     }
     let id = old.first().map_or(0, |e| e.0) + 1;
-    let _ = std::fs::write(d.join(format!("{id}.{kind}")), &data);
+    let _ = write_private(&d.join(format!("{id}.{kind}")), &data);
     let pinned = pins();
     for (_, p) in entries().into_iter().filter(|e| !pinned.contains(&e.0)).skip(KEEP) {
         let _ = std::fs::remove_file(p);
@@ -196,6 +249,15 @@ pub fn wipe() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn secrets_are_left_out() {
+        assert!(secret_hint("TARGETS\nUTF8_STRING\nx-kde-passwordManagerHint\n"));
+        assert!(!secret_hint("TARGETS\nUTF8_STRING\ntext/plain\n"));
+        assert!(secret_app("KeePassXC"));
+        assert!(secret_app("Bitwarden"));
+        assert!(!secret_app("com.mitchellh.ghostty"));
+    }
 
     #[test]
     fn kinds() {

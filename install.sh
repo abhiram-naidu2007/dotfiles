@@ -27,13 +27,38 @@ APT_PKGS=(i3 rofi picom starship stow fonts-inter feh
 # Not in apt: JetBrainsMono Nerd Font (bar and menu icons), OpenMono + OpenMono Nerd (~/.local/share/fonts/openmono, github.com/anomalyco/openmono), Paper Mono (~/.local/share/fonts/papermono, github.com/paper-design/paper-mono), ghostty, thorium, limusic AppImage, cargo (rustup.rs, for evry and loka),
 # typst (~/.local/bin), catppuccin-mocha-peach-cursors (~/.icons)
 DRY=0
+# Every download is pinned: a file by its SHA-256, a git repository by commit, a tool by version.
+# To update one, change the version and its hash or commit together.
 NVIM_VERSION=0.12.7
+NVIM_SHA256=bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+BLESH_COMMIT=152942758f567e51fd17bdc7b3783d27b3c476aa    # 0.4.0-devel4, sourced by every bash
+SPRITES_COMMIT=5802ff67520be2ff6117a0abc78a08501f6252ad  # printed straight to the terminal
 
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
+# fetch URL SHA256 OUT: download, and keep the file only if its hash matches
+fetch() {
+  run curl -fsSL -o "$3" "$1"
+  [ "$DRY" = 1 ] && return 0
+  if ! printf '%s  %s\n' "$2" "$3" | sha256sum -c --quiet - >/dev/null 2>&1; then
+    rm -f "$3"
+    echo "install.sh: $1 does not match its pinned SHA-256; nothing installed" >&2
+    return 1
+  fi
+}
+
+# git_at URL COMMIT DIR: that one commit of a repository, with its submodules at their pinned commits
+git_at() {
+  run git init -q "$3"
+  run git -C "$3" remote add origin "$1"
+  run git -C "$3" fetch -q --depth 1 origin "$2"
+  run git -C "$3" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  if [ -f "$3/.gitmodules" ]; then run git -C "$3" submodule update -q --init --recursive --depth 1; fi
+}
+
 packages() {
   run sudo apt-get install -y "${APT_PKGS[@]}"
-  command -v wal >/dev/null || run uv tool install pywal16
+  command -v wal >/dev/null || run uv tool install 'pywal16==3.8.15'
 }
 
 link() {
@@ -58,8 +83,12 @@ link() {
 
 build() {
   if ! nvim --version 2>/dev/null | head -1 | grep -q "v$NVIM_VERSION"; then
+    local tgz; tgz="$(mktemp)"
     run mkdir -p "$HOME/.local/opt"
-    run sh -c "curl -fsSL https://github.com/neovim/neovim/releases/download/v$NVIM_VERSION/nvim-linux-x86_64.tar.gz | tar -xz -C \"$HOME/.local/opt\" && rm -rf \"$HOME/.local/opt/nvim-$NVIM_VERSION\" && mv \"$HOME/.local/opt/nvim-linux-x86_64\" \"$HOME/.local/opt/nvim-$NVIM_VERSION\""
+    fetch "https://github.com/neovim/neovim/releases/download/v$NVIM_VERSION/nvim-linux-x86_64.tar.gz" "$NVIM_SHA256" "$tgz"
+    run tar -xzf "$tgz" -C "$HOME/.local/opt"
+    run rm -rf "$HOME/.local/opt/nvim-$NVIM_VERSION" "$tgz"
+    run mv "$HOME/.local/opt/nvim-linux-x86_64" "$HOME/.local/opt/nvim-$NVIM_VERSION"
     run ln -sfn "$HOME/.local/opt/nvim-$NVIM_VERSION/bin/nvim" "$HOME/.local/bin/nvim"
   fi
   run make -C "$DOT/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
@@ -67,30 +96,32 @@ build() {
   run make -C "$DOT/mathwall" install  # ~/.local/bin/mathwall (live wallpaper)
   run make -C "$DOT/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)
   run "$HOME/.local/bin/evry" index
-  command -v sesh >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/joshmedeski/sesh/v2@latest
-  command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@latest
-  command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@latest
-  command -v shellcheck >/dev/null || run uv tool install shellcheck-py
+  # Go checks each module against sum.golang.org, so a pinned version is a pinned build
+  command -v sesh >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/joshmedeski/sesh/v2@v2.35.0
+  command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@v0.4.2
+  command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
+  command -v shellcheck >/dev/null || run uv tool install 'shellcheck-py==0.11.0.1'
   run "$DOT/thorium/vimium.sh"
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
   run cargo build --release --manifest-path "$DOT/hop/Cargo.toml"
   run install -m755 "$DOT/hop/target/release/hop" "$HOME/.local/bin/hop"
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
-  command -v basedpyright-langserver >/dev/null || run uv tool install basedpyright
+  command -v basedpyright-langserver >/dev/null || run uv tool install 'basedpyright==1.40.2'
   [ -x "$HOME/.local/share/nvim/debugpy/bin/python" ] || {
     run uv venv "$HOME/.local/share/nvim/debugpy"
-    run uv pip install --python "$HOME/.local/share/nvim/debugpy/bin/python" debugpy
+    run uv pip install --python "$HOME/.local/share/nvim/debugpy/bin/python" 'debugpy==1.8.22'
   }
   run nvim --headless "+Lazy! restore" +qa
 }
 
 extras() {
   local sprites="$HOME/.local/share/pokemon-colorscripts" art="$HOME/Pictures/wallpapers/mathart" kind
-  [ -d "$sprites" ] || run git clone --depth 1 https://gitlab.com/phoneybadger/pokemon-colorscripts.git "$sprites"
+  [ -d "$sprites" ] || git_at https://gitlab.com/phoneybadger/pokemon-colorscripts.git "$SPRITES_COMMIT" "$sprites"
   if [ ! -f "$HOME/.local/share/blesh/ble.sh" ]; then
     local blesh; blesh="$(mktemp -d)"
-    run git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git "$blesh"
+    run rmdir "$blesh"
+    git_at https://github.com/akinomyoga/ble.sh.git "$BLESH_COMMIT" "$blesh"
     run make -C "$blesh" install PREFIX="$HOME/.local"
     run rm -rf "$blesh"
   fi

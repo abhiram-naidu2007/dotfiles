@@ -5,7 +5,8 @@ STEP=5
 # Held keys speed up: 5 % steps, then 10 % after 4 repeats and 20 % after 10, when the
 # presses come less than 280 ms apart. Values snap to the step, so they stay round.
 accel() {
-    local f="${XDG_RUNTIME_DIR:-/tmp}/osd-repeat-$1" now last n
+    local f="${XDG_RUNTIME_DIR:-$HOME/.cache/run}/osd-repeat-$1" now last n
+    [ -d "${f%/*}" ] || (umask 077; mkdir -p "${f%/*}")
     now=$(date +%s%3N)
     read -r last n < "$f" 2>/dev/null || { last=0; n=0; }
     if [ $((now - last)) -lt 280 ]; then n=$((n + 1)); else n=0; fi

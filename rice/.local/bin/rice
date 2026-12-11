@@ -45,7 +45,8 @@ DOT="$HOME/dotfiles"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/rice"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rice"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-RUN="${XDG_RUNTIME_DIR:-/tmp}"
+RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"   # never /tmp: other users can write there
+[ -d "$RUN" ] || (umask 077; mkdir -p "$RUN")
 PICTURES="$HOME/Pictures/wallpapers"
 WALLS=("$DOT/wallpaper" "$PICTURES")
 SCENE_DIR="$DATA/mathwall/scenes"

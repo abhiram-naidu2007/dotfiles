@@ -353,17 +353,34 @@ impl Index {
         if map.len() < HEADER || &map[..8] != MAGIC {
             return Err(bad("not an evry index (run: evry index)"));
         }
-        let word = |at: usize| u64::from_le_bytes(map[at..at + 8].try_into().unwrap()) as usize;
-        let (n, names_len, built) = (word(8), word(16), word(24) as u64);
-        let o_size = HEADER;
-        let o_parent = o_size + pad8(n * 8);
-        let o_off = o_parent + pad8(n * 4);
-        let o_mtime = o_off + pad8((n + 1) * 4);
-        let o_flags = o_mtime + pad8(n * 4);
-        let o_depth = o_flags + pad8(n);
-        let o_names = o_depth + pad8(n);
-        let o_lower = o_names + pad8(names_len);
-        if n == 0 || map.len() < o_lower + names_len {
+        let word = |at: usize| {
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&map[at..at + 8]);
+            u64::from_le_bytes(b)
+        };
+        let (n, names_len, built) = (word(8), word(16), word(24));
+        // The section sizes come from the file: a damaged header must give an error, not offsets
+        // that wrap around and point outside the map.
+        let layout = || -> Option<[usize; 9]> {
+            let n = usize::try_from(n).ok()?;
+            let names_len = usize::try_from(names_len).ok()?;
+            let sec = |count: usize, each: usize| count.checked_mul(each)?.checked_add(7).map(|v| v & !7);
+            let o_size = HEADER;
+            let o_parent = o_size.checked_add(sec(n, 8)?)?;
+            let o_off = o_parent.checked_add(sec(n, 4)?)?;
+            let o_mtime = o_off.checked_add(sec(n.checked_add(1)?, 4)?)?;
+            let o_flags = o_mtime.checked_add(sec(n, 4)?)?;
+            let o_depth = o_flags.checked_add(sec(n, 1)?)?;
+            let o_names = o_depth.checked_add(sec(n, 1)?)?;
+            let o_lower = o_names.checked_add(sec(names_len, 1)?)?;
+            let end = o_lower.checked_add(names_len)?;
+            Some([n, names_len, o_parent, o_off, o_mtime, o_flags, o_depth, o_names, end])
+        };
+        let Some([n, names_len, o_parent, o_off, o_mtime, o_flags, o_depth, o_names, end]) = layout() else {
+            return Err(bad("index header is damaged (run: evry index)"));
+        };
+        let (o_size, o_lower) = (HEADER, end - names_len);
+        if n == 0 || map.len() < end {
             return Err(bad("index is truncated (run: evry index)"));
         }
         Ok(Index { map, n, built, o_size, o_parent, o_off, o_mtime, o_flags, o_depth, o_names, o_lower, names_len })

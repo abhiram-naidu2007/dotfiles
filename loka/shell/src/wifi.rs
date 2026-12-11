@@ -69,10 +69,104 @@ pub fn scan() {
 
 pub fn connect(ssid: &str, password: Option<&str>) -> bool {
     match password {
-        Some(pw) => nmcli(&["dev", "wifi", "connect", ssid, "password", pw]),
-        None => nmcli(&["connection", "up", "id", ssid]).or_else(|| nmcli(&["dev", "wifi", "connect", ssid])),
+        // never `nmcli ... password PW`: every process can read a command line in /proc
+        Some(pw) => connect_secret(ssid, pw).unwrap_or(false),
+        None => nmcli(&["connection", "up", "id", ssid]).or_else(|| nmcli(&["dev", "wifi", "connect", ssid])).is_some(),
     }
-    .is_some()
+}
+
+/// Key management for an access point from its flags (NM80211ApSecurityFlags), as nmcli picks it.
+fn security(flags: u32, wpa: u32, rsn: u32) -> Option<&'static str> {
+    const PRIVACY: u32 = 0x1;
+    const PSK: u32 = 0x100;
+    const EAP: u32 = 0x200;
+    const SAE: u32 = 0x400;
+    let all = wpa | rsn;
+    if all & PSK != 0 {
+        Some("wpa-psk")
+    } else if all & SAE != 0 {
+        Some("sae")
+    } else if all & EAP != 0 {
+        None // enterprise networks need more than a password
+    } else if flags & PRIVACY != 0 {
+        Some("none") // WEP
+    } else {
+        Some("open")
+    }
+}
+
+/// Connect to a new secured network: the password goes to NetworkManager over D-Bus, like
+/// `nmcli dev wifi connect` does internally. A failed attempt leaves no profile behind.
+fn connect_secret(ssid: &str, pw: &str) -> zbus::Result<bool> {
+    use std::collections::HashMap;
+    use zbus::zvariant::{OwnedObjectPath, Value};
+    const NM: &str = "org.freedesktop.NetworkManager";
+    let conn = zbus::blocking::Connection::system()?;
+    let proxy = |path: &str, iface: &str| -> zbus::Result<zbus::blocking::Proxy<'static>> {
+        zbus::blocking::proxy::Builder::new(&conn)
+            .destination(NM)?
+            .path(path.to_owned())?
+            .interface(iface.to_owned())?
+            .cache_properties(zbus::proxy::CacheProperties::No)
+            .build()
+    };
+    let nm = proxy("/org/freedesktop/NetworkManager", NM)?;
+    let devices: Vec<OwnedObjectPath> = nm.call("GetDevices", &())?;
+    // the strongest access point with this name, on any Wi-Fi device
+    let mut best: Option<(u8, OwnedObjectPath, OwnedObjectPath, &'static str)> = None;
+    for d in devices {
+        if proxy(d.as_str(), "org.freedesktop.NetworkManager.Device")?.get_property::<u32>("DeviceType").unwrap_or(0) != 2 {
+            continue;
+        }
+        let aps: Vec<OwnedObjectPath> = proxy(d.as_str(), "org.freedesktop.NetworkManager.Device.Wireless")?.call("GetAllAccessPoints", &())?;
+        for ap in aps {
+            let a = proxy(ap.as_str(), "org.freedesktop.NetworkManager.AccessPoint")?;
+            if a.get_property::<Vec<u8>>("Ssid").unwrap_or_default() != ssid.as_bytes() {
+                continue;
+            }
+            let flag = |k: &str| a.get_property::<u32>(k).unwrap_or(0);
+            let Some(km) = security(flag("Flags"), flag("WpaFlags"), flag("RsnFlags")) else { continue };
+            let strength: u8 = a.get_property("Strength").unwrap_or(0);
+            if best.as_ref().is_none_or(|b| strength > b.0) {
+                best = Some((strength, d.clone(), ap.clone(), km));
+            }
+        }
+    }
+    let Some((_, dev, ap, km)) = best else { return Ok(false) };
+    let mut s: HashMap<&str, HashMap<&str, Value>> = HashMap::new();
+    s.insert("connection", HashMap::from([("id", Value::from(ssid)), ("type", Value::from("802-11-wireless"))]));
+    s.insert("802-11-wireless", HashMap::from([("ssid", Value::from(ssid.as_bytes().to_vec())), ("mode", Value::from("infrastructure"))]));
+    match km {
+        "open" => {}
+        "none" => {
+            // WEP: 5 or 13 characters, or 10 or 26 hex digits, is a key; anything else a passphrase
+            let hex = pw.chars().all(|c| c.is_ascii_hexdigit());
+            let key = matches!(pw.len(), 5 | 13) || (hex && matches!(pw.len(), 10 | 26));
+            s.insert("802-11-wireless-security", HashMap::from([
+                ("key-mgmt", Value::from("none")),
+                ("wep-key0", Value::from(pw)),
+                ("wep-key-type", Value::from(if key { 1u32 } else { 2u32 })),
+            ]));
+        }
+        km => {
+            s.insert("802-11-wireless-security", HashMap::from([("key-mgmt", Value::from(km)), ("psk", Value::from(pw))]));
+        }
+    }
+    let (profile, active): (OwnedObjectPath, OwnedObjectPath) = nm.call("AddAndActivateConnection", &(s, &dev, &ap))?;
+    let ac = proxy(active.as_str(), "org.freedesktop.NetworkManager.Connection.Active")?;
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let ok = loop {
+        match ac.get_property::<u32>("State") {
+            Ok(2) => break true,           // activated
+            Ok(4) | Err(_) => break false, // deactivated, or already gone
+            _ if std::time::Instant::now() > until => break false,
+            _ => std::thread::sleep(std::time::Duration::from_millis(250)),
+        }
+    };
+    if !ok {
+        let _: zbus::Result<()> = proxy(profile.as_str(), "org.freedesktop.NetworkManager.Settings.Connection")?.call("Delete", &());
+    }
+    Ok(ok)
 }
 
 pub fn disconnect() {
@@ -88,6 +182,26 @@ pub fn forget(ssid: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn security_from_flags() {
+        use super::security;
+        assert_eq!(security(1, 0, 0x188), Some("wpa-psk")); // WPA2 personal
+        assert_eq!(security(1, 0, 0x588), Some("wpa-psk")); // WPA2/WPA3 transition
+        assert_eq!(security(1, 0, 0x488), Some("sae")); // WPA3 only
+        assert_eq!(security(1, 0, 0x288), None); // enterprise
+        assert_eq!(security(1, 0, 0), Some("none")); // WEP
+        assert_eq!(security(0, 0, 0), Some("open"));
+    }
+
+    /// Runs against a mock NetworkManager on a private bus: dbus-run-session -- loka/dev/bus-test.sh
+    #[test]
+    #[ignore]
+    fn connect_secret_over_mock() {
+        assert!(super::connect_secret("Mock Cafe", "hunter2-secret").unwrap());
+        assert!(!super::connect_secret("Mock Fails", "wrong").unwrap());
+        assert!(!super::connect_secret("No Such Net", "x").unwrap());
+    }
+
     use super::*;
 
     #[test]

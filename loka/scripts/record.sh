@@ -1,7 +1,9 @@
 #!/bin/bash
-STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/loka"
+# without a runtime dir, a private folder in ~/.cache, never /tmp (pid files there decide what is killed)
+RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"
+STATE_DIR="$RUN/loka"
 STATE="$STATE_DIR/record.state"
-mkdir -p "$STATE_DIR"
+(umask 077; mkdir -p "$STATE_DIR")
 
 # A recording is a list of segments (SEGS): pause ends the running ffmpeg, resume starts a new one
 # with the same arguments (ARGS), stop joins them. Stopping ffmpeg with SIGSTOP instead would keep
@@ -9,7 +11,7 @@ mkdir -p "$STATE_DIR"
 read_state() {
     PID=""; STARTED=""; PAUSED_AT=""; PAUSED_TOTAL=0; FILE=""; MODULES=""; ARGS=(); SEGS=(); LEGACY=""
     if [ ! -f "$STATE" ]; then
-        local rp="${XDG_RUNTIME_DIR:-/tmp}/rice-rec.pid" rf="${XDG_RUNTIME_DIR:-/tmp}/rice-rec.path"
+        local rp="$RUN/rice-rec.pid" rf="$RUN/rice-rec.path"
         [ -s "$rp" ] || return 1
         PID=$(<"$rp")
         kill -0 "$PID" 2>/dev/null || return 1
@@ -212,7 +214,7 @@ case "$1" in
         unload_modules "$MODULES"
         rm -f "$STATE"
         if [ -n "$LEGACY" ]; then
-            rm -f "${XDG_RUNTIME_DIR:-/tmp}/rice-rec.pid" "${XDG_RUNTIME_DIR:-/tmp}/rice-rec.path"
+            rm -f "$RUN/rice-rec.pid" "$RUN/rice-rec.path"
         else
             join_segments
         fi

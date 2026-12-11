@@ -4,11 +4,27 @@ use std::path::PathBuf;
 
 use crate::services::{Msg, Waker};
 
-pub fn path() -> PathBuf {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-    let display = std::env::var("DISPLAY").unwrap_or_default().replace([':', '.'], "");
-    dir.join(format!("loka-{display}.sock"))
+/// The runtime dir, or without one a private ~/.cache/run (0700), as the scripts use: never /tmp,
+/// where another user could take the socket name first.
+pub fn runtime_dir() -> PathBuf {
+    match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => {
+            let d = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache/run");
+            let _ = std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700).create(&d);
+            d
+        }
+    }
 }
+
+pub fn path() -> PathBuf {
+    let display = std::env::var("DISPLAY").unwrap_or_default().replace([':', '.'], "");
+    runtime_dir().join(format!("loka-{display}.sock"))
+}
+
+/// A command is one short line; a client that sends more, or nothing, is dropped.
+const MAX_LINE: u64 = 64 * 1024;
+const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub fn send(msg: &str) -> std::io::Result<String> {
     let mut s = UnixStream::connect(path())?;
@@ -29,9 +45,12 @@ pub fn serve(w: Waker) -> std::io::Result<()> {
     let listener = UnixListener::bind(&p)?;
     std::thread::Builder::new().name("loka-ipc".into()).stack_size(256 * 1024).spawn(move || {
         for conn in listener.incoming().flatten() {
-            let mut r = BufReader::new(&conn);
+            // a client that connects and stays silent must not stop every later command
+            let _ = conn.set_read_timeout(Some(READ_TIMEOUT));
+            let _ = conn.set_write_timeout(Some(READ_TIMEOUT));
+            let mut r = BufReader::new(std::io::Read::take(&conn, MAX_LINE));
             let mut line = String::new();
-            if r.read_line(&mut line).is_ok() {
+            if r.read_line(&mut line).is_ok() && (line.len() as u64) < MAX_LINE {
                 let l = line.trim().to_owned();
                 if !l.is_empty() {
                     w.send(Msg::Ipc(l));

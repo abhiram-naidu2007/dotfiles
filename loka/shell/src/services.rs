@@ -372,15 +372,40 @@ pub fn set_profile(name: &'static str) {
     });
 }
 
+/// Set the screen brightness. One worker applies the values in order, on one connection, and a
+/// drag that sends many values only applies the newest: the screen ends where the knob stopped.
 pub fn set_brightness(pct: f32) {
-    let _ = std::thread::Builder::new().stack_size(256 * 1024).spawn(move || -> zbus::Result<()> {
-        let Some((dev, max)) = backlight() else { return Ok(()) };
-        let v = ((pct.clamp(0.01, 1.0)) * max as f32).round() as u32;
-        let conn = Connection::system()?;
-        let p = plain(&conn, "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session")?;
-        let _: zbus::Result<()> = p.call("SetBrightness", &("backlight", dev.as_str(), v));
-        Ok(())
+    static TX: std::sync::OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<f32>>> = std::sync::OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<f32>();
+        let _ = std::thread::Builder::new().name("loka-bright".into()).stack_size(256 * 1024).spawn(move || {
+            let mut conn: Option<Connection> = None;
+            while let Ok(mut v) = rx.recv() {
+                while let Ok(newer) = rx.try_recv() {
+                    v = newer;
+                }
+                let Some((dev, max)) = backlight() else { continue };
+                let level = (v.clamp(0.01, 1.0) * max as f32).round() as u32;
+                // one retry on a fresh connection, in case the bus went away
+                for _ in 0..2 {
+                    if conn.is_none() {
+                        conn = Connection::system().ok();
+                    }
+                    let Some(c) = conn.as_ref() else { break };
+                    let r: zbus::Result<()> = plain(c, "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session")
+                        .and_then(|p| p.call("SetBrightness", &("backlight", dev.as_str(), level)));
+                    if r.is_ok() {
+                        break;
+                    }
+                    conn = None;
+                }
+            }
+        });
+        std::sync::Mutex::new(tx)
     });
+    if let Ok(tx) = tx.lock() {
+        let _ = tx.send(pct);
+    }
 }
 
 pub fn backlight() -> Option<(String, u32)> {
@@ -432,4 +457,18 @@ pub fn battery_details(w: Waker) {
         w.send(Msg::BatDetails(det));
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Runs against a mock logind on a private bus: dbus-run-session -- loka/dev/bus-test.sh
+    #[test]
+    #[ignore]
+    fn brightness_over_mock() {
+        for i in 1..=40 {
+            super::set_brightness(i as f32 / 40.0);
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+    }
 }

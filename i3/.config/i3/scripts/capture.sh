@@ -7,8 +7,10 @@
 #   capture.sh menu                       all of the above as tiles
 # Area: drag a rectangle, or click a window to take exactly that window. Esc or right click cancels.
 . "$HOME/.cache/theme/colors.sh" 2>/dev/null
-PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/rice-rec.pid"
-OUTFILE="${XDG_RUNTIME_DIR:-/tmp}/rice-rec.path"
+RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"   # never /tmp: the pid file decides what is stopped
+[ -d "$RUN" ] || (umask 077; mkdir -p "$RUN")
+PIDFILE="$RUN/rice-rec.pid"
+OUTFILE="$RUN/rice-rec.path"
 
 # x y w h of a dragged rectangle or a clicked window. -o: plain X drawing, so the compositor
 # has nothing to blur or animate; the frame is 2 px in the accent colour.
