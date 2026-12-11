@@ -253,6 +253,8 @@ struct Player {
     last: Instant,
     /// The important sound playing now: its priority and when it ends.
     busy: (u8, Instant),
+    /// No reconnect and upload before this (after one that did not help).
+    retry_at: Instant,
 }
 
 impl Player {
@@ -292,12 +294,15 @@ impl Player {
             self.busy = (prio, now + len.mul_f32(0.8));
         }
         let ok = self.conn.as_mut().is_some_and(|(c, _)| c.play(&name).is_ok());
-        if !ok {
-            // the server restarted (and lost the cache): reconnect, upload, retry once
+        if !ok && now >= self.retry_at {
+            // the server restarted (and lost the cache): reconnect, upload, retry once.
+            // It answers "no such entity" also when there is no output at all, so this
+            // happens at most every 30 s, not a full upload for every sound.
             self.conn = None;
             self.ensure();
-            if let Some((c, _)) = self.conn.as_mut() {
-                let _ = c.play(&name);
+            let again = self.conn.as_mut().is_some_and(|(c, _)| c.play(&name).is_ok());
+            if !again {
+                self.retry_at = now + Duration::from_secs(30);
             }
         }
     }
@@ -305,7 +310,7 @@ impl Player {
 
 fn worker(rx: Receiver<Req>) {
     let now = Instant::now();
-    let mut p = Player { conn: None, turn: HashMap::new(), last: now, busy: (0, now) };
+    let mut p = Player { conn: None, turn: HashMap::new(), last: now, busy: (0, now), retry_at: now };
     // samples go up at start, so the first sound is as fast as any other
     p.ensure();
     while let Ok(r) = rx.recv() {

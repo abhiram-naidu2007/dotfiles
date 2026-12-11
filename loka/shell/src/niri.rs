@@ -18,8 +18,6 @@ pub struct Change {
     pub focus: bool,
     /// Windows opened since the last batch: (window id, workspace index, app id, title).
     pub opened: Vec<(u64, i32, String, String)>,
-    /// Screenshots niri saved (Print, Super+Shift+S): their paths.
-    pub shots: Vec<String>,
 }
 
 pub struct Niri {
@@ -212,11 +210,6 @@ impl Niri {
                     w["is_urgent"] = e["urgent"].clone();
                 }
                 c.workspaces = true;
-            }
-            "ScreenshotCaptured" => {
-                if let Some(p) = e["path"].as_str() {
-                    c.shots.push(p.to_owned());
-                }
             }
             "WindowLayoutsChanged" => {
                 for ch in e["changes"].as_array().into_iter().flatten() {

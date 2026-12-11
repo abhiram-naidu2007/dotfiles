@@ -1524,9 +1524,6 @@ pub fn run() -> disp::Result<()> {
                         app.launched(id as i64, ws, class, title, now);
                     }
                 }
-                for p in c.shots {
-                    app.ipc(&format!("shotCopied {p}"), now);
-                }
                 resync |= c.workspaces || c.focus;
             }
             if resync && app.i3.connected() {

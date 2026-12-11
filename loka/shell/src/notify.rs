@@ -41,7 +41,9 @@ impl Server {
         }
         let urgency = hints.get("urgency").and_then(|v| u8::try_from(v).ok()).unwrap_or(1);
         let quiet = hints.get("suppress-sound").and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
-        let named = hints.get("sound-name").and_then(|v| <&str>::try_from(v).ok()).and_then(sound_for);
+        let named = hints.get("sound-name").and_then(|v| <&str>::try_from(v).ok()).and_then(sound_for)
+            // niri announces its own screenshots (Print, Super+Shift+S) without a sound name
+            .or_else(|| (app_name == "niri" && summary.starts_with("Screenshot")).then_some("screenshot"));
         let sound = if quiet { Some("") } else { named };
         let n = Notif {
             id,
