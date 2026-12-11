@@ -931,7 +931,7 @@ impl App {
                         self.isl.show_osd("vol", o.level, o.muted, now);
                         // the level you will hear, like macOS: the tick plays at the new volume
                         if !o.muted {
-                            sound("tick");
+                            crate::sound::play_level(o.level);
                         }
                     }
                 }
