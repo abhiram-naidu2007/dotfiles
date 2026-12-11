@@ -8,7 +8,7 @@ PLUGIN_FLAGS := -DEVRY_ACT_DEFAULT='"$(PREFIX)/lib/evry/act.sh"' -O2 -Wall -Wext
 all: target/release/evry rofi/files.so rofi/calc.so rofi/search.so rofi/mouseup
 
 target/release/evry: src/main.rs Cargo.toml
-	cargo build --release
+	RUSTFLAGS="-C target-cpu=native" cargo build --release
 
 rofi/files.so: rofi/evry.c
 	$(CC) $(PLUGIN_FLAGS) -o $@ $<

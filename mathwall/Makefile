@@ -1,7 +1,7 @@
 # mathwall: live wallpapers.  rice-curtain: the dissolve between two looks of the desktop.
 # Needs libgl-dev, libx11-dev, libxext-dev.
 #   make install   -> ~/.local/bin/mathwall, ~/.local/bin/rice-curtain   (turn it on with: rice live on)
-CFLAGS ?= -O2 -Wall -Wextra
+CFLAGS ?= -O3 -march=native -flto -fstack-protector-strong -Wall -Wextra
 all: mathwall rice-curtain
 mathwall: mathwall.c
 	$(CC) $(CFLAGS) -o $@ $< -lGL -lX11 -lXext -lm

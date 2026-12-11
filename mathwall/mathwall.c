@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -107,6 +108,7 @@ static int nscenes = 7;
 static char scene_dir[512];
 
 static FILE *vpipe;
+static pid_t vpid = -1;
 static Scene *playing;
 static int yuv_ready, vw, vh, vyuv, screen_w = 1920, screen_h = 1080, file_slot = -1;
 static unsigned char *vbuf;
@@ -463,41 +465,82 @@ static GLuint scene_program(Scene *s) {
     return s->prog;
 }
 
+static FILE *spawn_pipe(char *const argv[], pid_t *pid_out) {
+    int pfd[2];
+    if (pipe(pfd) < 0) return NULL;
+    pid_t pid = fork();
+    if (pid < 0) { close(pfd[0]); close(pfd[1]); return NULL; }
+    if (pid == 0) {
+        close(pfd[0]);
+        dup2(pfd[1], STDOUT_FILENO);
+        close(pfd[1]);
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(pfd[1]);
+    if (pid_out) *pid_out = pid;
+    FILE *f = fdopen(pfd[0], "r");
+    if (!f) { close(pfd[0]); waitpid(pid, NULL, 0); if (pid_out) *pid_out = -1; }
+    return f;
+}
+
 static void close_video(void) {
-    if (vpipe) pclose(vpipe);
+    if (vpipe) fclose(vpipe);
     vpipe = NULL;
+    if (vpid > 0) {
+        kill(vpid, SIGTERM);
+        waitpid(vpid, NULL, 0);
+        vpid = -1;
+    }
     playing = NULL;
 }
 
 static int open_video(Scene *s) {
     close_video();
     if (s->kind == VIDEO && playing != s) yuv_ready = 0;
-    char cmd[3072], line[128], full[1200];
+    char line[128], full[1200], vf[256];
     if (s->path[0] == '/') snprintf(full, sizeof full, "%s", s->path);
     else snprintf(full, sizeof full, "%s/%s", scene_dir, s->path);
-    if (strchr(full, '\'')) { fprintf(stderr, "mathwall: a quote in %s\n", full); return 0; }
-    snprintf(cmd, sizeof cmd, "ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 '%s'", full);
-    FILE *p = popen(cmd, "r");
+    char *probe_argv[] = {
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height,r_frame_rate",
+        "-of", "csv=p=0", full, NULL
+    };
+    pid_t ppid = -1;
+    FILE *p = spawn_pipe(probe_argv, &ppid);
     int w = 0, h = 0, num = 0, den = 1;
     if (p) {
         if (fgets(line, sizeof line, p)) sscanf(line, "%d,%d,%d/%d", &w, &h, &num, &den);
-        pclose(p);
+        fclose(p);
     }
+    if (ppid > 0) waitpid(ppid, NULL, 0);
     if (w <= 0 || h <= 0) { fprintf(stderr, "mathwall: cannot read %s\n", s->path); return 0; }
     if (s->kind == VIDEO) {
         if (den > 0 && num > 0) s->fps = (num + den / 2) / den;
         w &= ~1; h &= ~1;
         vyuv = 1;
         if (w != vw || h != vh || !vbuf) { free(vbuf); vbuf = malloc((size_t)w * h * 3 / 2); vw = w; vh = h; }
-        snprintf(cmd, sizeof cmd, "ffmpeg -nostdin -loglevel quiet -threads 1 -filter_threads 1 -flags low_delay -i '%s' -an -vf crop=%d:%d:0:0 -f rawvideo -pix_fmt yuv420p -", full, w, h);
+        snprintf(vf, sizeof vf, "crop=%d:%d:0:0", w, h);
         playing = s;
+        char *ff_argv[] = {
+            "ffmpeg", "-nostdin", "-loglevel", "quiet", "-threads", "1",
+            "-filter_threads", "1", "-flags", "low_delay", "-i", full,
+            "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "yuv420p", "-", NULL
+        };
+        vpipe = spawn_pipe(ff_argv, &vpid);
     } else {
         w = screen_w; h = screen_h;
         vyuv = 0;
         free(vbuf); vbuf = malloc((size_t)w * h * 3); vw = w; vh = h;
-        snprintf(cmd, sizeof cmd, "ffmpeg -nostdin -loglevel quiet -i '%s' -an -vf scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,vflip -frames:v 1 -f rawvideo -pix_fmt rgb24 -", full, w, h, w, h);
+        snprintf(vf, sizeof vf,
+                 "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,vflip",
+                 w, h, w, h);
+        char *ff_argv[] = {
+            "ffmpeg", "-nostdin", "-loglevel", "quiet", "-i", full,
+            "-an", "-vf", vf, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-", NULL
+        };
+        vpipe = spawn_pipe(ff_argv, &vpid);
     }
-    vpipe = popen(cmd, "r");
     return vpipe != NULL;
 }
 

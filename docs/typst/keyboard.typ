@@ -92,20 +92,9 @@
   + #cmd("cd part-of-name") jumps anywhere visited; #cmd("cd -") goes back.
   + One tmux session per project (#cmd("t")), Neovim in one pane, shell in another, #k("Alt+h/l") between them.
   + #k("Super+A S D F G") jump workspaces on the home row; #k("Super+B"), #k("Super+Z"), #k("Super+M") raise apps; #k("Super+Tab") flips workspaces; #k("Super+W") finds any window.
-  + Browser: *Vimium C* (below) so #k("f") clicks links from the keyboard.
   + Anything done twice a day without a key: add it to `keys.tsv` or `i3/config`.
 ]
 
-#card(title: "Browser (Thorium + Vimium C)", tag: "browser", accent: accent)[
-  #kv((
-    ([#k("f") / #k("F")], [Link hints: click / open in new tab]),
-    ([#k("j k") / #k("d u") / #k("gg G")], [Scroll / half-page / top & bottom]),
-    ([#k("J K") / #k("x X") / #k("T")], [Tab prev-next / close-reopen / search tabs]),
-    ([#k("o O") / #k("H L")], [Open URL or bookmark / back & forward]),
-    ([#k("i") / #k("Esc") / #k("?")], [Insert mode / normal mode / all keys]),
-    ([#k("k j l f m c t") / #k("< >") / #k("0-9")], [YouTube video page: keys go to the player]),
-  ))
-]
 ] // end Page 1 columns
 
 #pagebreak()

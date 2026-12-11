@@ -135,11 +135,6 @@ gh	gh issue list / gh issue create	issues
 gh	gh run list / gh run view --log-failed	CI runs / only the failing log lines
 gh	gh release create v1.0 --generate-notes	release with notes from merged PRs
 nvim	Alt+h j k l	move between splits and tmux panes (Ctrl+h j k l still moves between splits)
-browser	Vimium C: f / F	hints on every link: type the letters to click / open in a new tab
-browser	Vimium C: j k / d u / gg G	scroll / half page / top bottom
-browser	Vimium C: J K / x X / T	tab left right / close, reopen tab / search open tabs
-browser	Vimium C: o O / H L / ?	open URL or bookmark (new tab) / back forward / every key
-browser	Vimium C: i / Esc	type into the page without triggering keys / back to normal
 git	gsync	fetch, then rebase this branch on its remote
 git	gfixup / gria	pick a recent commit: make a fixup for it / rebase from it, fixups squashed in
 git	gamend	put staged changes into the last commit, same message

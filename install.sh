@@ -102,7 +102,6 @@ build() {
   command -v flow >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/programmersd21/flow/cmd/flow@v0.4.2
   command -v gitleaks >/dev/null || run env GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
   command -v shellcheck >/dev/null || run uv tool install 'shellcheck-py==0.11.0.1'
-  run "$DOT/thorium/vimium.sh"
   run cargo build --release --manifest-path "$DOT/loka/shell/Cargo.toml"
   run install -m755 "$DOT/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
   run cargo build --release --manifest-path "$DOT/hop/Cargo.toml"

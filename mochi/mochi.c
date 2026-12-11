@@ -51,8 +51,9 @@ static int ignore_x_errors(Display *d, XErrorEvent *e) { (void)d; (void)e; retur
 
 static unsigned long palette_lookup(const char *key, const char *fallback) {
     char path[512], line[256], hex[16] = "";
-    snprintf(path, sizeof path, "%s/.cache/theme/colors.sh", getenv("HOME"));
-    FILE *f = fopen(path, "r");
+    const char *home = getenv("HOME");
+    snprintf(path, sizeof path, "%s/.cache/theme/colors.sh", home ? home : "");
+    FILE *f = home && *home ? fopen(path, "r") : NULL;   /* no HOME: the fallback, never a file elsewhere */
     if (f) {
         size_t n = strlen(key);
         while (fgets(line, sizeof line, f)) {
@@ -63,7 +64,7 @@ static unsigned long palette_lookup(const char *key, const char *fallback) {
         }
         fclose(f);
     }
-    if (strlen(hex) != 6) strcpy(hex, fallback);
+    if (strlen(hex) != 6) snprintf(hex, sizeof hex, "%s", fallback);
     XColor c;
     char spec[16];
     snprintf(spec, sizeof spec, "#%s", hex);
