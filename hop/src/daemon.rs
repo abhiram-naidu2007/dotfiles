@@ -32,9 +32,13 @@ fn fixed(v: i32) -> f32 {
     v as f32 / 65536.0
 }
 
+/// Where the workspace pictures live: the runtime dir (memory only, private to the user).
+/// Without one, a private folder in ~/.cache, never /tmp: the pictures show what is on screen.
 pub fn spaces_dir() -> PathBuf {
-    let run = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/tmp/hop-{}", std::process::id()));
-    PathBuf::from(run).join("hop/spaces")
+    match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
+        Some(run) => PathBuf::from(run).join("hop/spaces"),
+        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache/hop/spaces"),
+    }
 }
 
 /// Save a thumbnail of every workspace on screen now.
@@ -43,7 +47,7 @@ pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3)
     let wss = i3.ask(i3::GET_WORKSPACES, "")?;
     let Some((tw, th, rgba)) = grab_screen(conn, root, w, h, SCALE) else { return Ok(()) };
     let dir = spaces_dir();
-    std::fs::create_dir_all(&dir)?;
+    std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700).create(&dir)?;
     for ws in wss.as_array().into_iter().flatten().filter(|w| w["visible"].as_bool() == Some(true)) {
         let r = i3::rect(&ws["rect"]);
         let (x0, y0) = (r.x.max(0) as usize / SCALE, r.y.max(0) as usize / SCALE);

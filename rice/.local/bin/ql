@@ -29,7 +29,9 @@ from pathlib import Path
 
 HOME = Path.home()
 CACHE = HOME / ".cache/ql"
-RUN = Path(os.environ.get("XDG_RUNTIME_DIR", tempfile.gettempdir())) / "ql"
+# never a shared folder like /tmp: the pid file there decides what a second ql kills
+RUN = Path(os.environ["XDG_RUNTIME_DIR"]) / "ql" if os.environ.get("XDG_RUNTIME_DIR") else CACHE / "run"
+KEEP = 300   # previews kept in ~/.cache/ql
 PALETTE = HOME / ".cache/theme/palette.json"
 FONT = HOME / ".local/share/fonts/JetBrainsMonoNLNerdFontMono-Bold.ttf"
 TEXT_LIMIT = 400 * 1024
@@ -270,6 +272,16 @@ toggle_fullscreen f
 """
 
 
+def prune():
+    """Keep the newest KEEP previews; older ones are drawn again if asked for."""
+    try:
+        files = sorted((f for f in CACHE.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
+    except OSError:
+        return
+    for f in files[KEEP:]:
+        f.unlink(missing_ok=True)
+
+
 def close_open():
     """Close a preview that is already up. True if there was one."""
     pid_file = RUN / "pid"
@@ -306,7 +318,9 @@ def main():
         return 1
     path = path.resolve()
     kind = kind_of(path)
-    CACHE.mkdir(parents=True, exist_ok=True)
+    CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
+    prune()
     out = key(path, kind)
     pics = DRAW[kind](path, out)
     # feh reads its keys from $XDG_CONFIG_HOME/feh/keys: give it ours, leave the user's feh alone
@@ -314,20 +328,21 @@ def main():
     (conf / "feh").mkdir(parents=True, exist_ok=True)
     (conf / "feh" / "keys").write_text(FEH_KEYS)
     bg = palette()[0]
-    title = f"{path.name}  ·  {kind}" + (f"  ·  {len(pics)} pages" if len(pics) > 1 else "")
-    env = dict(os.environ, XDG_CONFIG_HOME=str(conf))
-    q = lambda s: "'" + s.replace("'", "'\\''") + "'"  # noqa: E731
+    # feh rewrites %f, %s ... in titles and actions with the raw file name, so no name goes into
+    # them: the actions read the path from QL_TARGET, and a % in the title is doubled
+    title = f"{path.name}  ·  {kind}".replace("%", "%%") + (f"  ·  {len(pics)} pages" if len(pics) > 1 else "")
+    env = dict(os.environ, XDG_CONFIG_HOME=str(conf), QL_TARGET=str(path))
     sw, sh = 1920, 1080
     geo = run("xdotool", "getdisplaygeometry").stdout.split()
     if len(geo) == 2 and all(g.isdigit() for g in geo):
         sw, sh = int(geo[0]), int(geo[1])
-    opener = f"evry open {q(str(path))} || xdg-open {q(str(path))}" if shutil.which("evry") else f"xdg-open {q(str(path))}"
+    opener = 'evry open "$QL_TARGET" || xdg-open "$QL_TARGET"' if shutil.which("evry") else 'xdg-open "$QL_TARGET"'
     p = subprocess.Popen(
         ["feh", "--class", "ql", "--title", title, "--scale-down", "--image-bg", bg, "--no-menus", "--quiet",
          "--geometry", f"{int(sw * 0.62)}x{int(sh * 0.72)}",
          # Enter: open it for real and put the preview away, as on a Mac
-         "--action", f";(setsid -f sh -c {q(opener)} >/dev/null 2>&1 &); kill $PPID",
-         "--action1", f";printf %s {q(str(path))} | xclip -selection clipboard; notify-send -t 1200 -a ql 'path copied'",
+         "--action", f";(setsid -f sh -c '{opener}' >/dev/null 2>&1 &); kill $PPID",
+         "--action1", ";printf %%s \"$QL_TARGET\" | xclip -selection clipboard; notify-send -t 1200 -a ql 'path copied'",
          *pics], env=env, start_new_session=True)
     (RUN / "pid").write_text(str(p.pid))
     p.wait()
