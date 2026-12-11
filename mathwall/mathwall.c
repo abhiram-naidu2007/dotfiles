@@ -94,15 +94,16 @@ typedef struct {
     char path[600]; float scale; int own;    // shader files: draw size relative to the screen, own colours
     GLuint prog; int tried;
     int fps;                                 // shader files: their own frame rate (0 = the default)
+    int feedback, substeps;                  // two-pass GL_RGBA16F ping-pong simulation
 } Scene;
 static Scene scenes[64] = {
-    {"aizawa", ORBIT, aizawa, 0.012, {0.1, 0, 0}, "", 1, 0, 0, 0, 0},
-    {"lorenz", ORBIT, lorenz, 0.006, {1, 1, 1}, "", 1, 0, 0, 0, 0},
-    {"thomas", ORBIT, thomas, 0.06, {1.1, 1.1, -0.01}, "", 1, 0, 0, 0, 0},
-    {"halvorsen", ORBIT, halvorsen, 0.006, {-5, 0, 0}, "", 1, 0, 0, 0, 0},
-    {"dadras", ORBIT, dadras, 0.008, {1.1, 2.1, -2}, "", 1, 0, 0, 0, 0},
-    {"harmonograph", CURVE, NULL, 0, {0, 0, 0}, "", 1, 0, 0, 0, 0},
-    {"phyllotaxis", DOTS, NULL, 0, {0, 0, 0}, "", 1, 0, 0, 0, 0},
+    {"aizawa", ORBIT, aizawa, 0.012, {0.1, 0, 0}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"lorenz", ORBIT, lorenz, 0.006, {1, 1, 1}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"thomas", ORBIT, thomas, 0.06, {1.1, 1.1, -0.01}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"halvorsen", ORBIT, halvorsen, 0.006, {-5, 0, 0}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"dadras", ORBIT, dadras, 0.008, {1.1, 2.1, -2}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"harmonograph", CURVE, NULL, 0, {0, 0, 0}, "", 1, 0, 0, 0, 0, 0, 0},
+    {"phyllotaxis", DOTS, NULL, 0, {0, 0, 0}, "", 1, 0, 0, 0, 0, 0, 0},
 };
 static int nscenes = 7;
 static char scene_dir[512];
@@ -183,6 +184,10 @@ static void find_scene_files(void) {
             if ((p = strstr(text, "// scale "))) s->scale = strtof(p + 9, NULL);
             if (strstr(text, "// own-colours")) s->own = 1;
             if ((p = strstr(text, "// fps "))) s->fps = atoi(p + 7);
+            if (strstr(text, "// feedback")) s->feedback = 1;
+            if ((p = strstr(text, "// substeps "))) s->substeps = atoi(p + 12);
+            if (s->substeps < 1) s->substeps = 1;
+            if (s->substeps > 16) s->substeps = 16;
             if (s->scale < 0.25f || s->scale > 1) s->scale = 1;
             free(text);
         }
@@ -317,7 +322,7 @@ static const char *POINT_VS =
     "void main() {\n"
     "  gl_Position = u_mvp * vec4(a_pos.xyz, 1.0);\n"
     "  // six pulses run along the figure, the way the system itself moves\n"
-    "  float pulse = pow(0.5 + 0.5 * cos(6.2831853 * (a_pos.w * 6.0 - u_time * 0.035)), 14.0);\n"
+    "  float pulse = pow(0.5 + 0.5 * cos(6.2831853 * (a_pos.w * 6.0 - u_time * 0.10)), 12.0);\n"
     "  vec3 c = mix(u_a, u_b, a_tint);\n"
     "  if (u_light > 0.5) c = vec3(1.0) - c;            // ink: what it removes from the paper\n"
     "  float near = clamp(1.6 - gl_Position.w * 0.3, 0.5, 1.4);\n"
@@ -458,9 +463,16 @@ static GLuint scene_program(Scene *s) {
     s->tried = 1;
     char *head = slurp(scene_dir, "_common.glsl"), *body = slurp(scene_dir, s->path), *tail = slurp(scene_dir, "_main.glsl");
     if (head && body && tail) {
-        size_t n = strlen(head) + strlen(body) + strlen(tail) + 32;
+        const char *pre = s->feedback ? "#define MATHWALL_FEEDBACK 1\n" : "";
+        size_t n = strlen(pre) + strlen(head) + strlen(body) + strlen(tail) + 32;
         char *src = malloc(n);
-        snprintf(src, n, "%s\n#line 1\n%s\n%s", head, body, tail);      // errors are reported with the file's own line numbers
+        const char *ver_end = strchr(head, '\n');
+        if (s->feedback && ver_end) {
+            size_t vlen = (size_t)(ver_end - head + 1);
+            snprintf(src, n, "%.*s%s%s\n#line 1\n%s\n%s", (int)vlen, head, pre, ver_end + 1, body, tail);
+        } else {
+            snprintf(src, n, "%s\n#line 1\n%s\n%s", head, body, tail);      // errors are reported with the file's own line numbers
+        }
         s->prog = program(SCREEN_VS, src, s->path);
         free(src);
     } else fprintf(stderr, "mathwall: %s: missing _common.glsl, _main.glsl or the scene itself in %s\n", s->name, scene_dir);
@@ -800,7 +812,7 @@ int main(int argc, char **argv) {
     int changing = 0;
 #define START_CHANGE() do { changing = 1; } while (0)
     if (!points || !tone || !show || !trans || !yuv) return 1;
-    GLuint vao, vbo, empty_vao, fbo, sum, art_fbo, art_tex, final_fbo, frames_tex[2], shot_fbo = 0, shot_tex = 0;
+    GLuint vao, vbo, empty_vao, fbo, sum, art_fbo, art_tex, sim_fbo[2], sim_tex[2], final_fbo, frames_tex[2], shot_fbo = 0, shot_tex = 0;
     verts = malloc(sizeof(float) * 5 * POINTS);
     glGenVertexArrays(1, &vao); glBindVertexArray(vao);
     glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -824,6 +836,19 @@ int main(int argc, char **argv) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindFramebuffer(GL_FRAMEBUFFER, art_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, art_tex, 0);
+    // sim: half-res ping-pong half-float buffers for stateful PDE / feedback shaders
+    int sim_w = W / 2 > 0 ? W / 2 : 1, sim_h = H / 2 > 0 ? H / 2 : 1;
+    glGenFramebuffers(2, sim_fbo); glGenTextures(2, sim_tex);
+    for (int i = 0; i < 2; i++) {
+        glBindTexture(GL_TEXTURE_2D, sim_tex[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, sim_w, sim_h, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_tex[i], 0);
+    }
     // final: every scene ends up here.  kept: the frame that was on screen at the last change of
     // scene, picture or palette; the new one is cross-faded in from it.
     glGenFramebuffers(1, &final_fbo); glGenTextures(2, frames_tex);
@@ -882,6 +907,8 @@ int main(int argc, char **argv) {
     if (!offscreen && !passing) remember_pid();
     double last = now_seconds(), checked = 0, scene_age = 0, bench_start = 0;
     int moving = 1, redraw = 1, pending = scene, art_w = 0, art_h = 0, frames = 0, shown_once = 0, trans_frames = 0;
+    int ping = 0, sim_frame = 0;
+    float mx = 0.0f, my = 0.0f, mvx = 0.0f, mvy = 0.0f;
     double video_at = 0, trans_worst = 0, trans_last = 0;
     const char *stats = getenv("MATHWALL_STATS");
     scene = -1;
@@ -913,6 +940,15 @@ int main(int argc, char **argv) {
                     glBindTexture(GL_TEXTURE_2D, art_tex);
                     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
                 }
+                if (scenes[scene].feedback) {
+                    sim_frame = 0;
+                    ping = 0;
+                    for (int i = 0; i < 2; i++) {
+                        glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo[i]);
+                        glClearColor(0, 0, 0, 0);
+                        glClear(GL_COLOR_BUFFER_BIT);
+                    }
+                }
             }
             fade_dir = 1;
         }
@@ -930,6 +966,11 @@ int main(int argc, char **argv) {
                 for (int i = 0; i < 2; i++) {
                     glBindTexture(GL_TEXTURE_2D, frames_tex[i]);
                     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+                }
+                sim_w = W / 2 > 0 ? W / 2 : 1; sim_h = H / 2 > 0 ? H / 2 : 1;
+                for (int i = 0; i < 2; i++) {
+                    glBindTexture(GL_TEXTURE_2D, sim_tex[i]);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, sim_w, sim_h, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
                 }
                 art_w = art_h = 0; pending = scene; fade = 0;               // rebuild the scene's own buffer
                 redraw = 1;
@@ -966,7 +1007,21 @@ int main(int argc, char **argv) {
         }
         if (dt > 0.25) dt = 0.25;
         if (bench) dt = 1.0 / 30;
-        if (moving) { clock += dt; scene_age += dt; }
+        if (moving) {
+            clock += dt; scene_age += dt;
+            if (!offscreen) {
+                Window rr, cr; int rx = 0, ry = 0, wx = 0, wy = 0; unsigned int mask = 0;
+                if (XQueryPointer(dpy, root, &rr, &cr, &rx, &ry, &wx, &wy, &mask)) {
+                    float tx = (rx * 2.0f - W) / (float)H;
+                    float ty = ((H - ry) * 2.0f - H) / (float)H;
+                    float alpha = (float)(dt * 7.0); if (alpha > 0.35f) alpha = 0.35f;
+                    mvx = mvx * 0.85f + (tx - mx) * 0.45f;
+                    mvy = mvy * 0.85f + (ty - my) * 0.45f;
+                    mx += (tx - mx) * alpha;
+                    my += (ty - my) * alpha;
+                }
+            }
+        }
         if (!offscreen) fade += fade_dir * dt / (changing ? TRANS_TIMES[world_style] : FADE_SECONDS);
         if (fade > 1) fade = 1;
         if (fade < 0) fade = 0;
@@ -1000,15 +1055,39 @@ int main(int argc, char **argv) {
             glBindVertexArray(empty_vao);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } else if (s->kind == SHADER) {
-            glBindFramebuffer(GL_FRAMEBUFFER, art_fbo);
-            glViewport(0, 0, art_w, art_h);
             glDisable(GL_BLEND);
             glUseProgram(s->prog);
             glUniform1f(glGetUniformLocation(s->prog, "u_time"), (float)clock);
             glUniform2f(glGetUniformLocation(s->prog, "u_res"), (float)art_w, (float)art_h);
             glUniform1f(glGetUniformLocation(s->prog, "u_light"), (float)light_mood);
+            glUniform4f(glGetUniformLocation(s->prog, "u_mouse"), mx, my, mvx, mvy);
+            glUniform1i(glGetUniformLocation(s->prog, "u_prev"), 1);
             for (int c = 0; c < NCOL; c++) glUniform3fv(glGetUniformLocation(s->prog, COLOUR_UNIFORMS[c]), 1, srgb[c]);
             glBindVertexArray(empty_vao);
+
+            if (s->feedback && (moving || sim_frame == 0)) {
+                int steps = snapshot && sim_frame == 0 ? 480 : (s->substeps > 0 ? s->substeps : 1);
+                glViewport(0, 0, sim_w, sim_h);
+                glUniform1i(glGetUniformLocation(s->prog, "u_pass"), 0);
+                GLint loc_frame = glGetUniformLocation(s->prog, "u_frame");
+                for (int st = 0; st < steps; st++) {
+                    glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo[ping]);
+                    glActiveTexture(GL_TEXTURE1);
+                    glBindTexture(GL_TEXTURE_2D, sim_tex[1 - ping]);
+                    glUniform1i(loc_frame, sim_frame++);
+                    glDrawArrays(GL_TRIANGLES, 0, 3);
+                    ping ^= 1;
+                }
+            }
+            if (s->feedback) {
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, sim_tex[1 - ping]);
+                glUniform1i(glGetUniformLocation(s->prog, "u_frame"), sim_frame);
+            }
+            glActiveTexture(GL_TEXTURE0);
+            glBindFramebuffer(GL_FRAMEBUFFER, art_fbo);
+            glViewport(0, 0, art_w, art_h);
+            glUniform1i(glGetUniformLocation(s->prog, "u_pass"), 1);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             glBindFramebuffer(GL_FRAMEBUFFER, final_fbo);
@@ -1020,11 +1099,10 @@ int main(int argc, char **argv) {
             glUniform1f(glGetUniformLocation(show, "u_fade"), 1.0f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } else {
-            // camera: orbits turn once in about three minutes with a gentle nod; flat figures
-            // face the viewer and only sway (the seed head also spins in its own plane)
-            float turn = (float)(clock * 0.035), nod = 0.35f + 0.18f * sinf((float)clock * 0.021f), spin = 0;
-            if (s->kind == CURVE) { turn = 0.14f * sinf((float)clock * 0.05f); nod = 0.10f * sinf((float)clock * 0.037f); }
-            if (s->kind == DOTS) { turn = 0.22f * sinf((float)clock * 0.04f); nod = 0.42f + 0.10f * sinf((float)clock * 0.03f); spin = (float)(clock * 0.02); }
+            // camera: orbits turn gently with cursor parallax; flat figures sway toward the pointer
+            float turn = (float)(clock * 0.055) + mx * 0.16f, nod = 0.35f + 0.18f * sinf((float)clock * 0.031f) + my * 0.14f, spin = 0;
+            if (s->kind == CURVE) { turn = 0.16f * sinf((float)clock * 0.06f) + mx * 0.14f; nod = 0.12f * sinf((float)clock * 0.045f) + my * 0.12f; }
+            if (s->kind == DOTS) { turn = 0.24f * sinf((float)clock * 0.05f) + mx * 0.15f; nod = 0.42f + 0.10f * sinf((float)clock * 0.035f) + my * 0.12f; spin = (float)(clock * 0.03); }
             float aspect = (float)W / H, fl = 1.0f / tanf(0.34f), n = 0.1f, f = 10.0f;
             float proj[16] = {fl / aspect, 0, 0, 0, 0, fl, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0};
             float back[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -3.1f, 1};

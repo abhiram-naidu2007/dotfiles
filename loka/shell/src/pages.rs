@@ -590,7 +590,7 @@ fn clipboard(ui: &mut Ui, m: &Model) {
                 _ => "\u{f0192}",
             };
             let row_y = ui.y;
-            ui.row(glyph, text, "", "         ", false, Act::ClipCopy(id));
+            ui.row(glyph, text, "", "             ", false, Act::ClipCopy(id));
             if let Kind::Colour(c) = kind {
                 // a swatch of the colour where the icon would be
                 let rgb = crate::canvas::Rgba::new(((c >> 16) & 255) as f32 / 255.0, ((c >> 8) & 255) as f32 / 255.0, (c & 255) as f32 / 255.0, 1.0);
@@ -600,6 +600,11 @@ fn clipboard(ui: &mut Ui, m: &Model) {
             }
         }
         let rh = ui.y - start - 2.0;
+        if image.is_none() {
+            ui.hit(IRect::new((x + w - 96.0) as i32, (start + rh / 2.0 - 14.0) as i32, 28, 28), Act::ClipPlumb(id));
+            let c = ui.hv(th.on, th.muted.alpha(0.65));
+            ui.glyph_center("\u{f0054}", 12.0, x + w - 82.0, start + rh / 2.0, c);
+        }
         ui.hit(IRect::new((x + w - 66.0) as i32, (start + rh / 2.0 - 14.0) as i32, 28, 28), Act::ClipPin(id));
         let c = if pinned { th.on } else { ui.hv(th.fg, th.muted.alpha(0.6)) };
         ui.glyph_center(if pinned { "\u{f0403}" } else { "\u{f0931}" }, 12.0, x + w - 52.0, start + rh / 2.0, c);

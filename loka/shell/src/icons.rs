@@ -61,6 +61,7 @@ fn build_index() -> HashMap<String, String> {
             }
         }
     }
+    map.shrink_to_fit();
     map
 }
 

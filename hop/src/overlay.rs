@@ -320,12 +320,20 @@ impl Overlay {
     }
 }
 
-/// The whole screen as straight RGBA, `scale` times smaller (box filter), or None on failure.
-pub fn grab_screen(conn: &RustConnection, root: Window, w: u16, h: u16, scale: usize) -> Option<(usize, usize, Vec<u8>)> {
+#[derive(Default)]
+pub struct GrabScratch {
+    out: Vec<u32>,
+    pub rgba: Vec<u8>,
+}
+
+/// Read the screen into `buf` at `scale` times smaller in small row strips (<= 32 rows)
+/// so X11 replies stay small (~250 KB instead of ~8 MB) and glibc never holds huge arenas.
+pub fn grab_screen_into(conn: &RustConnection, root: Window, w: u16, h: u16, scale: usize, buf: &mut GrabScratch) -> Option<(usize, usize)> {
     let max = conn.maximum_request_bytes();
-    let rows = ((max.saturating_sub(64)) / (w as usize * 4)).clamp(1, h as usize);
+    let rows = ((max.saturating_sub(64)) / (w as usize * 4)).clamp(1, 32).min(h as usize);
     let (ow, oh) = (w as usize / scale, h as usize / scale);
-    let mut out = vec![0u32; ow * oh * 3];
+    buf.out.clear();
+    buf.out.resize(ow * oh * 3, 0);
     let mut y0 = 0usize;
     while y0 < h as usize {
         let n = rows.min(h as usize - y0);
@@ -341,18 +349,26 @@ pub fn grab_screen(conn: &RustConnection, root: Window, w: u16, h: u16, scale: u
                 let o = (oy * ow + ox) * 3;
                 for k in 0..scale {
                     let p = &row[(ox * scale + k) * 4..];
-                    out[o] += p[2] as u32;
-                    out[o + 1] += p[1] as u32;
-                    out[o + 2] += p[0] as u32;
+                    buf.out[o] += p[2] as u32;
+                    buf.out[o + 1] += p[1] as u32;
+                    buf.out[o + 2] += p[0] as u32;
                 }
             }
         }
         y0 += n;
     }
     let div = (scale * scale) as u32;
-    let mut rgba = Vec::with_capacity(ow * oh * 4);
-    for px in out.as_chunks::<3>().0 {
-        rgba.extend_from_slice(&[(px[0] / div) as u8, (px[1] / div) as u8, (px[2] / div) as u8, 255]);
+    buf.rgba.clear();
+    buf.rgba.reserve(ow * oh * 4);
+    for px in buf.out.as_chunks::<3>().0 {
+        buf.rgba.extend_from_slice(&[(px[0] / div) as u8, (px[1] / div) as u8, (px[2] / div) as u8, 255]);
     }
-    Some((ow, oh, rgba))
+    Some((ow, oh))
+}
+
+/// The whole screen as straight RGBA, `scale` times smaller (box filter), or None on failure.
+pub fn grab_screen(conn: &RustConnection, root: Window, w: u16, h: u16, scale: usize) -> Option<(usize, usize, Vec<u8>)> {
+    let mut buf = GrabScratch::default();
+    let (ow, oh) = grab_screen_into(conn, root, w, h, scale, &mut buf)?;
+    Some((ow, oh, buf.rgba))
 }

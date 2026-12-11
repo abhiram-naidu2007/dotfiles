@@ -32,6 +32,7 @@ pub enum Act {
     MuteStream(u32),
     Slider(Slider),
     ClipCopy(u32),
+    ClipPlumb(u32),
     ClipDelete(u32),
     ClipClear,
     NotifDismiss(u32),

@@ -111,7 +111,7 @@ def t_tile(d):
     d.key("super+Return")
     w = d.until(lambda: len(d.windows()) == 2 and d.windows(), "second terminal")
     rects = sorted((n["rect"] for n in w), key=lambda r: r["x"])
-    if rects[0]["x"] != 0 or rects[0]["y"] != 40 or rects[0]["x"] + rects[0]["width"] != rects[1]["x"] or rects[1]["x"] + rects[1]["width"] != 1920:
+    if rects[0]["x"] != 0 or rects[0]["y"] != 28 or rects[0]["x"] + rects[0]["width"] != rects[1]["x"] or rects[1]["x"] + rects[1]["width"] != 1920:
         raise AssertionError("unexpected tiling: " + str([(r["x"], r["y"], r["width"], r["height"]) for r in rects]))
 
 

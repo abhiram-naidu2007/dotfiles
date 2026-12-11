@@ -121,20 +121,39 @@ def world_hues(name):
 
 
 def wallpaper_hues(wallpaper):
-    """(hue of the shadows, accent hue, second accent hue) from pywal's palette."""
-    subprocess.run(["wal", "-i", wallpaper, "-n", "-s", "-t", "-e", "-q"], check=True)
-    d = json.loads(WAL_JSON.read_text())
-    tones = [to_oklch(rgb(d["colors"][f"color{i}"])) for i in range(1, 7)]
-    dark = [to_oklch(rgb(d["special"]["background"])), to_oklch(rgb(d["colors"]["color8"]))]
-    base_h = max(dark, key=lambda t: t[1])[2]
-    # Accents: most colourful wallpaper tone, then the most colourful one with
-    # a clearly different hue (or a split-complement when there is none).
-    # Olive (yellow-green) turns muddy as a pastel UI colour: rank it lower.
-    score = lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1)
-    tones.sort(key=score, reverse=True)
-    acc_h = tones[0][2]
-    far = [t for t in tones if hue_dist(t[2], acc_h) > 70 and t[1] > 0.04]
-    return base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360
+    """(hue of the shadows, accent hue, second accent hue) extracted natively in OKLCH."""
+    try:
+        from PIL import Image
+        with Image.open(wallpaper) as im:
+            q = im.convert("RGB").resize((96, 96), Image.Resampling.BILINEAR).quantize(colors=16, method=Image.Quantize.FASTOCTREE)
+            pal = q.getpalette() or []
+            counts = q.getcolors() or []
+        tones = []
+        for count, idx in counts:
+            r, g, b = pal[idx * 3 : idx * 3 + 3]
+            tones.append((to_oklch((r / 255, g / 255, b / 255)), count))
+        dark = [t for t, _ in tones if t[0] < 0.42] or [min((t for t, _ in tones), key=lambda t: t[0])]
+        base_h = max(dark, key=lambda t: t[1])[2]
+        # Rank accents by chroma (with mild frequency weight) and penalize muddy olive (95..135 deg)
+        ranked = sorted(
+            (t for t, _ in tones if t[1] > 0.02),
+            key=lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1.0),
+            reverse=True,
+        ) or [t for t, _ in tones]
+        acc_h = ranked[0][2]
+        far = [t for t in ranked if hue_dist(t[2], acc_h) > 70 and t[1] > 0.04]
+        return base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360
+    except ImportError:
+        subprocess.run(["wal", "-i", wallpaper, "-n", "-s", "-t", "-e", "-q"], check=True)
+        d = json.loads(WAL_JSON.read_text())
+        tones = [to_oklch(rgb(d["colors"][f"color{i}"])) for i in range(1, 7)]
+        dark = [to_oklch(rgb(d["special"]["background"])), to_oklch(rgb(d["colors"]["color8"]))]
+        base_h = max(dark, key=lambda t: t[1])[2]
+        score = lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1)
+        tones.sort(key=score, reverse=True)
+        acc_h = tones[0][2]
+        far = [t for t in tones if hue_dist(t[2], acc_h) > 70 and t[1] > 0.04]
+        return base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360
 
 
 def palette(wallpaper, mode="night", world=None):

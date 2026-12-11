@@ -29,7 +29,7 @@ class Nvim:
         sh("tmux", "-L", SOCK_NAME, "kill-server")
 
     def expr(self, e):
-        r = sh("nvim", "--server", self.sock, "--remote-expr", e, env=self.env)
+        r = sh("nvim", "--headless", "--server", self.sock, "--remote-expr", e, env=self.env)
         return r.stdout.rstrip("\n") if r.returncode == 0 else None
 
     def lua(self, code):

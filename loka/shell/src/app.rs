@@ -11,6 +11,7 @@ use crate::wm::Wm;
 use crate::{audio, bar, clip, i3, icons, ipc, island, model, mpris, notify, services, stats, text, theme, watch, wifi, x11};
 
 const FRAME: Duration = Duration::from_micros(6944);
+const FRAME_BATT: Duration = Duration::from_micros(16667);
 const STATS_EVERY: Duration = Duration::from_secs(3);
 
 const WORLDS: [&str; 7] = ["meridian", "sakuga", "sumi", "katha", "toon", "fluent", "verse"];
@@ -386,6 +387,7 @@ impl App {
             if !self.disp.is_wayland() {
                 spawn(&["xset", "s", "off", "-dpms"]);
             }
+            self.disp.set_inhibit(self.bar_s.id, true);
         } else if !on {
             if let Some(mut c) = self.coffee.take() {
                 let _ = c.kill();
@@ -394,6 +396,7 @@ impl App {
             if !self.disp.is_wayland() {
                 spawn(&IDLE);
             }
+            self.disp.set_inhibit(self.bar_s.id, false);
         }
         self.m.coffee = self.coffee.is_some();
     }
@@ -507,6 +510,13 @@ impl App {
                     }
                 } else {
                     std::thread::spawn(move || clip::copy(id));
+                }
+                self.isl.close(now);
+            }
+            Act::ClipPlumb(id) => {
+                if let Some(item) = self.m.clip.iter().find(|i| i.id == id) {
+                    let bin = home().join(".local/bin/plumb").to_string_lossy().into_owned();
+                    spawn(&[&bin, &item.text]);
                 }
                 self.isl.close(now);
             }
@@ -1245,6 +1255,10 @@ impl App {
                 self.pointer = self.disp.grab_pointer(&self.isl_s);
             }
         } else {
+            if !self.m.clip_thumbs.is_empty() {
+                self.m.clip_thumbs.clear();
+                self.m.clip_thumbs.shrink_to_fit();
+            }
             if self.grabbed {
                 self.disp.ungrab_keyboard();
                 self.grabbed = false;
@@ -1379,8 +1393,9 @@ pub fn run() -> disp::Result<()> {
             && now >= at && app.i3.connect() {
                 app.sync_i3(now);
             }
+        let frame = if app.m.battery.as_ref().is_some_and(|b| b.present && !b.plugged) { FRAME_BATT } else { FRAME };
         let menu_dirty = app.menu.as_ref().map(|m| m.2).unwrap_or(false);
-        if (menu_dirty || app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now)) && now.duration_since(app.last_frame) >= FRAME {
+        if (menu_dirty || app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now)) && now.duration_since(app.last_frame) >= frame {
             app.frame(now)?;
         }
 
@@ -1393,7 +1408,7 @@ pub fn run() -> disp::Result<()> {
             deadline = deadline.min(next_live);
         }
         if app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now) {
-            deadline = deadline.min(app.last_frame + FRAME);
+            deadline = deadline.min(app.last_frame + frame);
         }
         if let Some(at) = app.i3.retry_due(now) {
             deadline = deadline.min(at);

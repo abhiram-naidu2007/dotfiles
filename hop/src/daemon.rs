@@ -23,7 +23,7 @@ use x11rb::rust_connection::RustConnection;
 
 use crate::conf::Conf;
 use crate::i3::{self, I3};
-use crate::overlay::grab_screen;
+use crate::overlay::{GrabScratch, grab_screen_into};
 use crate::tile;
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -41,11 +41,12 @@ pub fn spaces_dir() -> PathBuf {
     }
 }
 
-/// Save a thumbnail of every workspace on screen now.
-pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3) -> Res<()> {
+/// Save a thumbnail of every workspace on screen now, reusing `scratch` and `ws_buf`.
+pub fn capture_into(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3, scratch: &mut GrabScratch, ws_buf: &mut Vec<u8>) -> Res<()> {
     const SCALE: usize = 4;
     let wss = i3.ask(i3::GET_WORKSPACES, "")?;
-    let Some((tw, th, rgba)) = grab_screen(conn, root, w, h, SCALE) else { return Ok(()) };
+    let Some((tw, th)) = grab_screen_into(conn, root, w, h, SCALE, scratch) else { return Ok(()) };
+    let rgba = &scratch.rgba;
     let dir = spaces_dir();
     std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700).create(&dir)?;
     for ws in wss.as_array().into_iter().flatten().filter(|w| w["visible"].as_bool() == Some(true)) {
@@ -55,17 +56,25 @@ pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3)
             continue;
         }
         let (cw, ch) = ((r.w.max(0) as usize / SCALE).min(tw - x0), (r.h.max(0) as usize / SCALE).min(th - y0));
-        let mut buf = Vec::with_capacity(24 + cw * ch * 4);
-        buf.extend_from_slice(format!("{cw} {ch}\n").as_bytes());
+        ws_buf.clear();
+        use std::io::Write;
+        let _ = writeln!(ws_buf, "{cw} {ch}");
         for y in y0..y0 + ch {
-            buf.extend_from_slice(&rgba[(y * tw + x0) * 4..(y * tw + x0 + cw) * 4]);
+            ws_buf.extend_from_slice(&rgba[(y * tw + x0) * 4..(y * tw + x0 + cw) * 4]);
         }
         let name = ws["name"].as_str().unwrap_or("?").replace('/', "_");
         let tmp = dir.join(format!(".{name}.tmp"));
-        std::fs::write(&tmp, &buf)?;
+        std::fs::write(&tmp, &*ws_buf)?;
         std::fs::rename(&tmp, dir.join(format!("{name}.thumb")))?;
     }
     Ok(())
+}
+
+/// Save a thumbnail of every workspace on screen now.
+pub fn capture(conn: &RustConnection, root: Window, w: u16, h: u16, i3: &mut I3) -> Res<()> {
+    let mut scratch = GrabScratch::default();
+    let mut ws_buf = Vec::new();
+    capture_into(conn, root, w, h, i3, &mut scratch, &mut ws_buf)
 }
 
 pub fn load_thumb(name: &str) -> Option<(u32, u32, Vec<u8>)> {
@@ -152,6 +161,8 @@ pub fn run() -> Res<()> {
         std::thread::spawn(move || {
             let mut i3 = None;
             let mut last = Instant::now() - Duration::from_secs(10);
+            let mut scratch = GrabScratch::default();
+            let mut ws_buf = Vec::new();
             while rx.recv().is_ok() {
                 while rx.recv_timeout(Duration::from_millis(400)).is_ok() {}
                 let wait = Duration::from_millis(1500).saturating_sub(last.elapsed());
@@ -161,7 +172,7 @@ pub fn run() -> Res<()> {
                     i3 = I3::connect().ok();
                 }
                 if let Some(c) = i3.as_mut()
-                    && capture(&conn, root, sw, sh, c).is_err() {
+                    && capture_into(&conn, root, sw, sh, c, &mut scratch, &mut ws_buf).is_err() {
                         i3 = None;
                     }
                 last = Instant::now();

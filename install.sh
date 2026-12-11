@@ -243,8 +243,9 @@ wayland() {
     fi
     run nice cargo build --release --locked --manifest-path "$src/$name/Cargo.toml"
   done
-  run sudo install -Dm755 "$src/niri/target/release/niri" "$src/niri/resources/niri-session" -t /usr/local/bin
-  run sudo install -Dm755 "$src/xwayland-satellite/target/release/xwayland-satellite" -t /usr/local/bin
+  run sudo install -Dm755 -s "$src/niri/target/release/niri" -t /usr/local/bin
+  run sudo install -Dm755 "$src/niri/resources/niri-session" -t /usr/local/bin
+  run sudo install -Dm755 -s "$src/xwayland-satellite/target/release/xwayland-satellite" -t /usr/local/bin
   run sudo install -Dm644 "$src/niri/resources/niri.service" "$src/niri/resources/niri-shutdown.target" -t /etc/systemd/user
   # the login screen lists Wayland sessions from /usr/local/share/wayland-sessions only (sddm theme.conf)
   run sudo install -Dm644 "$src/niri/resources/niri.desktop" /usr/local/share/wayland-sessions/niri.desktop

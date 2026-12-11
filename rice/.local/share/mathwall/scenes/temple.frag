@@ -90,7 +90,7 @@ float streaks(vec2 p) { return 0.57 * noise(p) + 0.29 * noise(p * 2.03 + 17.3) +
 
 // everything above the water line
 vec3 above(vec2 p, float t) {
-    float day = u_light, y = (p.y - YW) / (1.0 - YW), pan = 0.10 * sin(t * 0.021);
+    float day = u_light, y = (p.y - YW) / (1.0 - YW), pan = 0.10 * sin(t * 0.021) + u_mouse.x * 0.08;
     vec3 top = mix(vec3(0.035, 0.035, 0.125), vec3(0.500, 0.660, 0.880), day);
     vec3 mid = mix(vec3(0.250, 0.115, 0.310), vec3(0.960, 0.800, 0.780), day);
     vec3 low = mix(vec3(0.930, 0.450, 0.220), vec3(1.000, 0.880, 0.680), day);
@@ -210,7 +210,7 @@ vec3 scene(vec2 uv, vec2 q, float t) {
         col = mix(col, water, 0.22 + 0.45 * smoothstep(0.0, 0.6, depth));
         col += mix(0.04, 0.07, day) * smoothstep(0.62, 0.9, noise(vec2(q.x * 6.0 - t * 0.1, depth * 150.0)));   // glints
         // stone steps down to the water
-        float pan = 0.10 * sin(t * 0.021);
+        float pan = 0.10 * sin(t * 0.021) + u_mouse.x * 0.08;
         vec3 stair = mix(vec3(0.120, 0.075, 0.150), vec3(0.560, 0.490, 0.580), day);
         col = mix(col, stair * (0.80 + 0.20 * step(0.5, fract(depth / 0.015))), smoothstep(0.045, 0.042, depth) * step(abs(q.x - 0.30 + pan), 1.30));
         if (day < 0.5) {                                    // lamps set afloat

@@ -36,6 +36,7 @@ use wayland_protocols::ext::data_control::v1::client::{
     ext_data_control_source_v1 as ext_src,
 };
 use wayland_protocols::wp::cursor_shape::v1::client::{wp_cursor_shape_device_v1 as cursor_dev, wp_cursor_shape_manager_v1 as cursor_mgr};
+use wayland_protocols::wp::idle_inhibit::zv1::client::{zwp_idle_inhibit_manager_v1 as idle_mgr, zwp_idle_inhibitor_v1 as idle_inh};
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_device_v1 as wlr_dev, zwlr_data_control_manager_v1 as wlr_mgr, zwlr_data_control_offer_v1 as wlr_off,
@@ -217,6 +218,8 @@ struct State {
     layers: LayerShell,
     viewporter: Option<wp_viewporter::WpViewporter>,
     cursor_mgr: Option<cursor_mgr::WpCursorShapeManagerV1>,
+    idle_mgr: Option<idle_mgr::ZwpIdleInhibitManagerV1>,
+    idle_inh: Option<idle_inh::ZwpIdleInhibitorV1>,
     gamma_mgr: Option<gamma_mgr::ZwlrGammaControlManagerV1>,
     ext_dc: Option<ext_mgr::ExtDataControlManagerV1>,
     wlr_dc: Option<wlr_mgr::ZwlrDataControlManagerV1>,
@@ -418,6 +421,8 @@ impl Display {
             layers,
             viewporter: globals.bind(&qh, 1..=1, ()).ok(),
             cursor_mgr: globals.bind(&qh, 1..=1, ()).ok(),
+            idle_mgr: globals.bind(&qh, 1..=1, ()).ok(),
+            idle_inh: None,
             gamma_mgr: globals.bind(&qh, 1..=1, ()).ok(),
             ext_dc: globals.bind(&qh, 1..=1, ()).ok(),
             wlr_dc: globals.bind(&qh, 1..=2, ()).ok(),
@@ -735,6 +740,17 @@ impl Display {
         for g in &self.st.gammas {
             self.st.gamma_apply(g);
         }
+    }
+
+    pub fn set_inhibit(&mut self, surf_id: u32, on: bool) {
+        if on && self.st.idle_inh.is_none()
+            && let (Some(mgr), Some(s)) = (&self.st.idle_mgr, self.st.surfs.get(&surf_id))
+        {
+            self.st.idle_inh = Some(mgr.create_inhibitor(s.layer.wl_surface(), &self.qh, ()));
+        } else if !on && let Some(inh) = self.st.idle_inh.take() {
+            inh.destroy();
+        }
+        let _ = self.queue.flush();
     }
 
     /// Ask the owner of the clipboard for `mime`; the data comes through the returned pipe.
@@ -1076,6 +1092,13 @@ impl Dispatch<gamma_ctl::ZwlrGammaControlV1, ()> for State {
             _ => {}
         }
     }
+}
+
+impl Dispatch<idle_mgr::ZwpIdleInhibitManagerV1, ()> for State {
+    fn event(_: &mut Self, _: &idle_mgr::ZwpIdleInhibitManagerV1, _: idle_mgr::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+impl Dispatch<idle_inh::ZwpIdleInhibitorV1, ()> for State {
+    fn event(_: &mut Self, _: &idle_inh::ZwpIdleInhibitorV1, _: idle_inh::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
 }
 
 /// ext-data-control and wlr-data-control are the same protocol under two names.

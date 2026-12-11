@@ -9,9 +9,14 @@
 //     // scale 0.66      draw at two thirds of the screen size (soft pictures, less GPU work)
 //     // own-colours     the scene has colours of its own; `rice` then reads the desktop palette from it
 //     // fps 60          its own frame rate (default 30)
+//     // feedback        two-pass ping-pong GL_RGBA16F simulation (step_sim -> u_prev -> scene)
+//     // substeps N      simulation steps per frame for feedback scenes (default 1)
 uniform float u_time;
 uniform vec2 u_res;
 uniform float u_light;
+uniform vec4 u_mouse;
+uniform sampler2D u_prev;
+uniform int u_pass, u_frame;
 uniform vec3 u_bg, u_deep, u_fg, u_a, u_b, u_red, u_green, u_yellow, u_blue, u_magenta, u_cyan;
 out vec4 frag;
 

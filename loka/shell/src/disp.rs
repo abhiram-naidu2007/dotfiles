@@ -223,6 +223,12 @@ impl Display {
         }
     }
 
+    pub fn set_inhibit(&mut self, surf_id: u32, on: bool) {
+        if let Display::W(d) = self {
+            d.set_inhibit(surf_id, on);
+        }
+    }
+
     /// Wayland: ask for the clipboard as `mime`; the data comes through the returned pipe.
     pub fn receive_clip(&mut self, mime: &str) -> Option<OwnedFd> {
         match self {
