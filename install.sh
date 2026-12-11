@@ -206,10 +206,26 @@ memory() {
 # pinned commits, built as you (cargo), and only the finished files are installed with sudo.
 # Undo: sudo rm /usr/local/bin/{niri,niri-session,xwayland-satellite} /etc/systemd/user/niri{.service,-shutdown.target}
 #       /usr/share/wayland-sessions/niri.desktop /usr/local/share/xdg-desktop-portal/niri-portals.conf
-#       /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json
+#       /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json; stow -D -d ~/dotfiles -t ~ niri;
+#       systemctl --user unmask localsearch-3.service (and the other localsearch units); rm ~/.config/autostart/localsearch*
 wayland() {
-  local src="${XDG_CACHE_HOME:-$HOME/.cache}/rice/src" name url commit
-  run sudo apt-get install -y "${WL_PKGS[@]}"
+  local src="${XDG_CACHE_HOME:-$HOME/.cache}/rice/src" name url commit f cfg="$HOME/.config/niri/config.kdl"
+  local backup; backup="$DOT/.backup/$(date +%F)"
+  run sudo apt-get update
+  # no recommends: xdg-desktop-portal-gnome recommends gnome-shell, which brings gdm3 (a second
+  # login manager) and mutter. Without them it still brings nautilus, its file-chooser backend.
+  run sudo apt-get install -y --no-install-recommends "${WL_PKGS[@]}"
+  # nautilus brings the localsearch file indexer, which would crawl the home folder on battery;
+  # evry already indexes files, so it is kept off (for your account only)
+  for f in /usr/lib/systemd/user/localsearch*.service; do
+    if [ -e "$f" ]; then run systemctl --user mask "$(basename "$f")"; fi
+  done
+  for f in /etc/xdg/autostart/localsearch*.desktop; do
+    if [ -e "$f" ]; then
+      run mkdir -p "$HOME/.config/autostart"
+      if [ "$DRY" != 1 ]; then printf '[Desktop Entry]\nHidden=true\n' > "$HOME/.config/autostart/$(basename "$f")"; fi
+    fi
+  done
   run mkdir -p "$src"
   for name in niri xwayland-satellite; do
     case $name in
@@ -229,7 +245,13 @@ wayland() {
   run sudo sed -i 's|^Exec=niri-session$|Exec=/usr/local/bin/niri-session|' /usr/share/wayland-sessions/niri.desktop
   run sudo install -Dm644 "$DOT/wayland/niri-portals.conf" /usr/local/share/xdg-desktop-portal/niri-portals.conf
   run sudo install -Dm644 "$DOT/wayland/nvidia-niri.json" /etc/nvidia/nvidia-application-profiles-rc.d/50-niri.json
-  [ "$DRY" = 1 ] || { niri --version; niri validate -c "$HOME/.config/niri/config.kdl"; }
+  # the niri config: linked like every other package (a config niri wrote itself is backed up)
+  if [ -e "$cfg" ] && [ ! -L "$cfg" ]; then
+    run mkdir -p "$backup/.config/niri"
+    run mv "$cfg" "$backup/.config/niri/config.kdl"
+  fi
+  run stow --no-folding -d "$DOT" -t "$HOME" -R niri
+  [ "$DRY" = 1 ] || { niri --version; niri validate -c "$cfg"; }
 }
 
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
