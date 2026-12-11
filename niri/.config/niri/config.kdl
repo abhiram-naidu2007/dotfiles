@@ -214,6 +214,7 @@ binds {
     Mod+Shift+P hotkey-overlay-title="Pick a colour" { spawn-sh "niri msg pick-color | sed -n 's/^Hex: //p' | tr -d '\\n' | wl-copy && notify-send -a niri -t 2000 \"$(wl-paste)\" copied"; }
 
     Mod+Apostrophe hotkey-overlay-title="Go to a window" { spawn "desk" "windows"; }
+    Mod+R hotkey-overlay-title="Hints: click by letter" { spawn "hint"; }
     Mod+Ctrl+Down hotkey-overlay-title="Show the desktop" { spawn "desk" "desktop"; }
     Mod+Ctrl+J { spawn "desk" "desktop"; }
     Mod+P hotkey-overlay-title="Display layout" { spawn-sh "~/.config/i3/scripts/display.sh menu"; }

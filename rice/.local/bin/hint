@@ -1,0 +1,17 @@
+#!/bin/bash
+# hint (Super+R): letters on what you can click in the focused window; type one to click it.
+#   browser (Thorium): the Hints extension labels links, buttons and fields (it answers Alt+J)
+#   other windows:     i3: hop's keyboard pointer; niri: not yet
+if [ -n "${NIRI_SOCKET:-}" ]; then
+  app=$(niri msg -j focused-window | jq -r '.app_id // ""')
+else
+  app=$(xdotool getactivewindow getwindowclassname 2>/dev/null)
+fi
+case "${app,,}" in
+  thorium*|chromium*)
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then wtype -M alt j -m alt
+    else xdotool key --clearmodifiers alt+j; fi ;;
+  *)
+    if [ -z "${NIRI_SOCKET:-}" ]; then exec hop pointer
+    else notify-send -a hint -t 2000 "Hints" "only in the browser for now"; fi ;;
+esac
