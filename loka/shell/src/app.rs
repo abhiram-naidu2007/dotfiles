@@ -13,7 +13,7 @@ use crate::{audio, bar, clip, i3, icons, ipc, island, model, mpris, notify, serv
 const FRAME: Duration = Duration::from_micros(6944);
 const STATS_EVERY: Duration = Duration::from_secs(3);
 
-const WORLDS: [&str; 5] = ["meridian", "sakuga", "sumi", "katha", "toon"];
+const WORLDS: [&str; 7] = ["meridian", "sakuga", "sumi", "katha", "toon", "fluent", "verse"];
 const IDLE: [&str; 9] = ["xset", "s", "600", "600", "+dpms", "dpms", "0", "0", "900"];
 
 fn script(name: &str) -> String {
@@ -94,6 +94,8 @@ struct App {
     seek_at: Option<Instant>,
     /// What game mode changed, to put back: (do not disturb, power profile, live wallpaper).
     game_prev: Option<(bool, String, String)>,
+    /// A focus session: when it ends, how long it was, and the do-not-disturb state to put back.
+    focus: Option<(Instant, Duration, bool)>,
 }
 
 impl App {
@@ -708,6 +710,31 @@ impl App {
         }
     }
 
+    /// End the focus session: put do-not-disturb back, and say so if it ran its course.
+    fn focus_end(&mut self, finished: bool, now: Instant) {
+        let Some((_, total, prev)) = self.focus.take() else { return };
+        self.m.dnd = prev;
+        if finished {
+            let mins = total.as_secs().div_ceil(60);
+            spawn(&["notify-send", "-a", "Focus", "-i", "alarm-symbolic", "Focus done", &format!("{mins} min. Time for a break.")]);
+            sound("connect");
+        } else {
+            self.toast("\u{f051f}", "Focus", "stopped", None, 1500, now);
+        }
+        self.bar.set_session(None);
+    }
+
+    fn focus_tick(&mut self, now: Instant) {
+        if let Some((end, total, _)) = self.focus {
+            if now >= end {
+                self.focus_end(true, now);
+            } else {
+                let left = end.saturating_duration_since(now);
+                self.bar.set_session(Some((left.as_secs() as i64 + 1, left.as_secs_f32() / total.as_secs_f32())));
+            }
+        }
+    }
+
     fn ipc(&mut self, line: &str, now: Instant) {
         let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
         let page = match cmd {
@@ -737,6 +764,25 @@ impl App {
                 }
             }
             "dnd" => self.act(Act::Dnd, now),
+            // focus [MINUTES|stop]: notifications held, a countdown in the bar, a chime at the end
+            "focus" => match arg.trim() {
+                "stop" | "off" => self.focus_end(false, now),
+                "" | "toggle" if self.focus.is_some() => self.focus_end(false, now),
+                a => {
+                    // minutes, or seconds with an "s" (focus 90s)
+                    let secs = match a.strip_suffix('s') {
+                        Some(n) => n.parse::<u64>().unwrap_or(1500),
+                        None => a.parse::<u64>().unwrap_or(25) * 60,
+                    }
+                    .clamp(5, 36_000);
+                    let mins = secs.div_ceil(60);
+                    let prev = self.focus.take().map(|f| f.2).unwrap_or(self.m.dnd);
+                    let total = Duration::from_secs(secs);
+                    self.focus = Some((now + total, total, prev));
+                    self.m.dnd = true;
+                    self.toast("\u{f051f}", "Focus", &format!("{mins} min · notifications held"), Some(1.0), 2200, now);
+                }
+            },
             "nightlight" => self.act(Act::NightLight, now),
             "gamemode" => self.act(Act::GameMode, now),
             "recordToggle" => self.act(Act::Record, now),
@@ -1224,6 +1270,7 @@ pub fn run() -> x11::Result<()> {
         held: None,
         seek_at: None,
         game_prev: None,
+        focus: None,
     };
     spawn(&IDLE);
     let mut stats = stats::Stats::new();
@@ -1306,7 +1353,7 @@ pub fn run() -> x11::Result<()> {
         if let Some(at) = app.isl.next_wake(now) {
             deadline = deadline.min(at);
         }
-        if app.m.rec.is_some_and(|r| !r.paused) {
+        if app.m.rec.is_some_and(|r| !r.paused) || app.focus.is_some() {
             let ms = 1000 - chrono::Utc::now().timestamp_subsec_millis().min(999) as u64;
             deadline = deadline.min(now + Duration::from_millis(ms + 5));
         }
@@ -1330,6 +1377,7 @@ pub fn run() -> x11::Result<()> {
         };
         let now = Instant::now();
         app.bar.set_rec(app.m.rec.map(|r| (r.elapsed(), r.paused)));
+        app.focus_tick(now);
         if h_ready {
             for m in app.hub.drain() {
                 app.apply(m, now);
@@ -1420,6 +1468,7 @@ pub fn run() -> x11::Result<()> {
                         Some(bar::Click::I3(cmd)) => app.i3.command(&cmd),
                         Some(bar::Click::Page(p)) => app.toggle_page(p, now),
                         Some(bar::Click::Record) => app.act(Act::Record, now),
+                        Some(bar::Click::FocusStop) => app.focus_end(false, now),
                         Some(bar::Click::TrayMenu(key, x)) => {
                             app.menu_x = x;
                             crate::tray::fetch_menu(key, app.hub.waker());

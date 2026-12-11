@@ -6,6 +6,7 @@ launcher	Shift+Enter	Files tab: show the file in its folder
 launcher	Ctrl+Y	Files tab: copy the path
 launcher	Ctrl+T	Files tab: open a terminal in that folder
 launcher	Ctrl+O	Files tab: edit in Neovim
+launcher	Ctrl+I	Files tab: Quick Look (Space or Esc closes, Enter opens, Left/Right pages)
 files	thesis pdf	all words must match, at least one in the file name
 files	Thesis	a capital letter makes that word case sensitive
 files	notes/	everything inside a folder whose name contains notes
@@ -25,7 +26,7 @@ bar	picture / play	click: live wallpaper moves or holds (on a picture: world wal
 bar	palette / book	click: theme <-> paper (e-ink). right click: mood and wallpaper menu
 bar	power	click: power page. right click: power menu
 terminal	rice help	everything `rice` can do (worlds, wallpaper, paper, live wallpaper, math art)
-terminal	rice world NAME [FILE]	switch world: meridian katha sakuga toon (Super+Shift+T then t picks with cards)
+terminal	rice world NAME [FILE]	switch world: meridian sakuga sumi katha toon fluent verse (Super+Shift+T then t picks with cards)
 terminal	rice pick	picker: live wallpapers (scenes) and normal wallpapers (pictures in ~/Pictures/wallpapers)
 terminal	rice mode night|paper	the world's own theme, or e-ink paper
 terminal	rice scene next / rice live toggle	next live wallpaper / live wallpapers move or hold still
@@ -150,6 +151,11 @@ hop	Super+R then Enter	click. Shift+Enter right click, m middle, 2 double click,
 hop	Super+Shift+P	colour picker: point with the keyboard, Enter copies the hex
 hop	Super+Ctrl+Up / Super+Ctrl+K	Mission Control: every workspace as a picture. number goes, Shift+number sends this window, n new space
 hop	Super+Ctrl+Down / Super+Ctrl+J	show the desktop (a free workspace); again comes back
+glyph	Super+.	one picker for emoji, symbols, kaomoji and snippets; Enter types it into the window, Shift+Enter only copies
+glyph	snippets	~/.config/glyph/snippets.tsv: "keyword<TAB>text"; {date} {time} {weekday} {clipboard} fill in when picked
+ql	ql FILE	Quick Look from a terminal: pictures, PDF pages, video frames, audio wave, code, folders; ql alone shows the clipboard path or newest download
+focus	Super+Alt+F	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
+focus	loka msg focus 50	any length: minutes, or seconds with s (focus 90s); loka msg focus stop ends it
 gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac)
 gesture	three fingers up / down	Mission Control / window letters
 gesture	four fingers left / right	take the window to the next / previous workspace

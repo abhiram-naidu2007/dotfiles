@@ -24,7 +24,8 @@
 | | |
 |---|---|
 | **loka** | One Rust binary is the bar, the dynamic island, the control centre, the notification daemon, the tray host and the clipboard history. About 20 MB of RAM, under 1% CPU at idle. |
-| **Worlds** | Meridian, Sakuga, Sumi, Katha and Toon. Each world brings its own hues to every program at once. Sakuga reads its accents from the wallpaper. |
+| **Worlds** | Meridian, Sakuga, Sumi, Katha, Toon, Fluent and Verse. Each world brings its own hues to every program at once. Sakuga reads its accents from the wallpaper. |
+| **hop** | The desktop driven like a Mac: trackpad gestures and hot corners for Spaces and Mission Control, a letter on every window, a mouse pointer moved by keyboard, autotiling. One Rust binary, no root. |
 | **Paper mood** | An e-ink look: the wallpaper reprinted in 16 grey levels, and every window passed through a GPU shader with ordered dither, ink spread and paper fibre. |
 | **mathwall** | Live wallpapers drawn by the GPU: a temple town at dusk, chaotic attractors, Chladni plates. 1 to 4.5 ms per frame, and asleep whenever a window is open. |
 | **evry** | Every file on the disk, searched as you type. 865 000 entries indexed in 2.7 s, about 10 ms per query, no daemon. |
@@ -73,6 +74,11 @@ Not in apt: JetBrainsMono Nerd Font, ghostty, Thorium, the limusic AppImage, car
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>S</kbd> | Screenshot: drag an area or click a window. <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>S</kbd> capture menu · <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>R</kbd> record |
 | <kbd>Super</kbd> <kbd>M</kbd> | limusic (YouTube Music). <kbd>Super</kbd> <kbd>F8</kbd> <kbd>F9</kbd> <kbd>F10</kbd> previous, play, next |
 | <kbd>Super</kbd> <kbd>Z</kbd> | WhatsApp (ZapFast). <kbd>Super</kbd> <kbd>B</kbd> Thorium, both focus the open window first |
+| <kbd>Super</kbd> <kbd>'</kbd> | **hop**: a letter on every window; type it to go there, <kbd>Shift</kbd>+letter swaps |
+| <kbd>Super</kbd> <kbd>R</kbd> | Keyboard pointer: two letters to a cell, then click, right-click, drag or scroll |
+| <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>↑</kbd> | Mission Control: every workspace as a live picture. <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>↓</kbd> show the desktop |
+| <kbd>Super</kbd> <kbd>.</kbd> | Emoji, symbols, kaomoji and snippets; <kbd>Enter</kbd> types the pick into the window |
+| <kbd>Super</kbd> <kbd>Alt</kbd> <kbd>F</kbd> | Focus: 25 quiet minutes, countdown in the bar, a chime at the end |
 | <kbd>Super</kbd> <kbd>/</kbd> | **Every key and command**, searchable |
 
 The key list is built from the `## text` lines in the i3 config and `rice/.local/share/rice/keys.tsv`. Printed sheets: [`docs/i3-survival.txt`](docs/i3-survival.txt), [`docs/keyboard.md`](docs/keyboard.md), [`docs/git.md`](docs/git.md), [`docs/nvim.md`](docs/nvim.md), [`docs/bash.md`](docs/bash.md). In a terminal: `cheat WORDS`.
@@ -89,7 +95,7 @@ pages ── Wi-Fi · Bluetooth · audio mixer · battery history · recording �
 ```
 
 - Every page works from the keyboard: <kbd>Tab</kbd> and arrows move, <kbd>Enter</kbd> acts, <kbd>Esc</kbd> goes back.
-- Commands: `loka-key NAME` or `loka msg NAME`, where NAME is one of `controls wifi bluetooth audio battery record recordToggle calendar notifications clipboard settings powermenu worlds worldNext dnd close`.
+- Commands: `loka-key NAME` or `loka msg NAME`, where NAME is one of `controls wifi bluetooth audio battery record recordToggle calendar notifications clipboard settings powermenu worlds worldNext dnd focus close`.
 - Start: `loka.service` and `picom.service` (systemd user units in `systemd/`) restart themselves 1 s after a crash; `autostart.sh` restarts both on every i3 start. Logs: `journalctl --user -u loka`. D-Bus starts `loka.service` when a notification arrives and loka is down.
 - Wi-Fi (`wifi.rs`, one `nmcli` call per list) and clipboard history (`clip.rs`, on xclip) are native. Screen recording and the captive-portal check are small scripts in `loka/scripts/`.
 - Build: `cargo build --release` in `loka/shell/`, then `install -m755 target/release/loka ~/.local/bin/`.
@@ -106,6 +112,8 @@ One palette drives everything. `theme/apply.py` turns the world's hues into an O
 | **Sakuga** | accents read from the wallpaper (pywal16 hues only; lightness and contrast stay fixed) |
 | **Sumi** | ink: pure black and white, sharp corners, one seal-red accent |
 | **Toon** | plum, sunflower yellow and mint |
+| **Fluent** | Mica greys with a breath of blue, a light-blue accent, 8 px corners, motion that decelerates hard |
+| **Verse** | comic-book night: hot magenta, a cyan misprint behind every pill, ink borders, slanted shapes, motion held on twos |
 
 | Mood | Look |
 |---|---|
@@ -131,6 +139,9 @@ Two kinds, one switcher. <kbd>Super</kbd> <kbd>T</kbd> shows the current world's
 | `aizawa` `lorenz` `thomas` `halvorsen` `dadras` | one orbit of a chaotic system as a 240 000-vertex line, slowly turning, pulses running along it |
 | `harmonograph` `phyllotaxis` | a pendulum figure that keeps retuning itself; a sunflower spiral breathing around the golden angle |
 | `chladni` | sand figures on a vibrating plate whose modes drift |
+| `verse` | a halftone city under a printed moon; the colour plates never quite register, drawn at 12 fps like animation on twos |
+| `bloom` | glass petals around one point, turning so slowly you notice it later (Fluent) |
+| `screentone` | manga focus lines over screentone, ink and paper, a red seal |
 
 GPU cost at 1080p (`mathwall --bench 60 --scene NAME`): 1 to 3 ms per frame for the mathematical scenes, about 4.5 ms for `temple`, at 30 fps.
 
@@ -147,6 +158,32 @@ GPU cost at 1080p (`mathwall --bench 60 --scene NAME`): 1 to 3 ms per frame for 
 Ranking: name matches beat path matches, your files beat system files and caches, recent and often-opened files rise. In the launcher: <kbd>Enter</kbd> open, <kbd>Shift</kbd> <kbd>Enter</kbd> show in folder, <kbd>Ctrl</kbd> <kbd>Y</kbd> copy path, <kbd>Ctrl</kbd> <kbd>T</kbd> terminal there, <kbd>Ctrl</kbd> <kbd>O</kbd> edit in Neovim. In a terminal: `evry WORDS`, or `ev` in bash for a live fzf search with preview. Settings: `~/.config/evry/config`.
 
 `evry/rofi/` builds the rofi modes: `files.so` and `calc.so` (live tabs that replace the list as the helper answers), `search.so` (the web-search row: `yt gh w te aw pkg maps tr mal dex ai`) and `mouseup` (rofi waits until no mouse button is held).
+
+## hop · gestures, corners and keys
+
+`hop/` builds `~/.local/bin/hop`. `hop.service` runs `hop daemon`: it reads trackpad gestures straight from the X server (XInput 2.4, no root and no `input` group), keeps the hot corners, autotiles, and keeps a small picture of every workspace for Mission Control.
+
+| Gesture or corner | Does (Mac default) |
+|---|---|
+| three fingers left / right | next / previous workspace |
+| three fingers up / down | Mission Control / a letter on every window |
+| four fingers left / right | take the window to the next / previous workspace |
+| four fingers up, pinch in | launcher |
+| four fingers down, top-right corner | notifications |
+| pinch out, bottom-right corner | show the desktop |
+| top-left corner | Mission Control |
+
+Change any of them in `~/.config/hop/hop.conf`, one `NAME COMMAND` per line (`none` turns one off, `i3 ...` is an i3 command). A corner fires after 0.1 s and never over a fullscreen window. `hop tile off` stops autotiling. `HOP_DRY=1 hop daemon` only prints what it would do.
+
+| Command | What it is |
+|---|---|
+| `hop win` | a letter on every window and hidden tab; <kbd>Shift</kbd> on the letter swaps |
+| `hop pointer` | the mouse from the keyboard: cell, sub-cell, <kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd> nudge, click, drag, scroll |
+| `hop pick` | colour picker: the pixel's hex goes to the clipboard |
+| `hop spaces` | Mission Control: digits go, <kbd>Shift</kbd>+digit takes the window, <kbd>n</kbd> new space |
+| `glyph` | emoji (from Python's Unicode tables), symbols, kaomoji, snippets with `{date}` `{clipboard}` |
+| `ql FILE` | Quick Look: pictures, PDF pages, video frames, audio waveform, code, folders. <kbd>Ctrl</kbd> <kbd>I</kbd> in the Files tab |
+| `loka msg focus [MIN]` | focus session; right-click its pill to stop |
 
 ## More pieces
 
@@ -206,12 +243,13 @@ dotfiles
 ├── rice/          rice (worlds, mood, wallpaper, menus) · rice-greet · keys and fit tables · live scenes
 ├── mathwall/      live wallpaper engine and rice-curtain (C, OpenGL)
 ├── evry/          file index and search (Rust) · rofi tabs (C)
+├── hop/           gestures, hot corners, Mission Control, window letters, keyboard pointer (Rust)
 ├── i3/            window manager config and scripts
 ├── picom/         compositor rules and the paper shader
 ├── rofi/ ghostty/ bash/ nvim/ zathura/ gtk/ fastfetch/ tmux/
 ├── limusic/       rice.so: limusic in the desktop colours
 ├── thorium/       browser flags and the YouTube hardware-decode extension
-├── art/           mathart.py (wallpapers from mathematics) · sprites.py
+├── art/           mathart.py (wallpapers from mathematics) · worlds.py (Fluent, Verse, manga) · sprites.py
 ├── mochi/         the desktop cat
 ├── lockscreen/    lock.sh: one lock for Super+Shift+Esc, idle and suspend
 ├── sddm/          Dog Samurai login theme

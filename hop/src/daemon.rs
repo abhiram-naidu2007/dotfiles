@@ -82,8 +82,9 @@ struct Corner {
 }
 
 pub fn run() -> Res<()> {
-    // one copy only: the abstract socket name is taken while a daemon lives
-    let addr = SocketAddr::from_abstract_name(b"hop-daemon")?;
+    // one copy per display: the abstract socket name is taken while a daemon lives
+    let display = std::env::var("DISPLAY").unwrap_or_default();
+    let addr = SocketAddr::from_abstract_name(format!("hop-daemon{display}").as_bytes())?;
     let Ok(_lock) = UnixListener::bind_addr(&addr) else { return Ok(()) };
 
     let conf = Arc::new(Conf::load());
@@ -256,7 +257,9 @@ fn watch_i3(conn: &RustConnection, corners: &[Window], thumbs: &mpsc::Sender<()>
     let mut events = I3::connect()?;
     events.subscribe(r#"["window", "workspace"]"#)?;
     let mut cmd = I3::connect()?;
-    let _ = thumbs.send(());
+    if !crate::conf::dry() {
+        let _ = thumbs.send(());
+    }
     loop {
         let (kind, ev) = events.read()?;
         if kind & 0x8000_0000 == 0 {
@@ -270,6 +273,9 @@ fn watch_i3(conn: &RustConnection, corners: &[Window], thumbs: &mpsc::Sender<()>
             let _ = conn.configure_window(w, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE));
         }
         let _ = conn.flush();
+        if crate::conf::dry() {
+            continue;
+        }
         let _ = thumbs.send(());
         // window events only (workspace events carry "current", not "container")
         if ev.get("container").is_some() && tile::enabled() && matches!(change, "focus" | "new" | "move" | "floating" | "fullscreen_mode" | "close") {

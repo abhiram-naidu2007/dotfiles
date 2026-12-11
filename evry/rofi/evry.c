@@ -368,7 +368,7 @@ static char *evry_message(G_GNUC_UNUSED const Mode *sw) {
 #ifdef EVRY_CALC
     return g_strdup("<b>⏎</b> copy result     sqrt(2)   20!   solve(x^2 = 2)   diff(sin(x)/x)   5 km to mi");
 #else
-    return g_strdup("<b>⏎</b> open   <b>⇧⏎</b> folder   <b>^Y</b> copy path   <b>^T</b> terminal   <b>^O</b> edit"
+    return g_strdup("<b>⏎</b> open   <b>⇧⏎</b> folder   <b>^Y</b> copy path   <b>^T</b> terminal   <b>^O</b> edit   <b>^I</b> look"
                     "     pdf: img: dir: ext:rs notes/   =2^10   ?web");
 #endif
 }
@@ -402,7 +402,7 @@ static ModeMode evry_result(Mode *sw, int retv, G_GNUC_UNUSED char **input, unsi
     } else if (r->kind == ROW_WEB) {
         action = "web";
     } else if (retv & MENU_CUSTOM_COMMAND) {
-        static const char *const custom[] = {"copy", "term", "edit"};
+        static const char *const custom[] = {"copy", "term", "edit", "look"};
         unsigned int k = retv & MENU_LOWER_MASK;
         action = k < G_N_ELEMENTS(custom) ? custom[k] : "open";
     } else if (retv & MENU_CUSTOM_ACTION) {

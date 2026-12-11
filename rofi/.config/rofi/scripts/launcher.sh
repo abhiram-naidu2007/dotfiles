@@ -30,7 +30,7 @@ pgrep -x loka >/dev/null && DROP="window { location: north; anchor: north; y-off
 # XDG_CURRENT_DESKTOP=XFCE: also list the XFCE settings apps
 env ROFI_PLUGIN_PATH="$LIB" XDG_CURRENT_DESKTOP=XFCE rofi -sort -sorting-method fzf -matching $match \
   -modes "$modes" -show "$show" -combi-modes "$SEARCH,drun" -combi-hide-mode-prefix -display-combi "󰀻  Apps" -theme launcher ${filter:+-filter "$filter"} \
-  -kb-custom-1 "Control+y" -kb-custom-2 "Control+t" -kb-custom-3 "Control+o" \
+  -kb-custom-1 "Control+y" -kb-custom-2 "Control+t" -kb-custom-3 "Control+o" -kb-custom-4 "Control+i" \
   -theme-str "textbox-caption { enabled: false; } $DROP"
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -ge 10 ] && pgrep -x loka >/dev/null && "$HOME/.local/bin/loka" msg launched >/dev/null 2>&1

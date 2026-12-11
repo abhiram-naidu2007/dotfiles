@@ -83,10 +83,10 @@ Three modes that answer while you type:
 
 ```
 ROFI_PLUGIN_PATH=~/.local/lib/rofi rofi -modes files,calc -show files -sort -sorting-method fzf \
-  -kb-custom-1 Control+y -kb-custom-2 Control+t -kb-custom-3 Control+o
+  -kb-custom-1 Control+y -kb-custom-2 Control+t -kb-custom-3 Control+o -kb-custom-4 Control+i
 ```
 
-Enter opens, Shift+Enter shows the folder, Ctrl+Y copies the path, Ctrl+T opens a terminal there, Ctrl+O edits.
+Enter opens, Shift+Enter shows the folder, Ctrl+Y copies the path, Ctrl+T opens a terminal there, Ctrl+O edits, Ctrl+I shows a Quick Look preview (`ql`).
 What each key does is `~/.local/lib/evry/act.sh` (or `$EVRY_ACT`); it uses `$TERMINAL` (default ghostty), `$EDITOR`, `xdg-open`, `xclip`, `notify-send`, `qalc` and `jq`.
 
 ## fzf

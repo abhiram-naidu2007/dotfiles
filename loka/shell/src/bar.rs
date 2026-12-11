@@ -91,6 +91,7 @@ pub enum Click {
     Page(&'static str),
     TrayMenu(String, i32),
     Record,
+    FocusStop,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -105,6 +106,7 @@ enum Hit {
     Volume,
     Tray(usize),
     Rec,
+    Focus,
     Power,
     Title,
 }
@@ -211,6 +213,8 @@ pub struct Bar {
     tray: Vec<crate::tray::TrayItem>,
     open_page: Option<&'static str>,
     rec: Option<(i64, bool)>,
+    /// focus session: seconds left, share of it left
+    focus: Option<(i64, f32)>,
     hover: Option<Hit>,
     hits: Vec<(IRect, Hit)>,
     pills: Vec<IRect>,
@@ -241,6 +245,7 @@ impl Bar {
             tray: Vec::new(),
             open_page: None,
             rec: None,
+            focus: None,
             hover: None,
             hits: Vec::new(),
             pills: Vec::new(),
@@ -356,10 +361,25 @@ impl Bar {
         }
     }
 
+    pub fn set_session(&mut self, f: Option<(i64, f32)>) {
+        if f.map(|x| x.0) != self.focus.map(|x| x.0) {
+            self.focus = f;
+            self.dirty = true;
+        }
+    }
+
     fn right_specs(&self) -> Vec<Spec> {
         let wd = &self.theme.world;
         let c = &self.col;
         let mut out = Vec::new();
+        if let Some((secs, _)) = self.focus {
+            let t = format!("{:02}:{:02}", secs / 60, secs % 60);
+            let parts = vec![
+                Part::Glyph("\u{f051f}", 13.0, c.on),
+                Part::Text(t, self.txt(13.0, wd.text_weight).tnum(true), c.text1, 0.0),
+            ];
+            out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 7.0, parts, hits: vec![(Hit::Focus, None)] });
+        }
         if let Some((secs, paused)) = self.rec {
             let t = format!("{:02}:{:02}", secs / 60, secs % 60);
             let parts = vec![
@@ -442,7 +462,8 @@ impl Bar {
                 crate::theme::WorldId::Meridian | crate::theme::WorldId::Sumi => Part::Blocks(pct, hp, c.faint),
                 crate::theme::WorldId::Toon => Part::Hearts(pct, if pct <= 20 { c.crit } else { c.red }, c.text3),
                 crate::theme::WorldId::Katha => Part::Lamp(pct, if charging { c.on } else if pct <= 20 { c.crit } else { c.bryellow }, c.on),
-                crate::theme::WorldId::Sakuga => Part::Meter(pct, hp, c.faint),
+                crate::theme::WorldId::Sakuga | crate::theme::WorldId::Fluent => Part::Meter(pct, hp, c.faint),
+                crate::theme::WorldId::Verse => Part::Blocks(pct, hp, c.faint),
             });
             let tc = if pct <= 20 && !charging { c.crit } else { c.text1 };
             parts.push(Part::Text(format!("{pct}%{}", if charging { " +" } else { "" }), self.txt(13.0, wd.text_weight).tnum(true), tc, 0.0));
@@ -522,6 +543,9 @@ impl Bar {
         let t = canvas::skew_about(wd.skew, TOP + h / 2.0);
         if wd.lift {
             canvas::fill_round(pm, x, TOP + 3.0, w, h, wd.radius, fill.darker(1.9), t);
+        }
+        if wd.misprint {
+            canvas::fill_round(pm, x + 3.0, TOP + 3.0, w, h, r, self.col.cyan.alpha(0.9), t);
         }
         canvas::fill_round(pm, x, TOP, w, h, r, fill, t);
         canvas::stroke_round(pm, x, TOP, w, h, r, border, if hot { self.col.line_hot } else { self.col.line }, t);
@@ -778,6 +802,7 @@ impl Bar {
             (Some(Hit::Title), 1) => Some(Click::Page("window")),
             (Some(Hit::Rec), 1) => Some(Click::Page("record")),
             (Some(Hit::Rec), 3) => Some(Click::Record),
+            (Some(Hit::Focus), 3) => Some(Click::FocusStop),
             (Some(Hit::Stats | Hit::Battery), 1) => Some(Click::Page("main")),
             (Some(Hit::Battery), 3) => exec("~/.config/i3/scripts/settings.sh"),
             (Some(Hit::Launcher), 1) => exec("~/.config/rofi/scripts/launcher.sh apps"),

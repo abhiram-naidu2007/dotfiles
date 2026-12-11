@@ -695,10 +695,13 @@ fn settings(ui: &mut Ui, m: &Model) {
     ui.label("World");
     let y = ui.y;
     let bw = (w - 40.0) / 5.0;
-    for (i, (id, name)) in [("meridian", "Meridian"), ("sakuga", "Sakuga"), ("sumi", "Sumi"), ("katha", "Katha"), ("toon", "Toon")].into_iter().enumerate() {
-        ui.button(x + i as f32 * (bw + 10.0), y, bw, 36.0, "", name, m.world == id, Act::Cmd(format!("world {id}")));
+    let bw4 = (w - 30.0) / 4.0;
+    let worlds = [("meridian", "Meridian"), ("sakuga", "Sakuga"), ("sumi", "Sumi"), ("katha", "Katha"), ("toon", "Toon"), ("fluent", "Fluent"), ("verse", "Verse")];
+    for (i, (id, name)) in worlds.into_iter().enumerate() {
+        let (row, col) = (i / 4, i % 4);
+        ui.button(x + col as f32 * (bw4 + 10.0), y + row as f32 * 46.0, bw4, 36.0, "", name, m.world == id, Act::Cmd(format!("world {id}")));
     }
-    ui.y = y + 46.0;
+    ui.y = y + 92.0;
     ui.label("Wallpaper");
     let y = ui.y;
     let bw2 = (w - 20.0) / 3.0;

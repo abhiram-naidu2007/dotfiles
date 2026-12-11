@@ -36,7 +36,7 @@ pub struct Walls {
     hits: Vec<(IRect, WAct)>,
     dirty: bool,
     loading: bool,
-    islands: [Island; 5],
+    islands: [Island; 7],
     waker: Waker,
 }
 
@@ -48,7 +48,7 @@ pub enum WAct {
     World(WorldId),
 }
 
-const ORDER: [WorldId; 5] = [WorldId::Meridian, WorldId::Sakuga, WorldId::Sumi, WorldId::Katha, WorldId::Toon];
+const ORDER: [WorldId; 7] = [WorldId::Meridian, WorldId::Sakuga, WorldId::Sumi, WorldId::Katha, WorldId::Toon, WorldId::Fluent, WorldId::Verse];
 
 fn wname(w: WorldId) -> &'static str {
     match w {
@@ -57,6 +57,8 @@ fn wname(w: WorldId) -> &'static str {
         WorldId::Sakuga => "sakuga",
         WorldId::Toon => "toon",
         WorldId::Sumi => "sumi",
+        WorldId::Fluent => "fluent",
+        WorldId::Verse => "verse",
     }
 }
 
@@ -67,10 +69,12 @@ fn title(w: WorldId) -> &'static str {
         WorldId::Sakuga => "Sakuga",
         WorldId::Toon => "Toon",
         WorldId::Sumi => "Sumi",
+        WorldId::Fluent => "Fluent",
+        WorldId::Verse => "Verse",
     }
 }
 
-fn islands() -> [Island; 5] {
+fn islands() -> [Island; 7] {
     let mut t = Theme::load();
     ORDER.map(|w| {
         t.world = World::get(w);
@@ -319,6 +323,8 @@ impl Walls {
             "sakuga" => WorldId::Sakuga,
             "toon" => WorldId::Toon,
             "sumi" => WorldId::Sumi,
+            "fluent" => WorldId::Fluent,
+            "verse" => WorldId::Verse,
             _ => WorldId::Meridian,
         }
     }

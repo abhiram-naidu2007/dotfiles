@@ -10,7 +10,7 @@ Two moods share the same hues and differ only in lightness and chroma:
   paper  warm cream and ink for reading; hues are fixed, the wallpaper is ignored
 Every template in templates/ is rendered to the path on its first line:
   # target: ~/.config/x
-Usage: apply.py [--mode night|paper] [--world meridian|sakuga|sumi|katha|toon] WALLPAPER
+Usage: apply.py [--mode night|paper] [--world meridian|sakuga|sumi|katha|toon|fluent|verse] WALLPAPER
        apply.py --check ...   print the palette only
 """
 import json, math, os, subprocess, sys
@@ -108,6 +108,10 @@ WORLDS = {
     "toon":     dict(base="#2a2244", accent="#ffd45c", accent2="#8ee3c8", tint=0.034, accent_c=1.1),
     # Sumi: ink on black, no tint, a white accent and the red of a seal stamp
     "sumi":     dict(base="#000000", accent="#f2f2f2", accent2="#c8102e", tint=0.0, accent_c=0.0),
+    # Fluent: Mica greys with a breath of blue, the light-blue accent and a lilac second
+    "fluent":   dict(base="#1c2230", accent="#60cdff", accent2="#c3a6ff", tint=0.010, accent_c=1.0),
+    # Verse: night over the city, hot magenta, the cyan of a misprint
+    "verse":    dict(base="#170b30", accent="#ff2e88", accent2="#2de2e6", tint=0.045, accent_c=1.9, accent_L=0.64, accent_ratio=5.0),
 }
 
 
@@ -147,7 +151,9 @@ def palette(wallpaper, mode="night", world=None):
         w = WORLDS[world]
         tint = w["tint"]
         L, C, ratio = m["accent"]
-        m["accent"] = (L, C * w["accent_c"], ratio)
+        # accent_L: a deeper, louder accent for worlds that need saturation (Verse); readable()
+        # still lifts it until it meets the contrast target
+        m["accent"] = (w.get("accent_L", L), C * w["accent_c"], w.get("accent_ratio", ratio))
     names = ("crust", "mantle", "bg", "surface", "surface1", "surface2")
     # the raised layers carry a little more of the hue than the background
     p = {n: oklch(L, tint * (1 if i < 3 else 1.3), base_h) for i, (n, L) in enumerate(zip(names, m["layers"]))}

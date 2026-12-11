@@ -9,6 +9,8 @@ pub enum Ease {
     OutExpo,
     OutBack(f32),
     OutElastic,
+    /// Held frames, like animation shot on twos: the cubic curve in four visible steps.
+    Twos,
 }
 
 impl Ease {
@@ -29,6 +31,10 @@ impl Ease {
             Ease::OutBack(s) => {
                 let u = t - 1.0;
                 1.0 + (s + 1.0) * u * u * u + s * u * u
+            }
+            Ease::Twos => {
+                let s = (t * 4.0).ceil() / 4.0;
+                1.0 - (1.0 - s).powi(3)
             }
             Ease::OutElastic => {
                 if t == 0.0 || t == 1.0 {

@@ -23,7 +23,7 @@
 #                            on = a live scene moves while the workspace is empty and the machine is
 #                            on mains; always = also behind windows; off = a still frame of it
 #   rice mode night|paper|next     night = the world's own theme, paper = e-ink reading
-#   rice world meridian|sakuga|sumi|katha|toon|next|none [FILE]
+#   rice world meridian|sakuga|sumi|katha|toon|fluent|verse|next|none [FILE]
 #                            a loka world: its own hues for every program (the shell, terminal,
 #                            i3, rofi, GTK, Neovim ...) and one of its wallpapers, pictures or
 #                            videos (videos: Meridian only) in ~/dotfiles/wallpaper/NAME (FILE, else the last one used
@@ -50,7 +50,7 @@ PICTURES="$HOME/Pictures/wallpapers"
 WALLS=("$DOT/wallpaper" "$PICTURES")
 SCENE_DIR="$DATA/mathwall/scenes"
 MODES=(night paper)
-WORLDS=(meridian sakuga sumi katha toon)
+WORLDS=(meridian sakuga sumi katha toon fluent verse)
 LOKA_WALLS="$DOT/wallpaper"
 mkdir -p "$STATE" "$CACHE"
 

@@ -25,6 +25,11 @@ corner-bl      none
 corner-br      hop desktop
 ";
 
+/// HOP_DRY=1: report what would happen, change nothing (for trying the daemon on a live desktop)
+pub fn dry() -> bool {
+    std::env::var_os("HOP_DRY").is_some()
+}
+
 pub struct Conf {
     map: HashMap<String, String>,
 }
@@ -62,8 +67,11 @@ impl Conf {
     /// Run the action bound to `name`. Returns false when nothing is bound.
     pub fn fire(&self, name: &str) -> bool {
         let Some(cmd) = self.get(name) else { return false };
-        if std::env::var_os("HOP_DEBUG").is_some() {
+        if std::env::var_os("HOP_DEBUG").is_some() || dry() {
             eprintln!("hop: {name} -> {cmd}");
+        }
+        if dry() {
+            return true;
         }
         if let Some(c) = cmd.strip_prefix("i3 ") {
             if let Ok(mut i3) = crate::i3::I3::connect() {

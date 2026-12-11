@@ -12,6 +12,7 @@ case "$action" in
           notify-send -t 1500 -i edit-copy "path copied" "$arg" ;;
   term)   cd "$(folder)" && exec "$term" ;;                 # Ctrl+T
   edit)   exec "$term" -e "${EDITOR:-nvim}" "$arg" ;;       # Ctrl+O
+  look)   exec ql "$arg" ;;                                 # Ctrl+I: Quick Look
   calc)   result=${arg##* = }                               # "2^10 = 1024" or a history row
           printf %s "$result" | xclip -selection clipboard
           if [ "$result" != "$arg" ]; then
