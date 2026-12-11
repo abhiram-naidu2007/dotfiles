@@ -50,7 +50,7 @@ pub fn run(arg: Option<&str>) -> Result<(), Box<dyn std::error::Error>> {
         "toggle" => {
             let on = !enabled();
             set(on)?;
-            notify("Autotile", if on { "on: new windows split along the longer side" } else { "off: Super+V and Super+Shift+V choose the split" });
+            notify("Autotile", if on { "on: new windows split along the longer side" } else { "off: Super+V and Super+Shift+V choose the split" }, if on { "button-toggle-on" } else { "button-toggle-off" });
         }
         "status" => println!("{}", if enabled() { "on" } else { "off" }),
         "daemon" => return crate::daemon::run(),

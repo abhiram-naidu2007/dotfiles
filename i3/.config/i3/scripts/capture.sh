@@ -45,9 +45,9 @@ shot() {
               niri msg action screenshot-window --path "$f" >/dev/null || exit 1
               exit 0
             elif [ -n "$WL" ]; then
-              notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "window shots need niri"; exit 0
+              notify-send -a capture -t 3000 -i dialog-warning -h string:sound-name:outcome-failure "Screenshot" "window shots need niri"; exit 0
             else
-              win=$(xdotool getactivewindow 2>/dev/null) || { notify-send -a capture -t 3000 -i dialog-warning "Screenshot" "no focused window"; exit 0; }
+              win=$(xdotool getactivewindow 2>/dev/null) || { notify-send -a capture -t 3000 -i dialog-warning -h string:sound-name:outcome-failure "Screenshot" "no focused window"; exit 0; }
               maim -u -i "$win" "$f"
             fi ;;
     *)      if [ -n "$WL" ]; then o=$(output); grim ${o:+-o "$o"} "$f"; else maim -u "$f"; fi ;;
@@ -66,7 +66,7 @@ rec_stop() {
   for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   rm -f "$PIDFILE" "$OUTFILE"
   printf %s "$f" | "$DESK" copy
-  notify-send -a capture -t 5000 -i video-x-generic "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
+  notify-send -a capture -t 5000 -i video-x-generic -h boolean:suppress-sound:true "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
 path is on the clipboard"
 }
 
@@ -89,7 +89,7 @@ rec_start() {
     [ -n "$sink" ] && audio=(-f pulse -i "$sink.monitor" -c:a aac -b:a 160k)
   fi
   if [ "$w" -lt 160 ] || [ "$h" -lt 120 ]; then          # a stray click on the bar or a tiny drag
-    notify-send -a capture -t 3500 -i dialog-warning "Recording not started" "area ${w}x${h} is too small: drag a rectangle or click a window"
+    notify-send -a capture -t 3500 -i dialog-warning -h string:sound-name:outcome-failure "Recording not started" "area ${w}x${h} is too small: drag a rectangle or click a window"
     exit 0
   fi
   mkdir -p "$HOME/Videos"
@@ -132,8 +132,8 @@ rec_start() {
     echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
     sleep 0.5
   fi
-  if recording; then notify-send -a capture -t 2500 -i media-record "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
-  else rm -f "$PIDFILE" "$OUTFILE"; notify-send -a capture -u critical "Recording did not start" "ffmpeg exited"; fi
+  if recording; then notify-send -a capture -t 2500 -i media-record -h boolean:suppress-sound:true "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
+  else rm -f "$PIDFILE" "$OUTFILE"; notify-send -a capture -u critical -h string:sound-name:outcome-failure "Recording did not start" "ffmpeg exited"; fi
 }
 
 menu() {

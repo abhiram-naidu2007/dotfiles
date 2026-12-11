@@ -78,6 +78,8 @@ struct App {
     worst: Duration,
     frames: u64,
     stats_log: bool,
+    /// a recording state was read once: changes after it are sounded
+    rec_known: bool,
     times: Vec<f32>,
     walls: crate::walls::Walls,
     walls_s: Option<disp::Surface>,
@@ -462,6 +464,7 @@ impl App {
             Act::WifiToggle => {
                 let on = self.m.wifi.as_ref().map(|w| w.enabled).unwrap_or(false);
                 spawn(&["nmcli", "radio", "wifi", if on { "off" } else { "on" }]);
+                crate::sound::toggle(!on);
             }
             Act::WifiScan => self.wifi_scan(),
             Act::WifiPick(ssid) => {
@@ -491,7 +494,10 @@ impl App {
                     w.send(services::Msg::WifiDone(true, String::new()));
                 });
             }
-            Act::BtToggle => services::bt_action("power", None),
+            Act::BtToggle => {
+                services::bt_action("power", None);
+                crate::sound::toggle(!self.m.bt.as_ref().is_some_and(|b| b.powered));
+            }
             Act::BtScan => {
                 self.m.bt_scanning = true;
                 services::bt_action("scan", None);
@@ -500,6 +506,7 @@ impl App {
             Act::Coffee => {
                 let on = !self.m.coffee;
                 self.set_coffee(on);
+                crate::sound::toggle(on);
             }
             Act::Profile(p) => {
                 services::set_profile(p);
@@ -565,6 +572,8 @@ impl App {
                 self.m.dnd = !self.m.dnd;
                 self.m.cfg.dnd = self.m.dnd;
                 self.m.cfg.save();
+                self.sync_quiet();
+                crate::sound::toggle(self.m.dnd);
                 // pressed from the keyboard there is nothing else to see, so say it
                 if !self.isl.expanded {
                     let what = if self.m.dnd { "On · notifications wait" } else { "Off" };
@@ -575,6 +584,8 @@ impl App {
                 if let Some((dnd, profile, live)) = self.game_prev.take() {
                     self.m.game = false;
                     self.m.dnd = dnd;
+                    self.sync_quiet();
+                    crate::sound::toggle(false);
                     let p: &'static str = match profile.as_str() { "power-saver" => "power-saver", "performance" => "performance", _ => "balanced" };
                     services::set_profile(p);
                     self.m.profile = p.to_owned();
@@ -587,6 +598,7 @@ impl App {
                     }
                     self.isl.show(island::Toast::plain("\u{f0297}", "Game mode", "Off", None, now + Duration::from_millis(1800)), now);
                 } else {
+                    crate::sound::toggle(true);
                     self.game_prev = Some((self.m.dnd, self.m.profile.clone(), self.m.live.clone()));
                     self.m.game = true;
                     self.m.dnd = true;
@@ -605,6 +617,7 @@ impl App {
             Act::NightLight => {
                 self.m.cfg.night_light = !self.m.cfg.night_light;
                 self.m.cfg.save();
+                crate::sound::toggle(self.m.cfg.night_light);
                 self.night_light();
             }
             Act::LiveToggle => rice(&["live", "toggle"]),
@@ -686,6 +699,14 @@ impl App {
             }
         }
         self.isl.mark();
+    }
+
+    /// Tell the sound player what Do not Disturb and game mode are now (before a sound that
+    /// answers turning them on or off).
+    fn sync_quiet(&self) {
+        use std::sync::atomic::Ordering::Relaxed;
+        crate::sound::DND.store(self.m.dnd, Relaxed);
+        crate::sound::GAME.store(self.m.game, Relaxed);
     }
 
     fn rec_cmd(&mut self, args: Vec<String>) {
@@ -777,10 +798,12 @@ impl App {
         self.m.dnd = prev;
         if finished {
             let mins = total.as_secs().div_ceil(60);
-            spawn(&["notify-send", "-a", "Focus", "-i", "alarm-symbolic", "Focus done", &format!("{mins} min. Time for a break.")]);
-            sound("connect");
+            // the one reward on the desktop: it plays its own sound, the notification stays quiet
+            spawn(&["notify-send", "-a", "Focus", "-i", "alarm-symbolic", "-h", "boolean:suppress-sound:true", "Focus done", &format!("{mins} min. Time for a break.")]);
+            sound("complete");
         } else {
             self.toast("\u{f051f}", "Focus", "stopped", None, 1500, now);
+            sound("off");
         }
         self.bar.set_session(None);
     }
@@ -842,6 +865,7 @@ impl App {
                     self.focus = Some((now + total, total, prev));
                     self.m.dnd = true;
                     self.toast("\u{f051f}", "Focus", &format!("{mins} min · notifications held"), Some(1.0), 2200, now);
+                    sound("on");
                 }
             },
             "nightlight" => self.act(Act::NightLight, now),
@@ -882,6 +906,8 @@ impl App {
                     } else if b.pct <= 5 && self.low_warned < 2 {
                         self.low_warned = 2;
                         spawn(&["notify-send", "-u", "critical", "-a", "Battery", "-i", "battery-caution", &format!("Battery {}%", b.pct), "Plug in now. The laptop shuts down at 2% and unsaved work is lost."]);
+                        // the notification plays the alert; once more, so 5 % is not the same as 15 %
+                        crate::sound::play_after("alert", 900);
                     } else if b.pct <= 15 && self.low_warned < 1 {
                         self.low_warned = 1;
                         let mut t = island::Toast::plain("\u{f0083}", "Low battery", &format!("{}% left · plug in soon", b.pct), Some(b.pct as f32 / 100.0), now + Duration::from_millis(3500));
@@ -960,6 +986,11 @@ impl App {
                             crate::sound::play_level(o.level);
                         }
                     }
+                }
+                if let (Some(m), Some(prev)) = (a.mic, self.m.mic)
+                    && m.muted != prev.muted
+                {
+                    crate::sound::toggle(!m.muted);
                 }
                 self.m.vol = a.out;
                 self.m.mic = a.mic;
@@ -1050,12 +1081,14 @@ impl App {
                     self.m.notifs.remove(0);
                 }
                 notify::save(&self.m.notifs);
+                // the sender's sound-name wins (a failed action is "denied" even when critical);
+                // what Do not Disturb holds back is decided in sound.rs
+                match n.sound {
+                    Some("") => {}
+                    Some(s) => sound(s),
+                    None => sound(if n.critical { "alert" } else { "notify" }),
+                }
                 if !self.m.dnd || n.critical {
-                    match n.sound {
-                        Some("") => {}
-                        Some(s) if !n.critical => sound(s),
-                        _ => sound(if n.critical { "alert" } else { "notify" }),
-                    }
                     let secs = if n.critical { 10 } else if timeout > 0 { (timeout as u64 / 1000).clamp(2, 10) } else { self.m.cfg.toast_secs };
                     let action = n.actions.iter().find(|(k, _)| k != "default").cloned();
                     let has_default = n.actions.iter().any(|(k, _)| k == "default");
@@ -1078,7 +1111,18 @@ impl App {
                 notify::save(&self.m.notifs);
             }
             Msg::Ipc(l) => self.ipc(&l, now),
-            Msg::Rec(r) => self.m.rec = r,
+            Msg::Rec(r) => {
+                if self.rec_known {
+                    match (&self.m.rec, &r) {
+                        (None, Some(_)) => sound("recstart"),
+                        (Some(_), None) => sound("recstop"),
+                        (Some(a), Some(b)) if a.paused != b.paused => crate::sound::toggle(!b.paused),
+                        _ => {}
+                    }
+                }
+                self.rec_known = true;
+                self.m.rec = r;
+            }
             Msg::Resumed => {
                 self.resumed = true;
                 self.rec_status();
@@ -1189,7 +1233,7 @@ impl App {
         let t0 = Instant::now();
         let mut drew = false;
         self.bar.set_open_page(if self.isl.expanded { Some(self.isl.page) } else { None });
-        crate::sound::QUIET.store(self.m.dnd || self.m.game, std::sync::atomic::Ordering::Relaxed);
+        self.sync_quiet();
         if self.bar.needs_frame(now) {
             let d = self.bar.render(&mut self.bar_s.pixmap, &mut self.fonts, &mut self.icons, now);
             self.disp.present(&mut self.bar_s, d)?;
@@ -1333,6 +1377,7 @@ pub fn run() -> disp::Result<()> {
         worst: Duration::ZERO,
         frames: 0,
         stats_log: std::env::var_os("LOKA_STATS").is_some(),
+        rec_known: false,
         times: Vec::new(),
         walls,
         walls_s: None,

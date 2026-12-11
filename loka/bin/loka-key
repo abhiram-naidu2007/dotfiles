@@ -6,8 +6,8 @@ fi
 case "$fn" in
     powermenu) exec ~/.config/i3/scripts/powermenu.sh ;;
     controls) exec ~/.config/i3/scripts/settings.sh ;;
-    calendar) exec notify-send -t 8000 "$(date '+%A %d %B %Y')" "$(cal | sed 1d)" ;;
+    calendar) exec notify-send -t 8000 -h boolean:suppress-sound:true "$(date '+%A %d %B %Y')" "$(cal | sed 1d)" ;;
 esac
 systemctl --user restart loka.service
-notify-send -u low "$fn" "loka was not answering; restarted it"
+notify-send -u low -h string:sound-name:outcome-failure "$fn" "loka was not answering; restarted it"
 exit 1

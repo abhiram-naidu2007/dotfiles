@@ -179,7 +179,7 @@ pub fn run(mode: Mode) -> Result<(), Box<dyn std::error::Error>> {
                             if let Some(c) = c {
                                 let hex = format!("#{:02x}{:02x}{:02x}", (c.0 * 255.0).round() as u8, (c.1 * 255.0).round() as u8, (c.2 * 255.0).round() as u8);
                                 crate::copy(&hex);
-                                notify("Colour copied", &format!("{hex}  ·  rgb({}, {}, {})", (c.0 * 255.0).round(), (c.1 * 255.0).round(), (c.2 * 255.0).round()));
+                                notify("Colour copied", &format!("{hex}  ·  rgb({}, {}, {})", (c.0 * 255.0).round(), (c.1 * 255.0).round(), (c.2 * 255.0).round()), "outcome-success");
                                 println!("{hex}");
                             }
                             return Ok(());

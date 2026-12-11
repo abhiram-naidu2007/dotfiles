@@ -113,7 +113,7 @@ def main():
         # rofi has gone; give the window under it a moment to take the keyboard back
         subprocess.run([DESK, "type", out])
     else:
-        subprocess.run(["notify-send", "-a", "glyph", "-t", "1500", out[:60], "copied"])
+        subprocess.run(["notify-send", "-a", "glyph", "-t", "1500", "-h", "string:sound-name:outcome-success", out[:60], "copied"])
 
 
 if __name__ == "__main__":

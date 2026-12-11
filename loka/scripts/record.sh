@@ -62,7 +62,7 @@ join_segments() {
                rm -f "${ok[@]}"
            else
                rm -f "$FILE"
-               notify-send -a Recording -u critical "Recording not joined" "the parts are kept: ${ok[0]%.part0.mp4}.part*.mp4"
+               notify-send -a Recording -h string:sound-name:outcome-failure -u critical "Recording not joined" "the parts are kept: ${ok[0]%.part0.mp4}.part*.mp4"
            fi
            rm -f "$list" ;;
     esac
@@ -148,7 +148,7 @@ case "$1" in
         if [ -n "${WAYLAND_DISPLAY:-}" ]; then
             if ! command -v wf-recorder >/dev/null; then
                 unload_modules "$MODULES"
-                notify-send -a Recording -u critical "Recording not started" "wf-recorder is not installed"
+                notify-send -a Recording -h string:sound-name:outcome-failure -u critical "Recording not started" "wf-recorder is not installed"
                 exit 1
             fi
             REC_BIN="wf-recorder"
@@ -189,7 +189,7 @@ case "$1" in
             W=$(( W / 2 * 2 )); H=$(( H / 2 * 2 ))
             if [ "$W" -lt 160 ] || [ "$H" -lt 120 ]; then
                 unload_modules "$MODULES"
-                notify-send -a Recording -i dialog-warning "Recording not started" "area ${W}x${H} is too small"
+                notify-send -a Recording -h string:sound-name:outcome-failure -i dialog-warning "Recording not started" "area ${W}x${H} is too small"
                 exit 1
             fi
             grab=(-f x11grab -framerate "$FPS" -video_size "${W}x${H}" -i "${DISPLAY:-:0}+${X},${Y}")
@@ -213,7 +213,7 @@ case "$1" in
             unload_modules "$MODULES"
             echo "failed" >&2
             tail -4 "$STATE_DIR/record.log" >&2
-            notify-send -a Recording -u critical "Recording did not start" "$(tail -2 "$STATE_DIR/record.log" 2>/dev/null | tr '\n' ' ')"
+            notify-send -a Recording -h string:sound-name:outcome-failure -u critical "Recording did not start" "$(tail -2 "$STATE_DIR/record.log" 2>/dev/null | tr '\n' ' ')"
             exit 1
         fi
 

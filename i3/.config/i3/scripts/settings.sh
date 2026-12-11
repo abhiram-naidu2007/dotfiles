@@ -24,5 +24,5 @@ choice=$(printf '%s\n' "${!CMD[@]}" | sort | rofi -dmenu -i -p "󰒓" -mesg "qui
 [ -n "$choice" ] || exit 0
 cmd=${CMD[$choice]}
 command -v "${cmd%% *}" >/dev/null \
-  || { notify-send -u critical "Settings" "${cmd%% *} is not installed"; exit 1; }
+  || { notify-send -u critical -h string:sound-name:outcome-failure "Settings" "${cmd%% *} is not installed"; exit 1; }
 exec bash -c "$cmd"

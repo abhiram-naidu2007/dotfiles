@@ -83,7 +83,7 @@ def open_with(target):
 
 def copy_say(text, title):
     """An action that copies `text` and shows it."""
-    return ["sh", "-c", 'printf %s "$1" | "$HOME/.local/bin/desk" copy; notify-send -a plumb -t 4000 "$2" "$1"', "sh", text, title]
+    return ["sh", "-c", 'printf %s "$1" | "$HOME/.local/bin/desk" copy; notify-send -a plumb -t 4000 -h string:sound-name:outcome-success "$2" "$1"', "sh", text, title]
 
 
 def calc(expr):
@@ -171,7 +171,7 @@ def main():
     words = [a for a in args if a not in ("--menu", "--dry")]
     text = " ".join(words) if words else selection()
     if not text.strip():
-        subprocess.run(["notify-send", "-a", "plumb", "-t", "2000", "plumb", "select some text first"])
+        subprocess.run(["notify-send", "-a", "plumb", "-t", "2000", "-h", "string:sound-name:outcome-failure", "plumb", "select some text first"])
         return 1
     rs = routes(text)
     if dry:

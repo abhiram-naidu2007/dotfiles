@@ -10,6 +10,10 @@
                                    in the nearest octave. For tick it also makes the volume
                                    scale vol0..vol10; open, close, notify, connect and
                                    disconnect get two more takes a few cents apart
+  rice-sound kit [DIR]             build the whole set from one family of sounds, by the recipe
+                                   in KIT (default DIR: ~/.local/share/rice/sources/macos, files
+                                   named Basso.aiff, Glass.aiff, Hero.aiff, Ping.aiff, Pop.aiff,
+                                   Submarine.aiff, Tink.aiff): every event, takes, the volume scale
   rice-sound note FILE...          the pitch of each file and its nearest note in the key
   rice-sound reset EVENT|all       back to the built-in sound
   rice-sound play EVENT            hear it (through loka's own player)
@@ -55,6 +59,13 @@ EVENTS = {
     "charge":     (-22, 600, 900, +1, "charger in: rising, bright, a little longer"),
     "screenshot": (-25, 160, 300, 0, "shutter: dry mechanical click"),
     "arm":        (-27, 200, 320, 0, "power menu armed: press again to confirm"),
+    "done":       (-31, 120, 220, +1, "it worked (copied, saved): tiny rising pair, high"),
+    "denied":     (-27, 200, 320, -1, "it did not work: low, dull, short"),
+    "on":         (-31, 120, 220, +1, "a state turned on (mic, Do not Disturb): quick step up"),
+    "off":        (-32, 120, 220, -1, "a state turned off: quick step down"),
+    "recstart":   (-27, 300, 450, +1, "recording begins: three notes counting in"),
+    "recstop":    (-27, 320, 500, -1, "recording ends: three notes coming home"),
+    "complete":   (-23, 900, 1300, +1, "you finished something (focus timer): the one fanfare"),
 }
 
 
@@ -88,7 +99,7 @@ SCALE = [-12, -10, -8, -5, -3, 0, 2, 4, 7, 9, 12]
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 KEY = [2, 4, 6, 9, 11]
 # events heard often: three takes, as the built-in set (make.py Take: 0, -5, +6 cents)
-TAKES = {"open", "close", "notify", "connect", "disconnect"}
+TAKES = {"open", "close", "notify", "connect", "disconnect", "done", "on", "off"}
 TAKE_CENTS = [(-5, -0.8), (6, 0.5)]   # (cents, dB) for take 2 and take 3
 
 
@@ -212,6 +223,107 @@ def loka(msg):
         pass  # loka not running: it reads the files when it starts
 
 
+def ring(x, freq, tau=0.012, mix=0.5):
+    """A short ring at exactly `freq`, added under x: a two-pole resonator, decay tau seconds
+    (about 55 ms to -40 dB). A high step played faster loses its own ring; this gives every
+    step the same body, in tune."""
+    r = math.exp(-1 / (tau * RATE))
+    w = 2 * math.pi * freq / RATE
+    a1, a2 = 2 * r * math.cos(w), -r * r
+    y = np.zeros(len(x) + int(5 * tau * RATE))
+    xin = np.concatenate([x, np.zeros(len(y) - len(x))])
+    y1 = y2 = 0.0
+    for n in range(len(y)):
+        y0 = xin[n] + a1 * y1 + a2 * y2
+        y[n] = y0
+        y2, y1 = y1, y0
+    y *= mix * np.abs(x).max() / max(np.abs(y).max(), 1e-12)
+    return xin + y
+
+
+def scale(tick):
+    """vol0 .. vol10 from a tick, the sampler's way (exactly in tune: a time-stretch is 20 to
+    25 cents off on a sound this short), each with the same short ring at its note."""
+    base = midi(f0(trim(tick)))
+    for i, st in enumerate(SCALE):
+        x = trim(shift(tick, st))[: int(0.09 * RATE)]
+        write(OWN / f"vol{i}.wav", fit(ring(x, 440 * 2 ** ((round(base) + st - 69) / 12)), "tick"))
+
+
+# The macOS family, as one instrument in one key. Each event: layers of
+# (source, note, start ms, gain dB, longest ms of that layer). A note is tuned from the
+# source's own pitch, as a sampler would (shorter when higher).
+#   yes and on rise, no and off fall; asks end away from home; good news ends on D
+KIT = {
+    "open":       [("Pop", "A3", 0, 0, 0)],
+    "close":      [("Pop", "F#3", 0, 0, 0)],                                   # under open
+    "tick":       [("Tink", "D5", 0, 0, 0)],
+    "notify":     [("Glass", "F#4", 0, 0, 0)],
+    "alert":      [("Submarine", "E4", 0, 0, 0)],
+    "connect":    [("Ping", "D5", 0, 0, 0)],                                   # home
+    "disconnect": [("Ping", "A4", 0, 0, 0)],                                   # away
+    "charge":     [("Hero", "D4", 0, 0, 0)],                                   # home
+    "arm":        [("Pop", "D4", 0, -2, 110), ("Pop", "E4", 110, 0, 0)],       # a question
+    "denied":     [("Basso", "A3", 0, 0, 0)],                                  # macOS's own "no"
+    "done":       [("Tink", "A5", 0, -2, 55), ("Tink", "D6", 55, 0, 0)],
+    "on":         [("Pop", "A3", 0, -2, 60), ("Pop", "D4", 60, 0, 0)],
+    "off":        [("Pop", "D4", 0, -2, 60), ("Pop", "A3", 60, 0, 0)],
+    "recstart":   [("Pop", "A3", 0, -3, 75), ("Pop", "D4", 75, -1.5, 75), ("Pop", "F#4", 150, 0, 0)],
+    "recstop":    [("Pop", "F#4", 0, -3, 75), ("Pop", "D4", 75, -1.5, 75), ("Pop", "A3", 150, 0, 0)],
+    "screenshot": [("Tink", "A5", 0, 0, 22), ("Pop", "A3", 55, -3, 70)],      # two blades
+    "complete":   [("Hero", "D4", 0, -7, 0), ("Tink", "D5", 0, -3, 0), ("Tink", "F#5", 95, -2, 0),
+                   ("Tink", "A5", 190, -1, 0), ("Tink", "D6", 285, 0, 0)],    # up to D, on a swell
+}
+MACOS = Path.home() / ".local/share/rice/sources/macos"
+
+
+def note_midi(n):
+    """'F#4' -> MIDI number."""
+    return NOTES.index(n[:-1]) + 12 * (int(n[-1]) + 1)
+
+
+def kit(folder):
+    srcs, pitch = {}, {}
+    for layers in KIT.values():
+        for name, *_ in layers:
+            if name not in srcs:
+                f = next(iter(sorted(folder.glob(f"{name}.*"))), None)
+                if f is None:
+                    sys.exit(f"rice-sound: no {name}.* in {folder}")
+                srcs[name] = trim(decode(f))
+                pitch[name] = midi(f0(srcs[name]))
+
+    def build(layers, cents):
+        parts = []
+        for name, note, at, db, longest in layers:
+            x = shift(srcs[name], note_midi(note) - pitch[name] + cents / 100)
+            if longest:
+                n = int(longest / 1000 * RATE)
+                if len(x) > n:
+                    x = x[:n].copy()
+                    k = min(len(x) // 3, int(0.012 * RATE))
+                    x[-k:] *= np.linspace(1, 0, k) ** 2
+            parts.append((int(at / 1000 * RATE), x * 10 ** (db / 20)))
+        out = np.zeros(max(s + len(x) for s, x in parts))
+        for s, x in parts:
+            out[s : s + len(x)] += x
+        return out
+
+    for event, layers in KIT.items():
+        raw = build(layers, 0)
+        write(OWN / f"{event}.wav", fit(raw, event))
+        for k, (cents, db) in enumerate(TAKE_CENTS, 2):
+            take = OWN / f"{event}-{k}.wav"
+            if event in TAKES:
+                write(take, fit(build(layers, cents), event) * 10 ** (db / 20))
+            else:
+                take.unlink(missing_ok=True)
+        if event == "tick":
+            scale(raw)
+        print(f"{event:11} {' + '.join(f'{n} {t}' for n, t, *_ in layers)}")
+    loka("sounds")
+
+
 def need(event):
     if event not in EVENTS:
         sys.exit(f"rice-sound: no event {event!r}; events: {', '.join(EVENTS)}")
@@ -241,6 +353,9 @@ def main(a):
                   f"  high {m['high']:.2f}  pitch {m['octaves']:+.2f} oct  {Path(f).name}")
         if "--json" in a:
             print(json.dumps([{"score": s, "file": f, **m} for s, f, m in rows]))
+        return 0
+    if cmd == "kit" and len(a) in (1, 2):
+        kit(Path(a[1]).expanduser() if len(a) == 2 else MACOS)
         return 0
     if cmd == "note" and len(a) >= 2:
         for f in a[1:]:
@@ -279,8 +394,7 @@ def main(a):
             else:
                 take.unlink(missing_ok=True)
         if a[1] == "tick":
-            for i, st in enumerate(SCALE):
-                write(OWN / f"vol{i}.wav", fit(shift(raw, st), "tick"))
+            scale(raw)
         loka("sounds")
         print(f"{a[1]}: now {Path(a[2]).name}" + (f", {pitch:+.2f} semitones" if pitch else "") + how)
         return 0

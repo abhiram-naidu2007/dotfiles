@@ -13,9 +13,9 @@ if [ -n "${NIRI_SOCKET:-}" ]; then
       | awk '{print $NF}')
   fi
   # auto (at login) stays quiet when there is nothing to arrange
-  [ -z "$ext" ] && { [ -n "$mode" ] && [ "$mode" != auto ] && notify-send -u low "Display" "No external monitor connected"; exit 0; }
+  [ -z "$ext" ] && { [ -n "$mode" ] && [ "$mode" != auto ] && notify-send -u low -h string:sound-name:outcome-failure "Display" "No external monitor connected"; exit 0; }
   [ "$mode" = auto ] && mode=extend
-  [ "$mode" = mirror ] && { notify-send "Display" "niri cannot mirror; extending instead"; mode=extend; }
+  [ "$mode" = mirror ] && { notify-send -h string:sound-name:outcome-success "Display" "niri cannot mirror; extending instead"; mode=extend; }
   case "$mode" in
     extend)  niri msg output "$int" on; niri msg output "$ext" on ;;
     monitor) niri msg output "$ext" on; niri msg output "$int" off ;;
@@ -32,10 +32,10 @@ modes() { awk -v o="$1" '$1 == o {f = 1; next} /^[^ ]/ {f = 0} f {print $1}' <<<
 
 apply() {
   if [ -z "$int" ] && [ -z "$ext" ]; then
-    notify-send -u critical "Display" "No connected output found"; exit 1
+    notify-send -u critical -h string:sound-name:outcome-failure "Display" "No connected output found"; exit 1
   fi
   if [ -z "$ext" ]; then
-    notify-send -u low "Display" "No external monitor connected"
+    notify-send -u low -h string:sound-name:outcome-failure "Display" "No external monitor connected"
     exec xrandr --output "$int" --auto --primary
   fi
   if [ -z "$int" ]; then     # lid closed / panel off: the monitor is all there is
@@ -45,7 +45,7 @@ apply() {
     mirror)
       # largest mode both outputs support, so neither gets scaled or refused
       m=$(grep -Fxf <(modes "$int") <(modes "$ext") | sort -t x -k1,1nr -k2,2nr | head -1)
-      [ -z "$m" ] && { notify-send "Display" "No common mode to mirror; extending instead"; apply extend; return; }
+      [ -z "$m" ] && { notify-send -h string:sound-name:outcome-success "Display" "No common mode to mirror; extending instead"; apply extend; return; }
       xrandr --output "$int" --mode "$m" --primary --output "$ext" --mode "$m" --same-as "$int" ;;
     extend)  xrandr --output "$int" --auto --primary --output "$ext" --auto --right-of "$int" ;;
     monitor) xrandr --output "$ext" --auto --primary --output "$int" --off ;;

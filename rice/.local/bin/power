@@ -90,8 +90,10 @@ def set_profile(p):
                    check=True, capture_output=True, timeout=10)
 
 
-def notify(title, body=""):
-    subprocess.run(["notify-send", "-a", "power", "-t", "3000", "-i", "battery", title, body],
+def notify(title, body="", sound="suppress"):
+    """A notification; quiet unless `sound` names one (the charger in or out already sounded)."""
+    hint = "boolean:suppress-sound:true" if sound == "suppress" else f"string:sound-name:{sound}"
+    subprocess.run(["notify-send", "-a", "power", "-t", "3000", "-i", "battery", "-h", hint, title, body],
                    capture_output=True, timeout=5)
 
 
@@ -227,7 +229,7 @@ def menu():
         choose(cur, pin=True)
     else:
         choose(NAMES[key], pin=False)
-    notify("Power: " + status()[0])
+    notify("Power: " + status()[0], sound="outcome-success")
 
 
 def watch():

@@ -17,7 +17,7 @@ if [ -n "${NIRI_SOCKET:-}" ]; then
         exit 0
     fi
     for c in btop tty-clock fastfetch cava jq; do
-        command -v "$c" >/dev/null || { notify-send "showcase" "missing: $c"; exit 1; }
+        command -v "$c" >/dev/null || { notify-send -h string:sound-name:outcome-failure "showcase" "missing: $c"; exit 1; }
     done
     last=$(niri msg -j workspaces | jq -r '. as $a | ($a[] | select(.is_focused) | .output) as $o
         | [$a[] | select(.output == $o)] | max_by(.idx) | .idx')
@@ -53,7 +53,7 @@ if [ "$1" = stop ] || i3-msg -t get_tree | grep -q '"class":"dev.showcase.'; the
     exit 0
 fi
 for c in btop tty-clock fastfetch cava jq; do
-    command -v "$c" >/dev/null || { notify-send "showcase" "missing: $c"; exit 1; }
+    command -v "$c" >/dev/null || { notify-send -h string:sound-name:outcome-failure "showcase" "missing: $c"; exit 1; }
 done
 
 # the focused workspace if it has no windows, else the lowest number not in use
@@ -62,7 +62,7 @@ WS=$(i3-msg -t get_tree | jq -r '
   | ($all[] | select([.. | objects | select(.focused? == true)] | length > 0)) as $here
   | if ([$here | .. | objects | select(.window? != null)] | length) == 0 then $here.num
     else ([range(1; 11)] - [$all[].num])[0] // empty end')
-[ -n "$WS" ] || { notify-send "showcase" "no free workspace among 1-10"; exit 1; }
+[ -n "$WS" ] || { notify-send -h string:sound-name:outcome-failure "showcase" "no free workspace among 1-10"; exit 1; }
 i3-msg "workspace --no-auto-back-and-forth number $WS; append_layout $LAYOUT" >/dev/null
 $T --class=dev.showcase.btop  --font-size=10 -e btop &
 $T --class=dev.showcase.fetch --font-size=10 -e "$PANE" fetch &

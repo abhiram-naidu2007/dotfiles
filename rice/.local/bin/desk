@@ -37,7 +37,7 @@ niri_ws() {
 }
 
 start() {
-  command -v "$1" >/dev/null || { notify-send -u critical -a desk "$1 is not installed"; exit 1; }
+  command -v "$1" >/dev/null || { notify-send -u critical -a desk -h string:sound-name:outcome-failure "$1 is not installed"; exit 1; }
   setsid "$@" >/dev/null 2>&1 < /dev/null &
 }
 

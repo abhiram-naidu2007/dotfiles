@@ -85,7 +85,17 @@ pub fn sound_for(name: &str) -> Option<&'static str> {
         "power-plug" => "charge",
         "power-unplug" => "disconnect",
         "battery-low" | "battery-caution" | "dialog-warning" | "dialog-error" | "suspend-error" => "alert",
-        "message-new-instant" | "message-new-email" | "message" | "bell" | "dialog-information" | "complete" => "notify",
+        "message-new-instant" | "message-new-email" | "message" | "bell" | "dialog-information" | "dialog-question" => "notify",
+        // what you did yourself: it worked, it did not, a state turned on or off
+        "outcome-success" | "done" => "done",
+        "outcome-failure" | "denied" => "denied",
+        "button-toggle-on" | "on" => "on",
+        "button-toggle-off" | "off" => "off",
+        "recording-start" => "recstart",
+        "recording-stop" => "recstop",
+        // something finished: a timer, a long task; and the hello at login
+        "complete" | "alarm-clock-elapsed" => "complete",
+        "desktop-login" => "connect",
         _ => return None,
     })
 }

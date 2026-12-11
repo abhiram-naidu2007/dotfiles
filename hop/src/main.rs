@@ -25,8 +25,10 @@ use std::process::{Command, Stdio};
 /// Hint letters, the most comfortable first: home row, then the rows above and below.
 pub const ALPHABET: &str = "asdfjklghqweruiopzxcvbnmty";
 
-pub fn notify(title: &str, body: &str) {
-    let _ = Command::new("notify-send").args(["-a", "hop", "-t", "2500", title, body]).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+/// A notification with loka's sound for it (a freedesktop sound name: outcome-success, ...).
+pub fn notify(title: &str, body: &str, sound: &str) {
+    let hint = format!("string:sound-name:{sound}");
+    let _ = Command::new("notify-send").args(["-a", "hop", "-t", "2500", "-h", &hint, title, body]).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
 }
 
 pub fn copy(s: &str) {

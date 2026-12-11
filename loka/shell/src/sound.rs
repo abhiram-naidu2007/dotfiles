@@ -11,6 +11,16 @@
 //! licences such as Epidemic Sound's forbid passing the files on), else from the
 //! generated set in `~/dotfiles/loka/sounds/` (made by `loka/sounds/make.py`).
 //!
+//! The vocabulary: one sound, one meaning, everywhere.
+//!   what arrives    alert (the machine needs you now), notify (someone or something wants
+//!                   you), connect / disconnect (gained / lost), charge (energy in)
+//!   what you did    done (it worked: copied, saved), denied (it did not), on / off (a state
+//!                   you can't see changed: mic, Do not Disturb, caffeine), recstart /
+//!                   recstop (the screen is, or is no longer, being recorded), arm (press
+//!                   again?), screenshot, open / close (the island), tick (volume level)
+//!   reward          complete (you finished something: the focus timer); rare, so it may
+//!                   be the longest and most musical
+//!
 //! Rules (the why is in loka/sounds/make.py):
 //! - a sound says what the eyes may miss: notifications, connections, charging,
 //!   the volume level; never what you just did and watch (switching workspaces)
@@ -18,7 +28,8 @@
 //!   day is never quite the same twice; your own `open.wav` replaces all three
 //! - the volume tick is a note on the scale: `vol0` (low) to `vol10` (high), else `tick`
 //! - priority: while an important sound plays, smaller ones wait their turn (are dropped)
-//! - Do not Disturb and game mode silence all but `alert`
+//! - Do not Disturb silences what arrives on its own (notify, connect, disconnect, charge);
+//!   what you did yourself still answers. Game mode silences all but `alert`
 //! - one sound at most every 70 ms, so a held key does not rattle
 
 use std::collections::HashMap;
@@ -35,22 +46,30 @@ use pulseaudio::protocol::{self, ChannelMap, Command, Prop, SampleFormat, Sample
 
 /// Every event loka plays, most important first; each needs at least `<name>.wav`.
 pub const NAMES: &[&str] = &[
-    "alert", "charge", "notify", "connect", "disconnect", "screenshot", "arm", "open", "close", "tick",
+    "alert", "charge", "complete", "notify", "connect", "disconnect", "recstart", "recstop", "screenshot",
+    "arm", "denied", "done", "on", "off", "open", "close", "tick",
 ];
 
 fn priority(event: &str) -> u8 {
     match event {
         "alert" => 5,
-        "charge" => 4,
-        "notify" | "connect" | "disconnect" => 3,
-        "screenshot" | "arm" => 2,
-        "open" | "close" => 1,
+        "charge" | "complete" => 4,
+        "notify" | "connect" | "disconnect" | "recstart" | "recstop" => 3,
+        "screenshot" | "arm" | "denied" => 2,
+        "done" | "on" | "off" | "open" | "close" => 1,
         _ => 0,
     }
 }
 
-/// Set by the app: Do not Disturb or game mode is on.
-pub static QUIET: AtomicBool = AtomicBool::new(false);
+/// Set by the app: Do not Disturb is on.
+pub static DND: AtomicBool = AtomicBool::new(false);
+/// Set by the app: game mode is on.
+pub static GAME: AtomicBool = AtomicBool::new(false);
+
+/// Sounds that arrive on their own, which Do not Disturb holds back.
+fn arrives(event: &str) -> bool {
+    matches!(event, "notify" | "connect" | "disconnect" | "charge")
+}
 
 enum Req {
     Play(&'static str, Option<u8>),
@@ -60,7 +79,10 @@ enum Req {
 static TX: OnceLock<Sender<Req>> = OnceLock::new();
 
 fn send(name: &'static str, step: Option<u8>) {
-    if !crate::config::SOUNDS.load(Ordering::Relaxed) || (QUIET.load(Ordering::Relaxed) && name != "alert") {
+    if !crate::config::SOUNDS.load(Ordering::Relaxed)
+        || (GAME.load(Ordering::Relaxed) && name != "alert")
+        || (DND.load(Ordering::Relaxed) && arrives(name))
+    {
         return;
     }
     if let Some(tx) = TX.get() {
@@ -71,6 +93,19 @@ fn send(name: &'static str, step: Option<u8>) {
 /// Play an event's sound now (its next take).
 pub fn play(name: &'static str) {
     send(name, None);
+}
+
+/// A state you can't see changed: `on` or `off`.
+pub fn toggle(on: bool) {
+    play(if on { "on" } else { "off" });
+}
+
+/// Play it after `ms`, without holding up the caller (an alert said twice).
+pub fn play_after(name: &'static str, ms: u64) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ms));
+        play(name);
+    });
 }
 
 /// The volume tick, as the note for `level` (0.0 to 1.0) on the scale.
@@ -431,7 +466,9 @@ mod tests {
         for n in events() {
             let b = std::fs::read(dir.join(format!("{n}.wav"))).unwrap_or_else(|_| panic!("sounds/{n}.wav missing"));
             let w = Wav::parse(&b).unwrap();
-            assert!(w.duration() < Duration::from_secs(1), "{n} is too long for a UI sound");
+            // the one reward may ring a little longer; everything else stays under a second
+            let limit = if n == "complete" { Duration::from_millis(1500) } else { Duration::from_secs(1) };
+            assert!(w.duration() < limit, "{n} is too long for a UI sound");
         }
     }
 }

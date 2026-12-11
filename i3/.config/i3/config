@@ -94,7 +94,7 @@ mode "$mode_look" {
     bindsym Return mode "default"
 }
 ## look and fun: then t worlds, n next world, a math art, l live on/off, s next scene, w showcase, c desktop cat, k kaomoji
-bindsym $mod+Shift+t mode "$mode_look", exec --no-startup-id notify-send -t 2500 -i preferences-desktop-wallpaper "Super+Shift+T then" "t worlds · n next world · a math art · l live · s scene · w showcase · c cat · k kaomoji"
+bindsym $mod+Shift+t mode "$mode_look", exec --no-startup-id notify-send -t 2500 -i preferences-desktop-wallpaper -h boolean:suppress-sound:true "Super+Shift+T then" "t worlds · n next world · a math art · l live · s scene · w showcase · c cat · k kaomoji"
 
 ## power menu
 bindsym $mod+Escape exec --no-startup-id ~/.local/bin/loka-key powermenu
@@ -111,7 +111,7 @@ mode "$mode_display" {
     bindsym Return mode "default"
 }
 ## displays: then m mirror, e extend, o monitor only, l laptop only, p menu
-bindsym $mod+p mode "$mode_display", exec --no-startup-id notify-send -t 2500 -i video-display "Super+P then" "m mirror · e extend · o monitor only · l laptop only · p menu"
+bindsym $mod+p mode "$mode_display", exec --no-startup-id notify-send -t 2500 -i video-display -h boolean:suppress-sound:true "Super+P then" "m mirror · e extend · o monitor only · l laptop only · p menu"
 ## every key and command, searchable (this list)
 bindsym $mod+slash exec --no-startup-id ~/.config/i3/scripts/cheatsheet.sh
 ## screenshot: whole screen
@@ -268,7 +268,7 @@ exec --no-startup-id ~/.config/i3/scripts/display.sh auto
 exec_always --no-startup-id ~/.config/i3/scripts/autostart.sh
 # Wallpaper + colours of the current world, once per login
 exec --no-startup-id ~/.local/bin/rice apply
-exec --no-startup-id sleep 3 && notify-send -i face-smile "(=^･ω･^=)ﾉ" "welcome back!"
+exec --no-startup-id sleep 3 && notify-send -i face-smile -h string:sound-name:desktop-login "(=^･ω･^=)ﾉ" "welcome back!"
 exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/dotfiles/lockscreen/lock.sh
 exec --no-startup-id /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 

@@ -13,5 +13,5 @@ case "${app,,}" in
     else xdotool key --clearmodifiers alt+j; fi ;;
   *)
     if [ -z "${NIRI_SOCKET:-}" ]; then exec hop pointer
-    else notify-send -a hint -t 2000 "Hints" "only in the browser for now"; fi ;;
+    else notify-send -a hint -t 2000 -h string:sound-name:outcome-failure "Hints" "only in the browser for now"; fi ;;
 esac

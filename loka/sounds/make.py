@@ -21,6 +21,11 @@ Breath of the Wild, the Switch menu), in our own sounds:
 - Call and response. A sound that asks something ends away from home (arm: a step up
   to E, "press again?"). Good news comes home to D (connect, charge). Losing something
   steps away from home and stays there (disconnect).
+- Yes, no, on, off: the grammar of a game menu. A rising pair says yes (done: it worked;
+  on), a falling one says no (off); denied is a dull step down, felt more than heard,
+  never the sound of anything that worked. Recording counts in and out on three notes.
+- One reward. complete (the focus timer) is the only fanfare: an arpeggio up to D that
+  lands on a chord, the way a stage-clear jingle does; rare, so it may ring a second.
 - Timed to the motion, not the press. The island moves on a spring (island.rs: response
   0.42 s, damping 0.82). The open sound's second note lands when the panel reaches its
   full size, computed from that spring; nothing rings past its motion.
@@ -138,7 +143,17 @@ def sounds():
         yield "notify" + sfx, finish(phrase([(0, Fs6, 0.85), (0.085, A6, 1.0), (0.17, D7, 0.55)], 0.52, k), -24)
         yield "connect" + sfx, finish(phrase([(0, A5, 0.85), (0.075, D6, 1.0)], 0.36, k), -25)
         yield "disconnect" + sfx, finish(phrase([(0, D6, 0.85), (0.075, A5, 1.0)], 0.36, k), -26)
+        # what you did: yes, on, off (heard often, so takes too)
+        yield "done" + sfx, finish(phrase([(0, A6, 0.7), (0.05, D7, 1.0)], 0.16, k, 0.45), -31)
+        yield "on" + sfx, finish(phrase([(0, D6, 0.75), (0.05, A6, 1.0)], 0.15, k, 0.35), -31)
+        yield "off" + sfx, finish(phrase([(0, A6, 0.75), (0.05, D6, 1.0)], 0.15, k, 0.35), -32)
     k = Take(0)
+    # denied: a dull step down, its brightness taken off (a felt mallet on a damped bar)
+    yield "denied", finish(lowpass(phrase([(0, E5, 1.0), (0.085, D5, 1.0)], 0.26, k, 0.35), 1400), -27)
+    yield "recstart", finish(phrase([(0, D6, 0.7), (0.07, Fs6, 0.85), (0.14, A6, 1.0)], 0.34, k, 0.6), -27)
+    yield "recstop", finish(phrase([(0, A6, 0.7), (0.07, Fs6, 0.85), (0.14, D6, 1.0)], 0.38, k, 0.7), -27)
+    yield "complete", finish(phrase([(0, D6, 0.6), (0.09, Fs6, 0.7), (0.18, A6, 0.8), (0.27, D7, 1.0),
+                                     (0.27, A6, 0.45), (0.27, Fs6, 0.35)], 1.1, k, 1.8), -23)
     # the volume walks the scale: one strike per tenth, very short and dry
     for i, f in enumerate(SCALE):
         yield f"vol{i}", finish(phrase([(0, f, 1.0)], 0.07, Take(i), 0.3), -30, fade=0.025)

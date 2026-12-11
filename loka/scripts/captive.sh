@@ -14,5 +14,5 @@ case $url in
   http://*|https://*) ;;
   *) url= ;;
 esac
-act=$(notify-send -a Wi-Fi -i network-wireless -u critical -A "open=Sign in" "Network sign-in required" "${1:+$1 — }Open the sign-in page to get internet access")
+act=$(notify-send -a Wi-Fi -i network-wireless -u critical -h string:sound-name:dialog-question -A "open=Sign in" "Network sign-in required" "${1:+$1 — }Open the sign-in page to get internet access")
 [ "$act" = open ] && setsid xdg-open "${url:-$check}" </dev/null >/dev/null 2>&1

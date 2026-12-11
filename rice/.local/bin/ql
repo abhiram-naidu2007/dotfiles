@@ -362,7 +362,7 @@ def main():
         return 0
     path = target(args)
     if path is None or not path.exists():
-        subprocess.run(["notify-send", "-a", "ql", "-t", "2000", "Quick Look", f"nothing to show: {path or 'no file'}"])
+        subprocess.run(["notify-send", "-a", "ql", "-t", "2000", "-h", "string:sound-name:outcome-failure", "Quick Look", f"nothing to show: {path or 'no file'}"])
         return 1
     path = path.resolve()
     kind = kind_of(path)
@@ -395,7 +395,7 @@ def main():
          "--geometry", f"{int(sw * 0.62)}x{int(sh * 0.72)}",
          # Enter: open it for real and put the preview away, as on a Mac
          "--action", f";(setsid -f sh -c '{opener}' >/dev/null 2>&1 &); kill $PPID",
-         "--action1", ";printf %%s \"$QL_TARGET\" | \"$HOME/.local/bin/desk\" copy; notify-send -t 1200 -a ql 'path copied'",
+         "--action1", ";printf %%s \"$QL_TARGET\" | \"$HOME/.local/bin/desk\" copy; notify-send -t 1200 -a ql -h string:sound-name:outcome-success 'path copied'",
          *pics], env=env, start_new_session=True)
     (RUN / "pid").write_text(str(p.pid))
     p.wait()

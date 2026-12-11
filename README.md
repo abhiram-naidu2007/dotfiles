@@ -103,6 +103,13 @@ pages ── Wi-Fi · Bluetooth · audio mixer · battery history · recording �
 - Commands: `loka-key NAME` or `loka msg NAME`, where NAME is one of `controls wifi bluetooth audio battery record recordToggle calendar notifications clipboard settings powermenu worlds worldNext dnd focus close`.
 - Start: `loka.service` and `picom.service` (systemd user units in `systemd/`) restart themselves 1 s after a crash; `autostart.sh` restarts both on every i3 start. Logs: `journalctl --user -u loka`. D-Bus starts `loka.service` when a notification arrives and loka is down.
 - Wi-Fi (`wifi.rs`, one `nmcli` call per list) and clipboard history (`clip.rs`, on xclip) are native. A new network's password goes to NetworkManager over D-Bus, never on a command line. The clipboard history leaves out password managers (the `x-kde-passwordManagerHint` mark, KeePassXC, Bitwarden, 1Password …) and copies over 24 MB, and its files are readable only by you. Screen recording and the captive-portal check are small scripts in `loka/scripts/`.
+- Sounds: one meaning each, one instrument, one key (D major pentatonic), so any two that overlap agree.
+  - what arrives: `alert` (the machine needs you now; battery at 5 % says it twice), `notify` (a message), `connect` / `disconnect`, `charge`
+  - what you did: `done` (copied, saved), `denied` (that failed), `on` / `off` (mic, Do not Disturb, game mode, caffeine, night light, Wi-Fi, Bluetooth, focus), `recstart` / `recstop`, `screenshot`, `arm` (press again?), `open` / `close`, the volume scale `vol0`..`vol10`
+  - reward: `complete` (the focus timer ran out)
+  - Silent: what you watch happen (workspaces, windows, gestures, the launcher, wallpapers). Do not Disturb holds back what arrives; what you do still answers. Game mode silences all but `alert`.
+  - Scripts say which with the freedesktop `sound-name` hint (`outcome-success`, `outcome-failure`, `button-toggle-on` …) or `suppress-sound`; a notification without a hint is a message.
+  - Built in: `loka/sounds/make.py`. Your own: `rice-sound import EVENT FILE`, or `rice-sound kit DIR` for a whole family at once (kept in `~/.local/share/rice/sounds`, never committed).
 - Build: `cargo build --release` in `loka/shell/`, then `install -m755 target/release/loka ~/.local/bin/`.
 - Test without touching the desktop: `loka/dev/run.sh` opens a nested i3 in Xephyr on `:7`.
 - Test the Wi-Fi and brightness code without touching the network or the screen: `dbus-run-session -- loka/dev/bus-test.sh` (a fake NetworkManager and logind on a private bus).
