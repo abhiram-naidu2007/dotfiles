@@ -157,7 +157,7 @@ ql	ql FILE	Quick Look from a terminal: pictures, PDF pages, video frames, audio 
 focus	Super+Alt+F	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
 focus	loka msg focus 50	any length: minutes, or seconds with s (focus 90s); loka msg focus stop ends it
 gesture	two fingers	scroll, naturally (the page follows the fingers, as on a Mac); pressed with two fingers = right click
-gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac); a quick flick is enough, a long sweep goes several
+gesture	three fingers left / right	next / previous workspace (fingers left shows the space on the right, as on a Mac); one per swipe, a quick flick is enough
 gesture	niri: three fingers	sideways through columns, up and down through workspaces, tracking the fingers
 gesture	three fingers up / down	Mission Control / window letters
 gesture	four fingers left / right	take the window to the next / previous workspace

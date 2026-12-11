@@ -77,7 +77,7 @@ overview {
 
 // Touchpad gestures are niri's own: three fingers sideways move through the columns, up and down
 // through the workspaces, four fingers up and down open the overview. They track the fingers
-// 1:1 (300 units, 7.6 mm, per workspace) and, on lifting, project the speed of the last 150 ms
+// 1:1 (300 units, 7.6 mm, per workspace, one workspace per swipe with a rubber band past it) and, on lifting, project the speed of the last 150 ms
 // to where the motion would stop; the spring (animations, left at niri's critically damped
 // defaults: about 0.2 s, no bounce) starts at the fingers' speed. hop does the same on i3.
 gestures {
