@@ -13,7 +13,7 @@ if [ -s "$out" ]; then printf '%s\n' "$out"; exit 0; fi
 tmp=$(mktemp "$dir/.in.XXXXXX")
 trap 'rm -f "$tmp" "$tmp.trim.png"' EXIT
 case "$src" in
-    http://*|https://*) curl -fsSL --max-time 8 -o "$tmp" "$src" || exit 1 ;;
+    http://*|https://*) curl -fsSL --max-time 8 --max-filesize 20M --proto =http,https --proto-redir =http,https -o "$tmp" "$src" || exit 1 ;;
     file://*) path=${src#file://}; path=$(printf '%b' "${path//%/\\x}"); cp -- "$path" "$tmp" || exit 1 ;;
     /*) cp -- "$src" "$tmp" || exit 1 ;;
     *) exit 1 ;;

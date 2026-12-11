@@ -94,8 +94,9 @@ def main():
         for kind, text, name in rows:
             print(f"{kind}\t{text}\t{name}")
         return
-    shown = "\n".join(f"{text if kind != 'snippet' else '✎'} {name if kind != 'snippet' else name + '  →  ' + text[:40]} <span alpha='50%'>{kind}</span>"
-                      .replace("&", "&amp;") for kind, text, name in rows)
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")  # noqa: E731
+    shown = "\n".join(f"{esc(text) if kind != 'snippet' else '✎'} {esc(name if kind != 'snippet' else name + '  →  ' + text[:40])} <span alpha='50%'>{kind}</span>"
+                      for kind, text, name in rows)
     r = subprocess.run(["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i", "-p", "glyph",
                         "-mesg", "Enter types it here · Shift+Enter copies only · snippets: ~/.config/glyph/snippets.tsv",
                         "-kb-custom-1", "Shift+Return", "-kb-accept-alt", "",

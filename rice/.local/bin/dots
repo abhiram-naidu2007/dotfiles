@@ -5,7 +5,8 @@ B=$'\e[1m' R=$'\e[0m' RED=$'\e[31m' GRN=$'\e[32m' DIM=$'\e[2m'
 declare -A AREA=(
     [shell]="i3/.config/i3/scripts loka/bin loka/scripts rice/.local/bin rofi install.sh lockscreen"
     [python]="art theme"
-    [rust]="loka/shell evry"
+    [rust]="loka/shell evry hop"
+    [niri]="niri"
     [c]="mochi mathwall"
     [i3]="i3"
     [picom]="picom"
@@ -37,7 +38,7 @@ unit() {
     else
         printf '  %sDOWN%s  %-18s %s\n' "$RED" "$R" "$u" "$state"
         journalctl --user -u "$u" -n 8 --no-pager -q | sed 's/^/        /'
-        blame_area "$([ "$u" = loka.service ] && echo rust || echo picom)"
+        case $u in loka.service|hop.service) blame_area rust ;; *) blame_area picom ;; esac
     fi
 }
 
@@ -59,6 +60,7 @@ doctor() {
     echo "${B}2. services${R}"
     unit loka.service
     unit picom.service
+    [ -z "${WAYLAND_DISPLAY:-}" ] && unit hop.service   # X11 only: niri does gestures itself
     unit evry-index.timer
 
     echo "${B}3. errors since login${R}"

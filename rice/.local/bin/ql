@@ -207,7 +207,8 @@ def text(path, out):
                   Name.Class: f"bold {c('yellow', fg)}", Name.Builtin: c("cyan", accent), String: c("green", fg),
                   Number: c("yellow", fg), Operator: c("cyan", fg), Name.Tag: c("blue", accent), Name.Attribute: c("yellow", fg)}
 
-    raw = path.read_bytes()[:TEXT_LIMIT]
+    with path.open("rb") as f:
+        raw = f.read(TEXT_LIMIT)
     src = raw.decode("utf-8", "replace")
     src = "\n".join(src.splitlines()[:300])
     try:
@@ -330,6 +331,10 @@ def close_open():
     pid_file = RUN / "pid"
     try:
         pid = int(pid_file.read_text())
+        # the pid of a preview long closed may belong to another program by now
+        if Path(f"/proc/{pid}/comm").read_text().strip() != "feh":
+            pid_file.unlink(missing_ok=True)
+            return False
         os.kill(pid, signal.SIGTERM)
         pid_file.unlink(missing_ok=True)
         return True

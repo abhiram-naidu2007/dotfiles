@@ -161,7 +161,7 @@ pub fn run() -> Res<()> {
         let conn = conn.clone();
         std::thread::spawn(move || {
             let mut i3 = None;
-            let mut last = Instant::now() - Duration::from_secs(10);
+            let mut last = Instant::now().checked_sub(Duration::from_secs(10)).unwrap_or_else(Instant::now);
             let mut scratch = GrabScratch::default();
             let mut ws_buf = Vec::new();
             while rx.recv().is_ok() {

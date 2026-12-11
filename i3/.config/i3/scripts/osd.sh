@@ -47,7 +47,8 @@ mic() {
 }
 bri() {
     accel bri
-    d=/sys/class/backlight/$(ls /sys/class/backlight | head -1)
+    d=$(find /sys/class/backlight -mindepth 1 -maxdepth 1 | sort | head -1)
+    [ -n "$d" ] || exit 0                                  # no backlight (an external screen)
     cur=$(<"$d/brightness"); max=$(<"$d/max_brightness")
     step=$((max * STEP / 100)); min=$((max / 100))
     if [ "$1" = up ]; then new=$((cur + step)); else new=$((cur - step)); fi

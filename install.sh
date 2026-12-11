@@ -268,7 +268,7 @@ wayland() {
 }
 
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
-[ $# -eq 0 ] && { sed -n '2,12p' "$0"; exit 1; }
+[ $# -eq 0 ] && { sed -n '2,13p' "$0"; exit 1; }
 # Measured 2026-12-11: every boot waited 5.7 s for the network only because cups-browsed (looking
 # for network printers; none are set up) wants network-online.target; ModemManager ran with no modem.
 # Undo: sudo systemctl enable --now cups-browsed ModemManager NetworkManager-wait-online

@@ -230,6 +230,14 @@ def palette(wallpaper, mode="night", world=None):
     return out
 
 
+def write(path, text):
+    """Whole or not at all: scripts source colors.sh and programs reload their config while
+    this runs, and must never read half a file."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
 def render(p):
     # longest key first, so {bg_hex} is not eaten by {bg}
     keys = sorted(p, key=len, reverse=True)
@@ -242,9 +250,7 @@ def render(p):
         for k in keys:
             body = body.replace("{" + k + "}", str(p[k]))
         target.parent.mkdir(parents=True, exist_ok=True)
-        if target.is_symlink():      # never write through a stow link into the repo
-            target.unlink()
-        target.write_text(body)
+        write(target, body)          # replaces a stow link too: never writes through it into the repo
         print("wrote", target)
 
 
@@ -292,8 +298,8 @@ if __name__ == "__main__":
     if not check:
         cache = Path.home() / ".cache/theme"
         cache.mkdir(parents=True, exist_ok=True)
-        (cache / "palette.json").write_text(json.dumps(pal))
+        write(cache / "palette.json", json.dumps(pal))
         # the same palette for shell scripts: . ~/.cache/theme/colors.sh; echo $accent
-        (cache / "colors.sh").write_text("".join(f"{k.lstrip('_')}='{v}'\n" for k, v in pal.items()))
+        write(cache / "colors.sh", "".join(f"{k.lstrip('_')}='{v}'\n" for k, v in pal.items()))
         render(pal)
         gsettings_sync(pal)
