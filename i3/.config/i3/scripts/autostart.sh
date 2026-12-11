@@ -1,4 +1,10 @@
 #!/bin/bash
+# Only the i3 that is the login session takes the user's services: an i3 started for a test
+# inside a desktop (Xephyr, Xvfb) shares that desktop's session id but not its display, and
+# must not move the live bar, picom and hop over to itself.
+if [ -n "${XDG_SESSION_ID:-}" ] && d=$(loginctl show-session "$XDG_SESSION_ID" -p Display --value 2>/dev/null) && [ -n "$d" ] && [ "$d" != "$DISPLAY" ]; then
+  exit 0
+fi
 systemctl --user import-environment DISPLAY XAUTHORITY PATH XDG_SESSION_TYPE XDG_CURRENT_DESKTOP
 # a niri session that ended without cleaning up must not leave Wayland set: picom.service
 # refuses to start while WAYLAND_DISPLAY is in the environment

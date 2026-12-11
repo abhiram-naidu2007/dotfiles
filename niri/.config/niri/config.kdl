@@ -136,7 +136,9 @@ spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 // Run by its systemd unit as under i3: it comes back 1 s after a crash, and a notification
 // sent while it is down starts it (D-Bus activation) instead of some other daemon, which would
 // keep the notifications for good (niri --session gives the unit WAYLAND_DISPLAY).
-spawn-sh-at-startup "systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY; systemctl --user restart loka.service"
+// Only from the niri that is the session (niri.service, whose pid is in NIRI_SOCKET): a niri
+// started for a test inside another desktop must never move that desktop's services to itself.
+spawn-sh-at-startup "p=${NIRI_SOCKET%.sock}; [ \"${p##*.}\" = \"$(systemctl --user show -p MainPID --value niri.service)\" ] || exit 0; systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY; systemctl --user restart loka.service"
 // a lone window fills the screen, a second one splits it in halves, as under i3 (niri-fill --help)
 spawn-sh-at-startup "~/.local/bin/niri-fill"
 // Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
