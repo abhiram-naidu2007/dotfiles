@@ -2,12 +2,12 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec};
-use x11rb::connection::Connection;
-use x11rb::protocol::Event;
 
+use crate::disp::{self, Ev as De};
 use crate::island::Ev;
 use crate::ui::{Act, Slider};
 use crate::config::{assets, home};
+use crate::wm::Wm;
 use crate::{audio, bar, clip, i3, icons, ipc, island, model, mpris, notify, services, stats, text, theme, watch, wifi, x11};
 
 const FRAME: Duration = Duration::from_micros(6944);
@@ -62,15 +62,15 @@ fn rec_parse(out: &str) -> Option<model::Rec> {
 }
 
 struct App {
-    disp: x11::Display,
+    disp: disp::Display,
     fonts: text::Fonts,
     icons: icons::Icons,
     bar: bar::Bar,
-    bar_s: x11::Surface,
+    bar_s: disp::Surface,
     isl: island::Island,
-    isl_s: x11::Surface,
+    isl_s: disp::Surface,
     m: model::Model,
-    i3: i3::I3,
+    i3: Wm,
     hub: services::Hub,
     grabbed: bool,
     coffee: Option<Child>,
@@ -82,8 +82,8 @@ struct App {
     stats_log: bool,
     times: Vec<f32>,
     walls: crate::walls::Walls,
-    walls_s: Option<x11::Surface>,
-    menu: Option<(crate::menu::Menu, x11::Surface, bool)>,
+    walls_s: Option<disp::Surface>,
+    menu: Option<(crate::menu::Menu, disp::Surface, bool)>,
     menu_x: i32,
     pointer: bool,
     low_warned: u8,
@@ -124,7 +124,7 @@ impl App {
     }
 
     /// Night light for this minute: the schedule while on, neutral when off.
-    fn night_light(&self) {
+    fn night_light(&mut self) {
         use chrono::Timelike;
         let c = &self.m.cfg;
         let s = if c.night_light {
@@ -133,7 +133,8 @@ impl App {
         } else {
             0.0
         };
-        crate::gamma::apply(s, c.night_k);
+        let k = c.night_k;
+        self.disp.night_light(s, k);
     }
 
     fn tick_clock(&mut self) {
@@ -178,7 +179,13 @@ impl App {
         if !self.launch_until.is_some_and(|t| now < t) {
             return;
         }
-        let Some((ws, class, title)) = self.i3.locate(con_id) else { return };
+        let Wm::I3(i3) = &mut self.i3 else { return };
+        let Some((ws, class, title)) = i3.locate(con_id) else { return };
+        self.launched(con_id, ws, class, title, now);
+    }
+
+    /// A window opened while a launch was awaited: follow it to its workspace and say where it is.
+    fn launched(&mut self, con_id: i64, ws: i32, class: String, title: String, now: Instant) {
         if ws < 0 {
             return;
         }
@@ -371,13 +378,17 @@ impl App {
                 .stderr(Stdio::null())
                 .spawn()
                 .ok();
-            spawn(&["xset", "s", "off", "-dpms"]);
+            if !self.disp.is_wayland() {
+                spawn(&["xset", "s", "off", "-dpms"]);
+            }
         } else if !on {
             if let Some(mut c) = self.coffee.take() {
                 let _ = c.kill();
                 let _ = c.wait();
             }
-            spawn(&IDLE);
+            if !self.disp.is_wayland() {
+                spawn(&IDLE);
+            }
         }
         self.m.coffee = self.coffee.is_some();
     }
@@ -485,7 +496,13 @@ impl App {
             Act::MuteIn => audio::control(audio::Ctl::MicMute),
             Act::MuteStream(i) => audio::control(audio::Ctl::StreamMute(i)),
             Act::ClipCopy(id) => {
-                std::thread::spawn(move || clip::copy(id));
+                if self.disp.is_wayland() {
+                    if let Some((mimes, data)) = clip::payload(id) {
+                        self.disp.set_clipboard(&mimes, data);
+                    }
+                } else {
+                    std::thread::spawn(move || clip::copy(id));
+                }
                 self.isl.close(now);
             }
             Act::ClipPin(id) => {
@@ -1036,10 +1053,9 @@ impl App {
         self.isl.mark();
     }
 
-    fn key(&mut self, keycode: u8, state: u16, now: Instant) {
-        let ks = self.disp.keysym(keycode, state);
+    fn key(&mut self, ks: u32, state: u16, now: Instant) {
         if std::env::var_os("LOKA_DEBUG").is_some() {
-            eprintln!("loka: key {keycode} state {state} keysym {ks:#x} page {} grabbed {}", self.isl.page, self.grabbed);
+            eprintln!("loka: key state {state} keysym {ks:#x} page {} grabbed {}", self.isl.page, self.grabbed);
         }
         if self.menu.is_some() {
             if ks == 0xff1b {
@@ -1116,7 +1132,7 @@ impl App {
         self.isl.mark();
     }
 
-    fn frame(&mut self, now: Instant) -> x11::Result<()> {
+    fn frame(&mut self, now: Instant) -> disp::Result<()> {
         let t0 = Instant::now();
         let mut drew = false;
         self.bar.set_open_page(if self.isl.expanded { Some(self.isl.page) } else { None });
@@ -1217,8 +1233,8 @@ impl App {
     }
 }
 
-pub fn run() -> x11::Result<()> {
-    let disp = x11::Display::connect()?;
+pub fn run() -> disp::Result<()> {
+    let mut disp = disp::Display::connect()?;
     let (sw, _) = disp.screen_size();
     let th = theme::Theme::load();
     let bar = bar::Bar::new(sw, th.clone());
@@ -1249,7 +1265,7 @@ pub fn run() -> x11::Result<()> {
         isl: island::Island::new(th),
         isl_s,
         m,
-        i3: i3::I3::new(),
+        i3: Wm::new(),
         hub,
         grabbed: false,
         coffee: None,
@@ -1272,7 +1288,13 @@ pub fn run() -> x11::Result<()> {
         game_prev: None,
         focus: None,
     };
-    spawn(&IDLE);
+    if !app.disp.is_wayland() {
+        spawn(&IDLE);
+    }
+    if let Wm::Niri(n) = &mut app.i3 {
+        let (w, h) = app.disp.screen_size();
+        n.screen = (w as i64, h as i64);
+    }
     let mut stats = stats::Stats::new();
     let run = crate::ipc::runtime_dir();
     let watch = watch::Watch::new(&[
@@ -1357,10 +1379,14 @@ pub fn run() -> x11::Result<()> {
             let ms = 1000 - chrono::Utc::now().timestamp_subsec_millis().min(999) as u64;
             deadline = deadline.min(now + Duration::from_millis(ms + 5));
         }
-        let wait = deadline.saturating_duration_since(now);
+        if let Some(at) = app.disp.wake() {
+            deadline = deadline.min(at);
+        }
+        let pending = app.disp.prepare()?;
+        let wait = if pending { Duration::ZERO } else { deadline.saturating_duration_since(now) };
         let ts = Timespec { tv_sec: wait.as_secs() as i64, tv_nsec: wait.subsec_nanos() as i64 };
-        let (w_ready, i_ready, h_ready) = {
-            let xfd = std::os::fd::AsFd::as_fd(app.disp.conn.stream());
+        let (d_ready, w_ready, i_ready, h_ready) = {
+            let xfd = app.disp.fd();
             let wfd = watch.fd();
             let hfd = app.hub.fd();
             let ifd = app.i3.fd();
@@ -1373,8 +1399,9 @@ pub fn run() -> x11::Result<()> {
                 Err(e) => return Err(e.into()),
             }
             let r = |i: usize| fds.get(i).map(|f| !f.revents().is_empty()).unwrap_or(false);
-            (r(1), r(3), r(2))
+            (r(0), r(1), r(3), r(2))
         };
+        app.disp.after_poll(d_ready)?;
         let now = Instant::now();
         app.bar.set_rec(app.m.rec.map(|r| (r.elapsed(), r.paused)));
         app.focus_tick(now);
@@ -1402,7 +1429,11 @@ pub fn run() -> x11::Result<()> {
         }
         if i_ready {
             let mut resync = false;
-            for (kind, v) in app.i3.read_events() {
+            let events = match &mut app.i3 {
+                Wm::I3(i) => i.read_events(),
+                Wm::Niri(_) => Vec::new(),
+            };
+            for (kind, v) in events {
                 match kind {
                     i3::EV_WINDOW => {
                         let change = v["change"].as_str().unwrap_or_default();
@@ -1421,48 +1452,60 @@ pub fn run() -> x11::Result<()> {
                     _ => {}
                 }
             }
+            let change = if let Wm::Niri(n) = &mut app.i3 { Some(n.read_events()) } else { None };
+            if let Some(c) = change {
+                for (id, ws, class, title) in c.opened {
+                    if app.launch_until.is_some_and(|t| now < t) {
+                        app.launched(id as i64, ws, class, title, now);
+                    }
+                }
+                resync |= c.workspaces || c.focus;
+            }
             if resync && app.i3.connected() {
                 app.sync_i3(now);
             }
         }
         while let Some(ev) = app.disp.next_event()? {
             let now = Instant::now();
-            let bw = app.bar_s.win;
-            let iw = app.isl_s.win;
+            let bw = app.bar_s.id;
+            let iw = app.isl_s.id;
+            let mw = app.menu.as_ref().map(|m| m.1.id);
             match ev {
-                Event::Expose(e) => {
-                    if e.window == bw {
+                De::Expose(w) => {
+                    if w == bw {
                         app.bar.mark_dirty();
+                    } else if Some(w) == mw {
+                        if let Some(m) = app.menu.as_mut() {
+                            m.2 = true;
+                        }
                     } else {
                         app.isl.mark();
                     }
                 }
-                Event::MotionNotify(e) if app.menu.as_ref().map(|m| m.1.win) == Some(e.event) => {
+                De::Motion(w, x, y) if Some(w) == mw => {
                     if let Some((m, _, dirty)) = app.menu.as_mut()
-                        && m.motion(e.event_x as f32, e.event_y as f32) {
+                        && m.motion(x, y) {
                             *dirty = true;
                         }
                 }
-                Event::ButtonPress(e) if app.menu.as_ref().map(|m| m.1.win) == Some(e.event) => {
-                    app.menu_click(e.event_x as f32, e.event_y as f32);
-                }
-                Event::MotionNotify(e) if e.event == bw => app.bar.motion(e.event_x as f32, e.event_y as f32),
-                Event::MotionNotify(e) if e.event == iw => {
-                    if let Some(Ev::Set(s, v)) = app.isl.motion(e.event_x as f32, e.event_y as f32, now) {
+                De::Press(w, x, y, _) if Some(w) == mw => app.menu_click(x, y),
+                De::Motion(w, x, y) if w == bw => app.bar.motion(x, y),
+                De::Motion(w, x, y) if w == iw => {
+                    if let Some(Ev::Set(s, v)) = app.isl.motion(x, y, now) {
                         app.slider(s, v, false);
                     }
                 }
-                Event::LeaveNotify(e) => {
-                    if e.event == bw {
+                De::Leave(w) => {
+                    if w == bw {
                         app.bar.leave();
-                    } else if e.event == iw {
+                    } else if w == iw {
                         app.isl.leave_at(now);
                     }
                 }
-                Event::ButtonPress(e) if e.event == bw => {
-                    let r = app.bar.click(e.event_x as f32, e.event_y as f32, e.detail, now);
+                De::Press(w, x, y, b) if w == bw => {
+                    let r = app.bar.click(x, y, b, now);
                     if std::env::var_os("LOKA_DEBUG").is_some() {
-                        eprintln!("loka: bar click {} {} b{} -> {:?}", e.event_x, e.event_y, e.detail, r);
+                        eprintln!("loka: bar click {x} {y} b{b} -> {r:?}");
                     }
                     match r {
                         Some(bar::Click::I3(cmd)) => app.i3.command(&cmd),
@@ -1476,31 +1519,32 @@ pub fn run() -> x11::Result<()> {
                         None => {}
                     }
                 }
-                Event::ButtonPress(e) if e.event == iw => match app.isl.press(e.event_x as f32, e.event_y as f32, e.detail, now) {
+                De::Press(w, x, y, b) if w == iw => match app.isl.press(x, y, b, now) {
                     Some(Ev::Act(a)) => app.act(a, now),
                     Some(Ev::Set(s, v)) => app.slider(s, v, false),
                     Some(Ev::Step(s, d)) => app.slider(s, d, true),
                     None => {}
                 },
-                Event::ButtonRelease(e) if e.event == iw => {
-                    if let Some(Ev::Act(a)) = app.isl.release(e.event_x as f32, now) {
+                De::Release(w, x) if w == iw => {
+                    if let Some(Ev::Act(a)) = app.isl.release(x, now) {
                         app.act(a, now);
                     }
                 }
-                Event::ButtonPress(e) if app.walls_s.as_ref().map(|s| s.win) == Some(e.event) => match e.detail {
+                De::Press(w, x, y, b) if app.walls_s.as_ref().map(|s| s.id) == Some(w) => match b {
                     4 => app.walls.step(-1, now),
                     5 => app.walls.step(1, now),
                     1 => {
-                        if let Some(a) = app.walls.press(e.event_x as f32, e.event_y as f32) {
+                        if let Some(a) = app.walls.press(x, y) {
                             app.walls_act(a, now);
                         }
                     }
                     _ => {}
                 },
-                Event::KeyPress(e) => app.key(e.detail, u16::from(e.state), now),
-                Event::MappingNotify(_) => app.disp.reload_keymap(),
-                Event::RandrScreenChangeNotify(_) => {
-                    let (w, _) = app.disp.current_size();
+                De::Key(ks, state) => app.key(ks, state, now),
+                De::Screen(w, h) => {
+                    if let Wm::Niri(n) = &mut app.i3 {
+                        n.screen = (w as i64, h as i64);
+                    }
                     if w != app.sw && w > 0 {
                         app.sw = w;
                         app.bar.resize(w);
@@ -1513,15 +1557,28 @@ pub fn run() -> x11::Result<()> {
                         app.isl.mark();
                     }
                 }
-                Event::XfixesSelectionNotify(_) => {
+                De::Clipboard(types) => {
                     let class = app.m.win.class.clone();
-                    drop(std::thread::spawn(move || clip::store(&class)));
+                    if !app.disp.is_wayland() {
+                        drop(std::thread::spawn(move || clip::store(&class)));
+                    } else {
+                        let t: Vec<&str> = types.iter().map(|s| s.as_str()).collect();
+                        if let Some((mime, kind)) = clip::choose(&t, &class)
+                            && let Some(fd) = app.disp.receive_clip(mime)
+                        {
+                            drop(std::thread::spawn(move || {
+                                if let Some(data) = crate::wl::read_capped(fd, clip::MAX_BYTES) {
+                                    clip::keep(&data, kind);
+                                }
+                            }));
+                        }
+                    }
                 }
                 _ => {}
             }
         }
         app.ensure_grabs();
-        app.disp.conn.flush()?;
+        app.disp.flush()?;
     }
 }
 

@@ -18,6 +18,12 @@ pub fn runtime_dir() -> PathBuf {
 }
 
 pub fn path() -> PathBuf {
+    // Wayland: named after the Wayland display, which every client of the session sees the same
+    // (DISPLAY comes and goes with Xwayland)
+    if crate::disp::wayland_wanted() {
+        let display = std::env::var("WAYLAND_DISPLAY").unwrap_or_default().replace(['/', '.'], "");
+        return runtime_dir().join(format!("loka-{display}.sock"));
+    }
     let display = std::env::var("DISPLAY").unwrap_or_default().replace([':', '.'], "");
     runtime_dir().join(format!("loka-{display}.sock"))
 }

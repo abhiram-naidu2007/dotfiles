@@ -118,8 +118,9 @@ debug {
 
 spawn-sh-at-startup "swaybg -m fill -i \"$(cat ~/.cache/rice/shown)\""
 spawn-at-startup "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"
-// Notifications until loka runs on Wayland
-spawn-at-startup "mako"
+// loka: bar, island, notifications, tray, clipboard history, night light (its Wayland backend).
+// mako takes the notifications only if loka cannot start (an old X11-only build).
+spawn-sh-at-startup "~/.local/bin/loka || exec mako"
 // Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
 spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill'"
 
@@ -177,6 +178,15 @@ layer-rule {
         on
     }
     geometry-corner-radius 16
+}
+
+// loka's surfaces (namespaces loka, loka-island, loka-menu, loka-walls, loka-catcher) draw their
+// own shape and shadow: niri adds none.
+layer-rule {
+    match namespace="^loka"
+    shadow {
+        off
+    }
 }
 
 // ---- keys (Mod = Super; inside a nested niri window, Mod = Alt)
@@ -314,8 +324,8 @@ binds {
     Mod+WheelScrollRight { focus-column-right; }
     Mod+WheelScrollLeft  { focus-column-left; }
 
-    // sound, brightness, media: work on the lock screen too. osd.sh speeds up on held keys and
-    // shows the level (a notification with a bar until loka runs on Wayland)
+    // sound, brightness, media: work on the lock screen too. osd.sh speeds up on held keys;
+    // loka's island shows the level (a notification with a bar when loka is not running)
     XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol up"; }
     XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol down"; }
     XF86AudioMute         allow-when-locked=true { spawn-sh "~/.config/i3/scripts/osd.sh vol mute"; }

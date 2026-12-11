@@ -6,7 +6,7 @@ use std::sync::Mutex;
 const KEEP: usize = 200;
 const SHOWN: usize = 40;
 /// Larger copies are not kept: a screenshot fits, a pasted video does not.
-const MAX_BYTES: u64 = 24 << 20;
+pub const MAX_BYTES: u64 = 24 << 20;
 static STORE: Mutex<()> = Mutex::new(());
 static PRIVATE: std::sync::Once = std::sync::Once::new();
 
@@ -154,6 +154,24 @@ fn xclip_capped(args: &[&str], max: u64) -> Option<Vec<u8>> {
     (read.is_some_and(|r| r.is_ok()) && !too_big).then_some(out)
 }
 
+/// Which of the offered `targets` to keep, and the kind it is stored as (txt, png, jpeg, webp);
+/// None for secrets (marked so, or copied from a password manager, `class`) and other data.
+pub fn choose<'a>(targets: &[&'a str], class: &str) -> Option<(&'a str, &'static str)> {
+    if targets.contains(&"x-kde-passwordManagerHint") || secret_app(class) {
+        return None;
+    }
+    for (t, kind) in [("image/png", "png"), ("image/jpeg", "jpeg"), ("image/webp", "webp")] {
+        if let Some(t) = targets.iter().find(|x| **x == t) {
+            return Some((t, kind));
+        }
+    }
+    let text = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"];
+    text.iter()
+        .find_map(|p| targets.iter().find(|x| *x == p))
+        .or_else(|| targets.iter().find(|t| t.starts_with("text/plain")))
+        .map(|t| (*t, "txt"))
+}
+
 /// Keep what was just copied. `class` is the focused window's class, to leave password managers out.
 pub fn store(class: &str) {
     let _lock = STORE.lock();
@@ -168,6 +186,16 @@ pub fn store(class: &str) {
     } else {
         return;
     };
+    keep_locked(&data, kind);
+}
+
+/// Keep `data` read from the clipboard (Wayland: read through data-control in wl.rs).
+pub fn keep(data: &[u8], kind: &str) {
+    let _lock = STORE.lock();
+    keep_locked(data, kind);
+}
+
+fn keep_locked(data: &[u8], kind: &str) {
     if data.is_empty() {
         return;
     }
@@ -179,7 +207,7 @@ pub fn store(class: &str) {
         }
     }
     let id = old.first().map_or(0, |e| e.0) + 1;
-    let _ = write_private(&d.join(format!("{id}.{kind}")), &data);
+    let _ = write_private(&d.join(format!("{id}.{kind}")), data);
     let pinned = pins();
     for (_, p) in entries().into_iter().filter(|e| !pinned.contains(&e.0)).skip(KEEP) {
         let _ = std::fs::remove_file(p);
@@ -215,6 +243,19 @@ pub fn list() -> Vec<Item> {
             Item { id, text, image: None, pinned, kind }
         })
         .collect()
+}
+
+/// An entry as the types to offer it as, and its bytes (Wayland: loka serves the clipboard).
+pub fn payload(id: u32) -> Option<(Vec<&'static str>, Vec<u8>)> {
+    let (_, p) = entries().into_iter().find(|e| e.0 == id)?;
+    let mimes = match ext(&p) {
+        "txt" => vec!["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"],
+        "png" => vec!["image/png"],
+        "jpeg" => vec!["image/jpeg"],
+        "webp" => vec!["image/webp"],
+        _ => return None,
+    };
+    Some((mimes, std::fs::read(&p).ok()?))
 }
 
 pub fn copy(id: u32) {
@@ -257,6 +298,16 @@ mod tests {
         assert!(secret_app("KeePassXC"));
         assert!(secret_app("Bitwarden"));
         assert!(!secret_app("com.mitchellh.ghostty"));
+    }
+
+    #[test]
+    fn wayland_targets() {
+        let t = ["text/plain", "text/plain;charset=utf-8", "UTF8_STRING"];
+        assert_eq!(choose(&t, "foot"), Some(("text/plain;charset=utf-8", "txt")));
+        assert_eq!(choose(&["image/png", "text/uri-list"], "firefox"), Some(("image/png", "png")));
+        assert_eq!(choose(&["text/plain", "x-kde-passwordManagerHint"], "x"), None);
+        assert_eq!(choose(&["text/plain"], "org.keepassxc.KeePassXC"), None);
+        assert_eq!(choose(&["application/x-thing"], "x"), None);
     }
 
     #[test]

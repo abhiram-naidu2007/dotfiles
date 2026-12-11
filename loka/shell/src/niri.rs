@@ -1,0 +1,349 @@
+//! Workspaces and the focused window from niri's IPC (the `niri msg -j event-stream` protocol):
+//! the same answers as i3.rs gives under i3.
+
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::{AsFd, BorrowedFd};
+use std::os::unix::net::UnixStream;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use crate::i3::Focus;
+
+/// What a batch of events changed.
+#[derive(Default)]
+pub struct Change {
+    pub workspaces: bool,
+    pub focus: bool,
+    /// Windows opened since the last batch: (window id, workspace index, app id, title).
+    pub opened: Vec<(u64, i32, String, String)>,
+}
+
+pub struct Niri {
+    path: String,
+    ev: Option<UnixStream>,
+    buf: Vec<u8>,
+    retry_at: Instant,
+    workspaces: HashMap<u64, Value>,
+    windows: HashMap<u64, Value>,
+    focused: Option<u64>,
+    /// The first window list has come: later windows are new ones.
+    seeded: bool,
+    /// Screen size, to tell a fullscreen window.
+    pub screen: (i64, i64),
+}
+
+fn id(v: &Value) -> Option<u64> {
+    v.as_u64()
+}
+
+impl Niri {
+    pub fn new(path: String) -> Self {
+        let mut n = Self {
+            path,
+            ev: None,
+            buf: Vec::new(),
+            retry_at: Instant::now(),
+            workspaces: HashMap::new(),
+            windows: HashMap::new(),
+            focused: None,
+            seeded: false,
+            screen: (0, 0),
+        };
+        n.connect();
+        n
+    }
+
+    pub fn connected(&self) -> bool {
+        self.ev.is_some()
+    }
+
+    pub fn connect(&mut self) -> bool {
+        let ok = (|| -> std::io::Result<UnixStream> {
+            let mut s = UnixStream::connect(&self.path)?;
+            s.set_read_timeout(Some(Duration::from_secs(2)))?;
+            s.write_all(b"\"EventStream\"\n")?;
+            // the reply line, then events, one JSON object per line
+            let mut line = Vec::new();
+            let mut b = [0u8; 1];
+            while s.read(&mut b)? == 1 && b[0] != b'\n' {
+                line.push(b[0]);
+            }
+            let v: Value = serde_json::from_slice(&line).unwrap_or(Value::Null);
+            if v.get("Ok").is_none() {
+                return Err(std::io::Error::other("niri refused the event stream"));
+            }
+            s.set_nonblocking(true)?;
+            Ok(s)
+        })();
+        match ok {
+            Ok(s) => {
+                self.ev = Some(s);
+                self.buf.clear();
+                self.seeded = false;
+                true
+            }
+            Err(_) => {
+                self.retry_at = Instant::now() + Duration::from_millis(500);
+                false
+            }
+        }
+    }
+
+    pub fn retry_due(&self, now: Instant) -> Option<Instant> {
+        (!self.connected()).then_some(self.retry_at.max(now))
+    }
+
+    pub fn fd(&self) -> Option<BorrowedFd<'_>> {
+        self.ev.as_ref().map(|s| s.as_fd())
+    }
+
+    /// Read what niri sent and fold it into the state.
+    pub fn read_events(&mut self) -> Change {
+        let mut c = Change::default();
+        let Some(s) = self.ev.as_mut() else { return c };
+        let mut tmp = [0u8; 16384];
+        loop {
+            match s.read(&mut tmp) {
+                Ok(0) => {
+                    self.ev = None;
+                    self.retry_at = Instant::now() + Duration::from_millis(300);
+                    break;
+                }
+                Ok(n) => self.buf.extend_from_slice(&tmp[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => {
+                    self.ev = None;
+                    self.retry_at = Instant::now() + Duration::from_millis(300);
+                    break;
+                }
+            }
+        }
+        while let Some(i) = self.buf.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = self.buf.drain(..=i).collect();
+            if let Ok(v) = serde_json::from_slice::<Value>(&line) {
+                self.apply(&v, &mut c);
+            }
+        }
+        c
+    }
+
+    pub fn apply(&mut self, v: &Value, c: &mut Change) {
+        let Some((kind, e)) = v.as_object().and_then(|o| o.iter().next()) else { return };
+        match kind.as_str() {
+            "WorkspacesChanged" => {
+                self.workspaces = e["workspaces"].as_array().into_iter().flatten().filter_map(|w| Some((id(&w["id"])?, w.clone()))).collect();
+                c.workspaces = true;
+            }
+            "WorkspaceActivated" => {
+                let Some(wid) = id(&e["id"]) else { return };
+                let out = self.workspaces.get(&wid).map(|w| w["output"].clone()).unwrap_or(Value::Null);
+                let focused = e["focused"].as_bool() == Some(true);
+                for (k, w) in self.workspaces.iter_mut() {
+                    if w["output"] == out {
+                        w["is_active"] = json!(*k == wid);
+                    }
+                    if focused {
+                        w["is_focused"] = json!(*k == wid);
+                    }
+                }
+                c.workspaces = true;
+            }
+            "WorkspaceActiveWindowChanged" => {
+                if let Some(w) = id(&e["workspace_id"]).and_then(|k| self.workspaces.get_mut(&k)) {
+                    w["active_window_id"] = e["active_window_id"].clone();
+                }
+                c.workspaces = true;
+            }
+            "WorkspaceUrgencyChanged" => {
+                if let Some(w) = id(&e["id"]).and_then(|k| self.workspaces.get_mut(&k)) {
+                    w["is_urgent"] = e["urgent"].clone();
+                }
+                c.workspaces = true;
+            }
+            "WindowsChanged" => {
+                self.windows = e["windows"].as_array().into_iter().flatten().filter_map(|w| Some((id(&w["id"])?, w.clone()))).collect();
+                self.focused = self.windows.iter().find(|(_, w)| w["is_focused"].as_bool() == Some(true)).map(|(k, _)| *k);
+                self.seeded = true;
+                c.focus = true;
+                c.workspaces = true;
+            }
+            "WindowOpenedOrChanged" => {
+                let w = &e["window"];
+                let Some(wid) = id(&w["id"]) else { return };
+                if self.seeded && !self.windows.contains_key(&wid) {
+                    let ws = id(&w["workspace_id"]).and_then(|k| self.workspaces.get(&k)).and_then(|x| x["idx"].as_i64()).unwrap_or(-1);
+                    let s = |k: &str| w[k].as_str().unwrap_or_default().to_owned();
+                    c.opened.push((wid, ws as i32, s("app_id"), s("title")));
+                }
+                if w["is_focused"].as_bool() == Some(true) {
+                    self.focused = Some(wid);
+                    for x in self.windows.values_mut() {
+                        x["is_focused"] = json!(false);
+                    }
+                }
+                self.windows.insert(wid, w.clone());
+                c.focus = true;
+                c.workspaces = true;
+            }
+            "WindowClosed" => {
+                if let Some(wid) = id(&e["id"]) {
+                    self.windows.remove(&wid);
+                    if self.focused == Some(wid) {
+                        self.focused = None;
+                    }
+                }
+                c.focus = true;
+                c.workspaces = true;
+            }
+            "WindowFocusChanged" => {
+                self.focused = id(&e["id"]);
+                for (k, x) in self.windows.iter_mut() {
+                    x["is_focused"] = json!(Some(*k) == self.focused);
+                }
+                c.focus = true;
+            }
+            "WindowUrgencyChanged" => {
+                if let Some(w) = id(&e["id"]).and_then(|k| self.windows.get_mut(&k)) {
+                    w["is_urgent"] = e["urgent"].clone();
+                }
+                c.workspaces = true;
+            }
+            "WindowLayoutsChanged" => {
+                for ch in e["changes"].as_array().into_iter().flatten() {
+                    if let (Some(wid), l) = (id(&ch[0]), &ch[1])
+                        && let Some(w) = self.windows.get_mut(&wid)
+                    {
+                        w["layout"] = l.clone();
+                        c.focus |= self.focused == Some(wid);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Workspace numbers on the focused screen (those with windows, and the focused one),
+    /// the focused one, and the urgent ones: as I3::workspaces.
+    pub fn workspaces(&self) -> (Vec<i32>, i32, Vec<i32>) {
+        let out = self.workspaces.values().find(|w| w["is_focused"].as_bool() == Some(true)).map(|w| w["output"].clone());
+        let here: Vec<&Value> = self.workspaces.values().filter(|w| out.as_ref().is_none_or(|o| w["output"] == *o)).collect();
+        let idx = |w: &Value| w["idx"].as_i64().unwrap_or(-1) as i32;
+        let urgent_win = |wid: u64| self.windows.values().any(|x| id(&x["workspace_id"]) == Some(wid) && x["is_urgent"].as_bool() == Some(true));
+        let urgent: Vec<i32> = here
+            .iter()
+            .filter(|w| w["is_urgent"].as_bool() == Some(true) || id(&w["id"]).is_some_and(urgent_win))
+            .map(|w| idx(w))
+            .collect();
+        let focused = here.iter().find(|w| w["is_focused"].as_bool() == Some(true)).map_or(-1, |w| idx(w));
+        let mut nums: Vec<i32> = here
+            .iter()
+            .filter(|w| !w["active_window_id"].is_null() || w["is_focused"].as_bool() == Some(true) || urgent.contains(&idx(w)))
+            .map(|w| idx(w))
+            .collect();
+        nums.sort_unstable();
+        nums.dedup();
+        (nums, focused, urgent)
+    }
+
+    pub fn focus(&self) -> Focus {
+        let Some(w) = self.focused.and_then(|k| self.windows.get(&k)) else { return Focus::default() };
+        let l = &w["layout"];
+        let (ww, wh) = (l["window_size"][0].as_i64().unwrap_or(0), l["window_size"][1].as_i64().unwrap_or(0));
+        let (x, y) = (l["tile_pos_in_workspace_view"][0].as_f64().unwrap_or(0.0), l["tile_pos_in_workspace_view"][1].as_f64().unwrap_or(0.0));
+        Focus {
+            title: w["title"].as_str().unwrap_or_default().to_owned(),
+            class: w["app_id"].as_str().unwrap_or_default().to_owned(),
+            // niri does not say "fullscreen": a window as large as the screen is
+            fullscreen: self.screen.0 > 0 && ww >= self.screen.0 && wh >= self.screen.1,
+            window: id(&w["id"]).unwrap_or(0) as i64,
+            rect: (x as i64, y as i64, ww, wh),
+            floating: w["is_floating"].as_bool().unwrap_or(false),
+            sticky: false,
+        }
+    }
+
+    /// Run an i3-style command from the bar and pages in niri terms: workspace switches,
+    /// exec, window focus, exit. Others are not for niri and are left alone.
+    pub fn command(&self, cmd: &str) {
+        let action = if let Some(n) = cmd.strip_prefix("workspace number ") {
+            let Ok(n) = n.trim().parse::<u8>() else { return };
+            json!({"FocusWorkspace": {"reference": {"Index": n}}})
+        } else if let Some(c) = cmd.strip_prefix("exec ") {
+            let c = c.trim_start().strip_prefix("--no-startup-id").unwrap_or(c).trim();
+            json!({"Spawn": {"command": ["sh", "-c", c]}})
+        } else if let Some(n) = cmd.strip_prefix("[con_id=").and_then(|r| r.strip_suffix("] focus")) {
+            let Ok(n) = n.parse::<u64>() else { return };
+            json!({"FocusWindow": {"id": n}})
+        } else if cmd == "exit" {
+            json!({"Quit": {"skip_confirmation": true}})
+        } else {
+            if std::env::var_os("LOKA_DEBUG").is_some() {
+                eprintln!("loka: no niri action for {cmd:?}");
+            }
+            return;
+        };
+        let _ = request(&self.path, &json!({ "Action": action }));
+    }
+}
+
+/// One request on its own connection; niri's reply.
+fn request(path: &str, req: &Value) -> std::io::Result<Value> {
+    let mut s = UnixStream::connect(path)?;
+    s.set_read_timeout(Some(Duration::from_secs(1)))?;
+    s.set_write_timeout(Some(Duration::from_secs(1)))?;
+    s.write_all(format!("{req}\n").as_bytes())?;
+    let mut line = String::new();
+    BufReader::new(s).read_line(&mut line)?;
+    Ok(serde_json::from_str(&line).unwrap_or(Value::Null))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn niri() -> Niri {
+        Niri {
+            path: String::new(),
+            ev: None,
+            buf: Vec::new(),
+            retry_at: Instant::now(),
+            workspaces: HashMap::new(),
+            windows: HashMap::new(),
+            focused: None,
+            seeded: false,
+            screen: (1920, 1080),
+        }
+    }
+
+    #[test]
+    fn events_fold_into_state() {
+        let mut n = niri();
+        let mut c = Change::default();
+        let ws = |id: u64, idx: u8, focused: bool, win: Option<u64>| {
+            json!({"id": id, "idx": idx, "name": null, "output": "eDP-1", "is_urgent": false, "is_active": focused, "is_focused": focused, "active_window_id": win})
+        };
+        n.apply(&json!({"WorkspacesChanged": {"workspaces": [ws(1, 1, true, Some(10)), ws(2, 2, false, Some(11)), ws(3, 3, false, None)]}}), &mut c);
+        let win = |id: u64, wsid: u64, f: bool, w: i64| json!({"id": id, "title": "t", "app_id": "foot", "workspace_id": wsid, "is_focused": f, "is_floating": false, "is_urgent": false, "layout": {"window_size": [w, 500]}});
+        n.apply(&json!({"WindowsChanged": {"windows": [win(10, 1, true, 900), win(11, 2, false, 900)]}}), &mut c);
+        assert_eq!(n.workspaces(), (vec![1, 2], 1, vec![]));
+        assert_eq!(n.focus().class, "foot");
+        assert!(c.opened.is_empty());
+
+        n.apply(&json!({"WorkspaceActivated": {"id": 3, "focused": true}}), &mut c);
+        assert_eq!(n.workspaces(), (vec![1, 2, 3], 3, vec![]));
+
+        n.apply(&json!({"WindowOpenedOrChanged": {"window": win(12, 3, true, 1920)}}), &mut c);
+        assert_eq!(c.opened.len(), 1);
+        assert_eq!(c.opened[0].1, 3);
+        assert_eq!(n.focus().window, 12);
+
+        n.apply(&json!({"WindowLayoutsChanged": {"changes": [[12, {"window_size": [1920, 1080]}]]}}), &mut c);
+        assert!(n.focus().fullscreen);
+
+        n.apply(&json!({"WindowClosed": {"id": 12}}), &mut c);
+        assert_eq!(n.focus(), Focus::default());
+    }
+}

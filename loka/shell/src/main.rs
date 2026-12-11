@@ -5,6 +5,7 @@ mod bar;
 mod canvas;
 mod clip;
 mod config;
+mod disp;
 mod dot;
 mod gamma;
 mod i3;
@@ -15,6 +16,7 @@ mod lyrics;
 mod menu;
 mod model;
 mod mpris;
+mod niri;
 mod notify;
 mod pages;
 mod services;
@@ -26,6 +28,8 @@ mod ui;
 mod walls;
 mod watch;
 mod wifi;
+mod wl;
+mod wm;
 mod x11;
 
 fn main() {

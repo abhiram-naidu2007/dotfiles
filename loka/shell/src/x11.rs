@@ -1,4 +1,3 @@
-use std::error::Error;
 use std::os::fd::OwnedFd;
 
 use rustix::mm::{MapFlags, ProtFlags};
@@ -15,8 +14,7 @@ use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use crate::canvas::IRect;
-
-pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
+use crate::disp::{Ev, Result};
 
 x11rb::atom_manager! {
     pub Atoms: AtomsCookie {
@@ -38,15 +36,12 @@ pub struct Display {
     atoms: Atoms,
 }
 
-pub struct Surface {
-    pub win: Window,
+/// A window's shared-memory image: what present() copies the pixmap into.
+pub struct Shm {
     gc: u32,
     seg: shm::Seg,
     map: *mut u8,
     len: usize,
-    pub width: u16,
-    pub height: u16,
-    pub pixmap: Pixmap,
     _fd: OwnedFd,
 }
 
@@ -78,7 +73,7 @@ impl Display {
         (s.width_in_pixels, s.height_in_pixels)
     }
 
-    pub fn create_surface(&self, x: i16, y: i16, width: u16, height: u16, class: &str) -> Result<Surface> {
+    pub fn create_surface(&self, x: i16, y: i16, width: u16, height: u16, class: &str) -> Result<(Window, Shm)> {
         let root = self.conn.setup().roots[self.screen].root;
         let win = self.conn.generate_id()?;
         let aux = CreateWindowAux::new()
@@ -120,29 +115,29 @@ impl Display {
         let seg = self.conn.generate_id()?;
         let dup = rustix::io::fcntl_dupfd_cloexec(&fd, 3)?;
         self.conn.shm_attach_fd(seg, dup, false)?;
-        let pixmap = Pixmap::new(width as u32, height as u32).ok_or("bad surface size")?;
         self.conn.map_window(win)?;
         self.conn.flush()?;
-        Ok(Surface { win, gc, seg, map, len, width, height, pixmap, _fd: fd })
+        Ok((win, Shm { gc, seg, map, len, _fd: fd }))
     }
 
-    pub fn set_input_region(&self, s: &Surface, rects: &[IRect]) -> Result<()> {
+    pub fn set_input_region(&self, win: Window, rects: &[IRect]) -> Result<()> {
         let r: Vec<Rectangle> = rects
             .iter()
             .map(|r| Rectangle { x: r.x as i16, y: r.y as i16, width: r.w as u16, height: r.h as u16 })
             .collect();
         self.conn
-            .shape_rectangles(shape::SO::SET, shape::SK::INPUT, ClipOrdering::UNSORTED, s.win, 0, 0, &r)?;
+            .shape_rectangles(shape::SO::SET, shape::SK::INPUT, ClipOrdering::UNSORTED, win, 0, 0, &r)?;
         Ok(())
     }
 
-    pub fn present(&self, s: &mut Surface, damage: IRect) -> Result<()> {
-        let d = damage.clip(s.width as i32, s.height as i32);
+    #[allow(clippy::too_many_arguments)]
+    pub fn present(&self, win: Window, s: &Shm, width: u16, height: u16, pixmap: &Pixmap, damage: IRect) -> Result<()> {
+        let d = damage.clip(width as i32, height as i32);
         if d.w <= 0 || d.h <= 0 {
             return Ok(());
         }
-        let stride = s.width as usize * 4;
-        let src = s.pixmap.data();
+        let stride = width as usize * 4;
+        let src = pixmap.data();
         let dst = unsafe { std::slice::from_raw_parts_mut(s.map, s.len) };
         for row in d.y as usize..(d.y + d.h) as usize {
             let a = row * stride + d.x as usize * 4;
@@ -155,10 +150,10 @@ impl Display {
             }
         }
         self.conn.shm_put_image(
-            s.win,
+            win,
             s.gc,
-            s.width,
-            s.height,
+            width,
+            height,
             d.x as u16,
             d.y as u16,
             d.w as u16,
@@ -176,12 +171,37 @@ impl Display {
     }
 
 
-    pub fn next_event(&self) -> Result<Option<Event>> {
-        Ok(self.conn.poll_for_event()?)
+    /// The next X event, in the backend-neutral form.
+    pub fn next_event(&mut self) -> Result<Option<Ev>> {
+        let Some(ev) = self.conn.poll_for_event()? else { return Ok(None) };
+        Ok(Some(match ev {
+            Event::Expose(e) => Ev::Expose(e.window),
+            Event::MotionNotify(e) => Ev::Motion(e.event, e.event_x as f32, e.event_y as f32),
+            Event::LeaveNotify(e) => Ev::Leave(e.event),
+            Event::ButtonPress(e) => Ev::Press(e.event, e.event_x as f32, e.event_y as f32, e.detail),
+            Event::ButtonRelease(e) => Ev::Release(e.event, e.event_x as f32),
+            Event::KeyPress(e) => {
+                let state = u16::from(e.state);
+                if std::env::var_os("LOKA_DEBUG").is_some() {
+                    eprintln!("loka: keycode {}", e.detail);
+                }
+                Ev::Key(self.keysym(e.detail, state), state)
+            }
+            Event::MappingNotify(_) => {
+                self.reload_keymap();
+                Ev::Other
+            }
+            Event::RandrScreenChangeNotify(_) => {
+                let (w, h) = self.current_size();
+                Ev::Screen(w, h)
+            }
+            Event::XfixesSelectionNotify(_) => Ev::Clipboard(Vec::new()),
+            _ => Ev::Other,
+        }))
     }
 }
 
-impl Drop for Surface {
+impl Drop for Shm {
     fn drop(&mut self) {
         unsafe {
             let _ = rustix::mm::munmap(self.map as *mut _, self.len);
@@ -200,9 +220,9 @@ impl Display {
         if shift ^ (lock && letter) { shifted } else { base }
     }
 
-    pub fn grab_keyboard(&self, s: &Surface) -> bool {
+    pub fn grab_keyboard(&self, win: Window) -> bool {
         use x11rb::protocol::xproto::{GrabMode, GrabStatus};
-        match self.conn.grab_keyboard(false, s.win, x11rb::CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC) {
+        match self.conn.grab_keyboard(false, win, x11rb::CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC) {
             Ok(c) => c.reply().map(|r| r.status == GrabStatus::SUCCESS).unwrap_or(false),
             Err(_) => false,
         }
@@ -213,21 +233,21 @@ impl Display {
         let _ = self.conn.flush();
     }
 
-    pub fn watch_clipboard(&self, s: &Surface) -> Result<()> {
+    pub fn watch_clipboard(&self, win: Window) -> Result<()> {
         use x11rb::protocol::xfixes::{self, ConnectionExt as _, SelectionEventMask};
         self.conn.xfixes_query_version(5, 0)?.reply()?;
         let clip = self.conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
-        self.conn.xfixes_select_selection_input(s.win, clip, SelectionEventMask::SET_SELECTION_OWNER)?;
+        self.conn.xfixes_select_selection_input(win, clip, SelectionEventMask::SET_SELECTION_OWNER)?;
         let _ = xfixes::X11_EXTENSION_NAME;
         Ok(())
     }
 }
 
 impl Display {
-    pub fn grab_pointer(&self, s: &Surface) -> bool {
+    pub fn grab_pointer(&self, win: Window) -> bool {
         use x11rb::protocol::xproto::{EventMask, GrabMode, GrabStatus};
         let mask = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
-        match self.conn.grab_pointer(true, s.win, mask, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, x11rb::NONE, x11rb::CURRENT_TIME) {
+        match self.conn.grab_pointer(true, win, mask, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, x11rb::NONE, x11rb::CURRENT_TIME) {
             Ok(c) => c.reply().map(|r| r.status == GrabStatus::SUCCESS).unwrap_or(false),
             Err(_) => false,
         }
@@ -238,10 +258,10 @@ impl Display {
         let _ = self.conn.flush();
     }
 
-    pub fn destroy(&self, s: Surface) {
+    pub fn destroy(&self, win: Window, s: Shm) {
         let _ = self.conn.shm_detach(s.seg);
         let _ = self.conn.free_gc(s.gc);
-        let _ = self.conn.destroy_window(s.win);
+        let _ = self.conn.destroy_window(win);
         let _ = self.conn.flush();
         drop(s);
     }
@@ -265,9 +285,9 @@ impl Display {
             .unwrap_or_else(|| self.screen_size())
     }
 
-    pub fn move_window(&self, s: &Surface, x: i16, y: i16) {
+    pub fn move_window(&self, win: Window, x: i16, y: i16) {
         use x11rb::protocol::xproto::ConfigureWindowAux;
-        let _ = self.conn.configure_window(s.win, &ConfigureWindowAux::new().x(x as i32).y(y as i32));
+        let _ = self.conn.configure_window(win, &ConfigureWindowAux::new().x(x as i32).y(y as i32));
     }
 
     pub fn reload_keymap(&mut self) {
