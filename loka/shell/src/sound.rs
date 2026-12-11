@@ -200,14 +200,11 @@ fn builtin_dir() -> PathBuf {
 /// The files for one event, in the order they take turns: your own if you have one,
 /// else the built-in takes. Volume steps are separate events (`vol0` .. `vol10`).
 pub fn files(event: &str) -> Vec<PathBuf> {
-    let own = own_dir().join(format!("{event}.wav"));
-    if own.is_file() {
-        return vec![own];
-    }
-    let b = builtin_dir();
+    // your own sound wins, with its takes (rice-sound import makes -2 and -3)
+    let dir = if own_dir().join(format!("{event}.wav")).is_file() { own_dir() } else { builtin_dir() };
     [event.to_owned(), format!("{event}-2"), format!("{event}-3")]
         .iter()
-        .map(|n| b.join(format!("{n}.wav")))
+        .map(|n| dir.join(format!("{n}.wav")))
         .filter(|p| p.is_file())
         .collect()
 }
