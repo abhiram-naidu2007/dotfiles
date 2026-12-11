@@ -81,8 +81,9 @@ impl World {
             },
             text_weight: if m { 500 } else if v { 800 } else if s || t || u { 700 } else { 600 },
             tracking: if m { 1.4 } else if s || v { 0.4 } else if u { 1.0 } else { 0.0 },
-            pill_h: if t { 32.0 } else if s || u { 28.0 } else { 30.0 },
-            radius: if m { 3.0 } else if s { 2.0 } else if u || v { 0.0 } else if t { 16.0 } else if f { 8.0 } else { 15.0 },
+            // one height for every world, so the bar (and the space i3 and niri keep for it) never changes
+            pill_h: 22.0,
+            radius: if m { 3.0 } else if s { 2.0 } else if u || v { 0.0 } else if t { 11.0 } else if f { 6.0 } else { 11.0 },
             border: if s { 0.0 } else if v { 2.5 } else if t || u { 2.0 } else { 1.0 },
             skew: if s { -0.28 } else if v { -0.16 } else { 0.0 },
             lift: t,

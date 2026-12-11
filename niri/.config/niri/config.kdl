@@ -33,7 +33,8 @@ output "eDP-1" {
 }
 
 layout {
-    gaps 10
+    // no gaps, as under i3: every pixel goes to windows
+    gaps 0
     center-focused-column "on-overflow"
     always-center-single-column
     default-column-width { proportion 0.5; }

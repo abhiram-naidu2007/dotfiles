@@ -17,7 +17,7 @@ pub const SURF_H: u16 = 800;
 const PANEL_W: f32 = 540.0;
 /// Content can be taller than the panel; the rest is reached by scrolling.
 const CONTENT_H: u32 = 2000;
-const PILL_H: f32 = 38.0;
+const PILL_H: f32 = 28.0;            // the bar's height: the clock sits in the strip
 const FLARE: f32 = 12.0;
 const PAD: f32 = 18.0;
 const HOT_W: f32 = 160.0;

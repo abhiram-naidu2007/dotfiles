@@ -13,7 +13,8 @@ default_floating_border pixel 2
 hide_edge_borders none
 gaps inner 0
 gaps outer 0
-gaps top 40
+# loka's bar is 28 px (bar.rs: 3 + 22 + 3)
+gaps top 28
 title_align center
 for_window [all] title_window_icon padding 4px
 focus_follows_mouse no

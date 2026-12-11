@@ -9,9 +9,11 @@ use crate::text::{Fonts, TextStyle};
 use crate::theme::{Theme, WsStyle};
 
 const ISLAND_HALF: f32 = 110.0;
-const TOP: f32 = 8.0;
-const EDGE: f32 = 8.0;
-const GAP: f32 = 8.0;
+// A solid strip 28 px tall (3 + 22 + 3), edge to edge: no wallpaper showing between pills.
+const TOP: f32 = 3.0;
+const BOTTOM: f32 = 3.0;
+const EDGE: f32 = 4.0;
+const GAP: f32 = 4.0;
 const ICON_FONT: &str = "JetBrainsMono Nerd Font";
 
 #[derive(Clone, Copy)]
@@ -218,6 +220,7 @@ pub struct Bar {
     hover: Option<Hit>,
     hits: Vec<(IRect, Hit)>,
     pills: Vec<IRect>,
+    strip: Vec<IRect>,
     dirty: bool,
 }
 
@@ -249,16 +252,18 @@ impl Bar {
             hover: None,
             hits: Vec::new(),
             pills: Vec::new(),
+            strip: Vec::new(),
             dirty: true,
         }
     }
 
     pub fn height(&self) -> u16 {
-        (TOP + self.theme.world.pill_h + 6.0).ceil() as u16
+        (TOP + self.theme.world.pill_h + BOTTOM).ceil() as u16
     }
 
+    /// The whole strip takes clicks: it is solid, so nothing under it can be reached anyway.
     pub fn input_rects(&self) -> &[IRect] {
-        &self.pills
+        &self.strip
     }
 
     fn dur(&self) -> Duration {
@@ -582,6 +587,8 @@ impl Bar {
             self.dirty = false;
             return full;
         }
+        canvas::fill_round(pm, 0.0, 0.0, pm.width() as f32, pm.height() as f32, 0.0, self.col.bg.alpha(0.94), tiny_skia::Transform::identity());
+        self.strip = vec![IRect::new(0, 0, pm.width() as i32, pm.height() as i32)];
         let h = self.theme.world.pill_h;
         let cy = TOP + h / 2.0;
         let mut x = EDGE;
@@ -784,7 +791,7 @@ impl Bar {
             (Some(Hit::Bluetooth), 3) => exec("blueman-manager"),
             (Some(Hit::Tray(i)), b) => {
                 let it = self.tray.get(i)?;
-                let (xi, yi) = (x as i32, (TOP + self.theme.world.pill_h + 6.0) as i32);
+                let (xi, yi) = (x as i32, self.height() as i32);
                 if b == 1 && it.id.to_lowercase().contains("zapfast") {
                     return exec("~/.local/bin/loka-zapfast");
                 }
