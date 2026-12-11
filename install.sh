@@ -155,6 +155,8 @@ user() {
   # File index refresh (every 20 min); the unit files come from the systemd stow package
   run systemctl --user daemon-reload
   run systemctl --user enable --now evry-index.timer
+  # Power profile: performance on the charger, balanced on battery, saver under 20 %; yours wins
+  run systemctl --user enable --now power.service
   # Default apps: PDFs in zathura, text in Neovim inside Ghostty
   run xdg-mime default org.pwmt.zathura.desktop application/pdf image/vnd.djvu application/x-cbz application/x-cbr application/vnd.comicbook+zip
   run xdg-mime default nvim-ghostty.desktop text/plain text/markdown text/x-python text/x-csrc text/x-chdr text/x-c++src text/x-c++hdr \

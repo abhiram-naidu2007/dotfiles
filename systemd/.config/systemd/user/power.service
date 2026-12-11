@@ -1,0 +1,12 @@
+[Unit]
+Description=power: the power profile follows the charger; your choice wins (power --help)
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/power watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+# both sessions (i3 and niri) and none: it only needs the system bus
+WantedBy=default.target

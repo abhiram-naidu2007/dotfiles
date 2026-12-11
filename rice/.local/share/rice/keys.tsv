@@ -144,6 +144,8 @@ hop	Super+'	letters on every window and hidden tab; type one to go there, Shift+
 hop	Super+R	keyboard pointer: two letters jump to a cell, q w e r / a s d f / z x c v refine, h j k l nudge (Shift: 40 px)
 hop	Super+R then Enter	click. Shift+Enter right click, m middle, 2 double click, b hold for a drag, Ctrl+h j k l scroll, Tab leave the pointer
 hop	Super+Shift+P	colour picker: point with the keyboard, Enter copies the hex
+power	Super+Ctrl+P	power profile menu: automatic (performance on the charger, balanced on battery, saver under 20 %), or your pick until you plug in or unplug, or kept
+power	power run CMD	terminal: performance while CMD runs (training, builds, games), then back; `power` says what is set and why
 hop	Super+Ctrl+Up / Super+Ctrl+K	Mission Control: every workspace as a picture. number goes, Shift+number sends this window, n new space
 hop	Super+Ctrl+Down / Super+Ctrl+J	show the desktop (a free workspace); again comes back
 glyph	Super+.	one picker for emoji, symbols, kaomoji and snippets; Enter types it into the window, Shift+Enter only copies

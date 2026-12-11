@@ -56,12 +56,20 @@ check_c() {
     gcc -fsyntax-only -Wall -Wextra -Werror mochi/mochi.c mathwall/mathwall.c mathwall/curtain.c
 }
 
+# ~/REL is there, or a stow package in this repo links it there (a file added in this commit)
+provided() {
+    local rel=${1#"$HOME"/} pkg
+    [ -e "$1" ] && return 0
+    for pkg in */; do [ -e "$pkg$rel" ] && return 0; done
+    return 1
+}
+
 check_i3() {
     local p missing=0
     i3 -C -c i3/.config/i3/config || return 1
     while IFS= read -r p; do
         p=${p/#\~/$HOME}
-        [ -e "$p" ] || { echo "i3 config points at a missing file: $p"; missing=1; }
+        provided "$p" || { echo "i3 config points at a missing file: $p"; missing=1; }
     done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' i3/.config/i3/config | sort -u)
     return $missing
 }
@@ -74,7 +82,7 @@ check_niri() {
     fi
     while IFS= read -r p; do
         p=${p/#\~/$HOME}
-        [ -e "$p" ] || { echo "niri config points at a missing file: $p"; missing=1; }
+        provided "$p" || { echo "niri config points at a missing file: $p"; missing=1; }
     done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' niri/.config/niri/config.kdl | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
     return $missing
 }

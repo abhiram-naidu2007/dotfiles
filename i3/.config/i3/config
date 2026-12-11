@@ -44,6 +44,8 @@ bindsym $mod+apostrophe exec --no-startup-id hop win
 bindsym $mod+r exec --no-startup-id hop pointer
 ## colour picker: pick any pixel with the keyboard pointer, Enter copies its hex
 bindsym $mod+Shift+p exec --no-startup-id hop pick
+## power profile: automatic, or your choice until you plug in or unplug (power --help)
+bindsym $mod+Control+p exec --no-startup-id ~/.local/bin/power menu
 ## Mission Control: every workspace as a picture (also: three fingers up, top-left corner)
 bindsym $mod+Control+Up exec --no-startup-id hop spaces
 bindsym $mod+Control+k exec --no-startup-id hop spaces

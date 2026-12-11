@@ -217,6 +217,7 @@ binds {
     Mod+Escape hotkey-overlay-title="Power menu" { spawn-sh "~/.config/i3/scripts/powermenu.sh"; }
     Mod+Grave hotkey-overlay-title="Drop-down terminal" { spawn-sh "~/.config/i3/scripts/dropterm.sh"; }
     Mod+M hotkey-overlay-title="Music" { spawn-sh "~/.config/i3/scripts/limusic-toggle.sh"; }
+    Mod+Ctrl+P hotkey-overlay-title="Power profile" { spawn-sh "~/.local/bin/power menu"; }
     Mod+Shift+E { quit; }
     Mod+Alt+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 

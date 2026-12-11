@@ -1,0 +1,293 @@
+#!/usr/bin/python3 -I
+"""power: the power profile follows the charger, and you can take over at any time.
+
+Automatic (the default):
+  charger in            performance
+  on battery            balanced (the CPU then also leans to saving: power-profiles-daemon
+                        uses its battery hints for balanced)
+  battery at 20 % or less   power saver, until the charger goes back in
+
+Your choice wins:
+  power performance|balanced|saver         now, until you plug in or unplug the charger
+  power performance|balanced|saver --pin   now, and kept when you plug in or unplug
+  power run [performance|saver] CMD ...    that profile while CMD runs, then back
+                                           (training, builds, games on battery)
+  power auto                               back to automatic
+  power                                    what is set now, and why
+  power menu                               the same choices in rofi (Super+Ctrl+P)
+A profile changed anywhere else (another app, powerprofilesctl) also counts as your choice,
+until the next plug or unplug. While a program holds a profile (power run, a game started
+with powerprofilesctl launch), nothing is switched until it lets go.
+
+  power watch    the part that runs in the background (power.service): it sleeps until the
+                 kernel reports a charger or battery change; no polling
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LOW = 20                                   # battery percent where automatic goes to power saver
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "power.json"
+SUPPLIES = Path("/sys/class/power_supply")
+PPD = ["org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+       "org.freedesktop.UPower.PowerProfiles"]
+NAMES = {"performance": "performance", "balanced": "balanced", "saver": "power-saver",
+         "power-saver": "power-saver"}
+SHOW = {"performance": "performance", "balanced": "balanced", "power-saver": "power saver"}
+
+
+# ---- what the machine says
+
+def source():
+    """'ac' when any charger (barrel or USB-C) is feeding the laptop, else 'battery'."""
+    for d in SUPPLIES.iterdir():
+        try:
+            if (d / "type").read_text().strip() == "Battery":
+                continue
+            scope = (d / "scope").read_text().strip() if (d / "scope").exists() else ""
+            if scope != "Device" and (d / "online").read_text().strip() == "1":
+                return "ac"
+        except OSError:
+            continue
+    return "battery"
+
+
+def battery():
+    for d in sorted(SUPPLIES.glob("BAT*")):
+        try:
+            return int((d / "capacity").read_text())
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def busctl(*args):
+    r = subprocess.run(["busctl", "--system", "--json=short", *args], capture_output=True, text=True, timeout=10)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "busctl failed")
+    return json.loads(r.stdout)["data"] if r.stdout.strip() else None
+
+
+def active():
+    return busctl("get-property", *PPD, "ActiveProfile")
+
+
+def holds():
+    """[(profile, reason, application)] of the programs holding a profile now."""
+    out = []
+    for h in busctl("get-property", *PPD, "ActiveProfileHolds") or []:
+        out.append((h.get("Profile", {}).get("data", "?"), h.get("Reason", {}).get("data", ""),
+                    h.get("ApplicationId", {}).get("data", "")))
+    return out
+
+
+def set_profile(p):
+    subprocess.run(["busctl", "--system", "set-property", *PPD, "ActiveProfile", "s", p],
+                   check=True, capture_output=True, timeout=10)
+
+
+def notify(title, body=""):
+    subprocess.run(["notify-send", "-a", "power", "-t", "3000", "-i", "battery", title, body],
+                   capture_output=True, timeout=5)
+
+
+# ---- what you said
+
+def load():
+    try:
+        st = json.loads(STATE.read_text())
+        return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(st):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st))
+    tmp.replace(STATE)
+
+
+def decide(st, src, pct):
+    """(profile, why) for this moment. Ends a 'until plug or unplug' choice when the charger changed."""
+    mode = st.get("mode", "auto")
+    if mode == "pin":
+        return st["profile"], "your choice, kept until `power auto`"
+    if mode == "set":
+        if st.get("source") == src:
+            return st["profile"], "your choice, until the charger is plugged in or out"
+        st["mode"] = "auto"
+    if src == "ac":
+        st["low"] = False
+        return "performance", "automatic: charger in"
+    if pct is not None and pct <= LOW:
+        st["low"] = True                    # stays low until the charger goes back in
+    if st.get("low"):
+        return "power-saver", f"automatic: battery at {LOW} % or less"
+    return "balanced", "automatic: on battery"
+
+
+def evaluate(quiet=False):
+    """Bring the profile in line with the rules. Returns True while a program holds a profile."""
+    st = load()
+    src, pct = source(), battery()
+    cur, held = active(), holds()
+    if held:
+        return True                         # never fight a hold; look again when it ends
+    if st.get("seen") == src and st.get("applied") and cur != st["applied"]:
+        # changed elsewhere since we last looked, with the charger the same: that is a choice
+        st.update(mode="set", profile=cur, source=src)
+    was_mode = st.get("mode", "auto")
+    want, why = decide(st, src, pct)
+    if want != cur:
+        set_profile(want)
+        if not quiet:
+            back = " (back to automatic)" if was_mode == "set" and st["mode"] == "auto" else ""
+            notify(f"Power: {SHOW[want]}{back}", why.split(": ", 1)[-1] + (f" · battery {pct} %" if pct is not None else ""))
+    st.update(applied=want, seen=src)
+    save(st)
+    return False
+
+
+# ---- commands
+
+def status():
+    """Lines saying what is set now and why."""
+    st = load()
+    src, pct = source(), battery()
+    cur, held = active(), holds()
+    want, why = decide(dict(st), src, pct)
+    where = "charger in" if src == "ac" else "on battery"
+    out = [f"{SHOW.get(cur, cur)}   ({where}{f', battery {pct} %' if pct is not None else ''})"]
+    if held:
+        out += [f"  held at {SHOW.get(p, p)} by {app or 'a program'}{f': {reason}' if reason else ''}"
+                for p, reason, app in held]
+    elif want == cur:
+        out.append(f"  {why}")
+    else:
+        out.append(f"  will become {SHOW[want]} ({why})")
+    return out
+
+
+def choose(profile, pin):
+    st = load()
+    src = source()
+    held = holds()
+    st.update(mode="pin" if pin else "set", profile=profile, source=src)
+    set_profile(profile)                    # power-profiles-daemon ends any holds when you choose
+    st.update(applied=profile, seen=src)
+    save(st)
+    if held:
+        print("note: this ended the profile hold of " + ", ".join(a or "a program" for _, _, a in held))
+
+
+def run(args):
+    profile = "performance"
+    if args and args[0] in ("performance", "saver", "power-saver"):
+        profile = NAMES[args.pop(0)]
+    if args and args[0] == "--":
+        args.pop(0)
+    if not args:
+        sys.exit("usage: power run [performance|saver] CMD [ARGS]")
+    os.execvp("powerprofilesctl", ["powerprofilesctl", "launch", "--profile", profile,
+                                    "--reason", "power run", "--appid", Path(args[0]).name, "--", *args])
+
+
+def menu():
+    st = load()
+    cur = active()
+    mode = st.get("mode", "auto")
+    rows = [
+        ("auto", "automatic", "performance on the charger, balanced on battery, saver under 20 %"),
+        ("performance", "performance", "until you plug in or unplug"),
+        ("balanced", "balanced", "until you plug in or unplug"),
+        ("saver", "power saver", "until you plug in or unplug"),
+        ("pin", f"keep {SHOW.get(cur, cur)}", "also after plugging in or unplugging"),
+    ]
+    mark = {"auto": mode == "auto", "pin": mode == "pin"}
+    if mode == "set":
+        mark.update({k: NAMES[k] == cur for k in ("performance", "balanced", "saver")})
+    lines = [f"{'● ' if mark.get(k) else '   '}{title}  <span alpha='55%'>{hint}</span>" for k, title, hint in rows]
+    mesg = "  ·".join(status())
+    r = subprocess.run(["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i", "-p", "power", "-mesg", mesg],
+                       input="\n".join(lines), capture_output=True, text=True)
+    i = r.stdout.strip()
+    if r.returncode != 0 or not i.isdigit() or int(i) >= len(rows):   # Esc, or typed text (-1)
+        return
+    key = rows[int(i)][0]
+    if key == "auto":
+        st["mode"] = "auto"
+        save(st)
+        evaluate(quiet=True)
+    elif key == "pin":
+        choose(cur, pin=True)
+    else:
+        choose(NAMES[key], pin=False)
+    notify("Power: " + status()[0])
+
+
+def watch():
+    """Wait for power_supply events from the kernel (plug, unplug, battery level) and apply the rules."""
+    sock = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15)   # NETLINK_KOBJECT_UEVENT
+    sock.bind((0, 1))                                                 # kernel events; no root needed
+    pending = evaluate(quiet=True)
+    while True:
+        # asleep until an event; a check every 10 min catches anything missed (resume from suspend),
+        # every 30 s only while a program holds a profile
+        sock.settimeout(30 if pending else 600)
+        try:
+            msg = sock.recv(16384)
+            if b"SUBSYSTEM=power_supply" not in msg:
+                continue
+            time.sleep(0.5)                                           # take the burst as one change
+            sock.setblocking(False)
+            try:
+                while sock.recv(16384):
+                    pass
+            except BlockingIOError:
+                pass
+            sock.setblocking(True)
+        except socket.timeout:
+            pass
+        try:
+            pending = evaluate()
+        except (RuntimeError, subprocess.SubprocessError, OSError) as e:
+            print(f"power: {e}", file=sys.stderr, flush=True)
+            pending = True
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        print("\n".join(status()))
+    elif args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+    elif args[0] == "watch":
+        watch()
+    elif args[0] == "menu":
+        menu()
+    elif args[0] == "run":
+        run(args[1:])
+    elif args[0] == "auto":
+        st = load()
+        st["mode"] = "auto"
+        save(st)
+        evaluate(quiet=True)
+        print("\n".join(status()))
+    elif args[0] in NAMES:
+        choose(NAMES[args[0]], pin="--pin" in args[1:])
+        print("\n".join(status()))
+    else:
+        sys.exit(f"power: unknown command {args[0]!r} (see power --help)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        sys.exit(f"power: {e}")
