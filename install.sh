@@ -9,6 +9,7 @@
 #   system    SDDM + Dog Samurai theme, keyd (Caps Lock and the Right Alt layer)   (sudo)
 #   memory    zram swap, swap tuning, thrashing protection: no more frozen desktop   (sudo)
 #   wayland   niri (Wayland) as a second session at login, built from pinned sources  (sudo)
+#   tune      boot 5 s faster, fewer idle wakeups, no crash reports sent to Ubuntu   (sudo)
 #   all       packages link build extras theme user system memory
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
@@ -266,10 +267,24 @@ wayland() {
 }
 
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
-[ $# -eq 0 ] && { sed -n '2,10p' "$0"; exit 1; }
+[ $# -eq 0 ] && { sed -n '2,12p' "$0"; exit 1; }
+# Measured 2026-12-11: every boot waited 5.7 s for the network only because cups-browsed (looking
+# for network printers; none are set up) wants network-online.target; ModemManager ran with no modem.
+# Undo: sudo systemctl enable --now cups-browsed ModemManager NetworkManager-wait-online
+#       apport-autoreport.path apport-autoreport.timer whoopsie.path; sudo rm /etc/sysctl.d/99-rice-power.conf
+tune() {
+  run sudo systemctl disable --now cups-browsed.service    # printing still works; add printers by hand
+  run sudo systemctl disable NetworkManager-wait-online.service
+  if ! mmcli -L 2>/dev/null | grep -q /Modem/; then run sudo systemctl disable --now ModemManager.service; fi
+  run sudo install -Dm644 "$DOT/memory/99-rice-power.conf" /etc/sysctl.d/99-rice-power.conf
+  run sudo sysctl -p /etc/sysctl.d/99-rice-power.conf
+  # crash reports stay on this machine (/var/crash) instead of being uploaded automatically
+  run sudo systemctl disable --now apport-autoreport.path apport-autoreport.timer whoopsie.path
+}
+
 for step in "$@"; do
   case "$step" in
-    packages|link|build|extras|theme|user|system|memory|wayland) "$step" ;;
+    packages|link|build|extras|theme|user|system|memory|wayland|tune) "$step" ;;
     all) packages; link; build; extras; theme; user; system; memory ;;
     *) echo "unknown step: $step"; exit 1 ;;
   esac

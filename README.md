@@ -40,6 +40,7 @@ git clone <this repo> ~/dotfiles && cd ~/dotfiles
 ./install.sh system                                 # optional: SDDM login theme
 ./install.sh memory                                 # optional: zram swap, no more frozen desktop
 ./install.sh wayland                                # optional: niri, a Wayland session next to i3
+./install.sh tune                                   # optional: boot 5 s faster, fewer wakeups, no crash uploads
 ```
 
 Each step is idempotent. `link` moves any clashing file to `.backup/<date>/` first. To undo a package: `stow -D -t ~ <pkg>`. Every download is pinned: Neovim by SHA-256, ble.sh and the sprites by commit, Go and Python tools by version; a mismatch stops the install.
