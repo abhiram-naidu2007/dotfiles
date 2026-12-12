@@ -85,11 +85,28 @@ overview {
 // Touchpad gestures are niri's own: three fingers sideways move through the columns, up and down
 // through the workspaces, four fingers up and down open the overview. They track the fingers
 // 1:1 (300 units, 7.6 mm, per workspace, one workspace per swipe with a rubber band past it) and, on lifting, project the speed of the last 150 ms
-// to where the motion would stop; the spring (animations, left at niri's critically damped
-// defaults: about 0.2 s, no bounce) starts at the fingers' speed.
+// to where the motion would stop; the spring (critically damped: no bounce) starts at the
+// fingers' speed.
 gestures {
     hot-corners {
         top-left
+    }
+    dnd-edge-view-scroll {
+        trigger-width 48
+        delay-ms 80
+        max-speed 1800
+    }
+}
+
+animations {
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
     }
 }
 
@@ -382,6 +399,10 @@ binds {
     Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
     Mod+WheelScrollRight { focus-column-right; }
     Mod+WheelScrollLeft  { focus-column-left; }
+    Mod+Shift+WheelScrollDown { focus-column-right; }
+    Mod+Shift+WheelScrollUp   { focus-column-left; }
+    Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
+    Mod+Ctrl+Shift+WheelScrollUp   { move-column-left; }
 
     // sound, brightness, media: work on the lock screen too. osd.sh speeds up on held keys;
     // loka's island shows the level (a notification with a bar when loka is not running)
