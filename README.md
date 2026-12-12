@@ -8,11 +8,11 @@ The setup on my laptop: Ubuntu 26.04 with the niri window manager, plus the prog
 
 </div>
 
-I wanted my desktop to feel as smooth as a Mac without giving up the speed of a bare Linux setup. Most of what's here started as a small fix for something that annoyed me, and grew from there. It's built for my machine and my habits, so I wouldn't install all of it blind. Take whatever is useful.
+I wanted my desktop to feel as smooth as a Mac without giving up the speed of a bare Linux setup. Most of what's here started as a small fix for something that annoyed me and then grew, the way these things do. It's built for my machine and my habits, so please don't install all of it blind. Take whatever is useful, and if something breaks, it probably broke for me first.
 
 ## What's in it
 
-niri arranges windows in columns that scroll sideways, with workspaces stacked above and below. A single window fills the screen, and opening a second one splits it in half. I haven't resized a window by hand in months.
+niri arranges windows in columns that scroll sideways, with workspaces stacked above and below. A single window fills the screen, and opening a second one splits it in half. I don't miss dragging window corners around.
 
 loka is the bar at the top, written in Rust. The same program also runs the notification popups, the control centre, the tray, the clipboard history and a small "dynamic island" in the middle that shows the time, music and recordings. It uses about 30 MB of memory and close to no CPU when nothing is happening.
 
@@ -92,4 +92,4 @@ tests/    the hidden Neovim and niri tests
 
 ## Thanks
 
-Some scripts in `src/loka/scripts/` started in Panacea (MIT licence, see `src/loka/LICENSE-panacea`). The trackpad swipes follow niri's gestures and Apple's talk *Designing Fluid Interfaces*.
+None of this would exist without other people's work. niri is the reason the desktop feels the way it does, and its author answers more GitHub issues than seems humanly possible. Some scripts in `src/loka/scripts/` started in Panacea (MIT licence, see `src/loka/LICENSE-panacea`). The trackpad swipes follow niri's gestures and Apple's WWDC talk *Designing Fluid Interfaces*, which I've watched more times than I'd like to admit.
