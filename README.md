@@ -92,4 +92,4 @@ tests/    the hidden Neovim and niri tests
 
 ## Thanks
 
-None of this would exist without other people's work. niri is the reason the desktop feels the way it does, and its author answers more GitHub issues than seems humanly possible. Some scripts in `src/loka/scripts/` started in Panacea (MIT licence, see `src/loka/LICENSE-panacea`). The trackpad swipes follow niri's gestures and Apple's WWDC talk *Designing Fluid Interfaces*, which I've watched more times than I'd like to admit.
+None of this would exist without other people's work. niri is the reason the desktop feels the way it does. Some scripts in `src/loka/scripts/` started in Panacea (MIT licence, see `src/loka/LICENSE-panacea`). The trackpad swipes follow niri's gestures and Apple's WWDC talk *Designing Fluid Interfaces*.
