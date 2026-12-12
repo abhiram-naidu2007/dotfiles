@@ -94,7 +94,7 @@ impl Colors {
 
 #[derive(Debug)]
 pub enum Click {
-    I3(String),
+    Wm(crate::niri::Action),
     Page(&'static str),
     TrayMenu(String, i32),
     Record,
@@ -762,18 +762,18 @@ impl Bar {
     }
 
     pub fn click(&mut self, x: f32, y: f32, button: u8, now: Instant) -> Option<Click> {
-        let exec = |cmd: &str| Some(Click::I3(format!("exec --no-startup-id {cmd}")));
+        let exec = |cmd: &str| Some(Click::Wm(crate::niri::Action::Spawn(cmd.into())));
         match (self.hit(x, y), button) {
             (Some(Hit::Workspace(id)), 1) => {
                 self.set_focused(id, now);
-                Some(Click::I3(format!("workspace number {id}")))
+                Some(Click::Wm(crate::niri::Action::Workspace(u8::try_from(id).ok()?)))
             }
             (Some(Hit::Workspace(_)), 4 | 5) => {
                 let i = self.workspaces.iter().position(|w| *w == self.focused)?;
                 let n = if button == 5 { (i + 1).min(self.workspaces.len() - 1) } else { i.saturating_sub(1) };
                 let id = self.workspaces[n];
                 self.set_focused(id, now);
-                Some(Click::I3(format!("workspace number {id}")))
+                Some(Click::Wm(crate::niri::Action::Workspace(u8::try_from(id).ok()?)))
             }
             (Some(Hit::Volume), 4) => {
                 crate::audio::control(crate::audio::Ctl::Step(0.05));

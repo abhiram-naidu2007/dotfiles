@@ -1,53 +1,36 @@
-// mathwall: live wallpapers, drawn by the GPU and asleep whenever they are not in view.
+// mathwall: the math art scenes, drawn by the graphics card into a picture file.
 //
 // Five kinds of scene:
 //   orbits   one long orbit of a chaotic system (Aizawa, Lorenz, Thomas, Halvorsen, Dadras),
-//            240 000 points drawn as a single thin additive line that turns slowly; pulses of
-//            light travel along it the way the system moves
-//   curves   figures recomputed every frame: a harmonograph that keeps retuning itself, and a
-//            sunflower spiral (phyllotaxis) breathing around the golden angle
+//            240 000 points drawn as a single thin additive line
+//   curves   a harmonograph, and a sunflower spiral (phyllotaxis) around the golden angle
 //   shaders  every *.frag file in ~/.local/share/mathwall/scenes: one function that colours a
-//            pixel (temple, chladni ...). Drop a new file there and it
-//            is a new wallpaper; _common.glsl in that folder documents what a scene can use.
-//   videos   an .mp4/.mkv/.webm/.mov file (a world's live wallpaper), looped
-//   pictures a still picture, shown so a change of wallpaper can cross-fade
+//            pixel (temple, chladni ...). Drop a new file there and it is a new scene;
+//            _common.glsl in that folder documents what a scene can use.
+//   videos   an .mp4/.mkv/.webm/.mov file (a frame of it)
+//   pictures a still picture
 // Lines and points are summed into a floating-point buffer and tone-mapped, so crowded places
 // glow instead of clipping. Colours are the desktop palette (~/.cache/theme/colors.sh); on a
 // light mood lines are ink that darkens the paper.
 //
-// It is built to cost nothing while you work:
-//   - it animates only while the current workspace is empty (the wallpaper is in full view);
-//     with a window open it holds a still frame and sleeps
-//   - it sleeps on battery and while the screen is off
-//   - 30 frames a second
-// Flags: --always (animate behind windows too)  --battery (also on battery)  --fps N
-//        --scene NAME|FILE  --from FILE (the picture or video to fade from)  --cycle SECONDS (move to the next scene; 0 = never; default 900)
-//        --snapshot FILE.ppm [--size WxH] [--at SECONDS]
-//                                           draw one frame into a file and exit (thumbnails);
-//                                           --at picks the moment of the scene (default 40)
-//        --list | --list-own                scene names | those with colours of their own
-//        --bench N                          draw N frames off screen, print milliseconds per frame
-//        --mood light|dark                  draw for that mood whatever the desktop's is (previews)
-// A scene file may say `// fps N` (its own frame rate); see _common.glsl.
-// Signals: USR1 reload the palette (and the painting), USR2 reload the palette and go to the next scene (or the one named in
-//          $XDG_RUNTIME_DIR/mathwall.goto, if that file exists: a fade to a chosen scene), TERM quit.
-// In $XDG_RUNTIME_DIR: mathwall.pid (this process), mathwall.scene (the scene on screen),
-// mathwall.picture (the time stamp of the picture file it has loaded).
-// `rice live ...` and the wallpaper picker drive it. Build: make -C ~/dotfiles/src/mathwall install
+// It needs no display: the context is EGL surfaceless (Mesa), so it runs before login, over
+// ssh or in a test. `rice` turns a scene into the wallpaper with it.
+//   mathwall --snapshot FILE.ppm [--size WxH] [--at SECONDS] [--scene NAME|FILE] [--mood light|dark]
+//                           draw one frame into a file; --at picks the moment (default 40)
+//   mathwall --bench N [--size WxH] [--scene NAME]
+//                           draw N frames, print milliseconds per frame
+//   mathwall --list | --list-own
+//                           scene names | those with colours of their own
+// Build: make -C ~/dotfiles/src/mathwall install
 #define _GNU_SOURCE
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
-#include <GL/glx.h>
-#include <X11/Xatom.h>
-#include <X11/Xlib.h>
-#include <X11/Xutil.h>
-#include <X11/extensions/dpms.h>
-#include <X11/extensions/shape.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <dirent.h>
 #include <glob.h>
 #include <math.h>
-#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,8 +43,6 @@
 #define POINTS 240000          // an orbit; also the size of the vertex buffer
 #define CURVE_POINTS 16000
 #define DOT_POINTS 2600
-#define FADE_SECONDS 0.6
-static const double TRANS_TIMES[4] = {0.8, 0.75, 0.5, 1.25};
 
 typedef void (*Flow)(const double *p, double *d);
 
@@ -124,13 +105,6 @@ static const char *const VIDEO_EXTS[] = {".mp4", ".mkv", ".webm", ".mov", NULL};
 static const char *const PICTURE_EXTS[] = {".png", ".jpg", ".jpeg", ".webp", ".ppm", NULL};
 
 static int file_scene(const char *path);
-
-static volatile sig_atomic_t quit_flag, reload_flag, next_flag;
-static void on_signal(int sig) {
-    if (sig == SIGUSR1) reload_flag = 1;
-    else if (sig == SIGUSR2) next_flag = 1;
-    else quit_flag = 1;
-}
 
 static double now_seconds(void) {
     struct timespec ts;
@@ -288,7 +262,7 @@ static const char *const COLOUR_UNIFORMS[NCOL] = {"u_bg", "u_deep", "u_fg", "u_a
 static float srgb[NCOL][3] = {{0.07f, 0.075f, 0.11f}, {0.03f, 0.04f, 0.07f}, {0.87f, 0.88f, 0.92f}, {0.64f, 0.74f, 1.0f}, {0.95f, 0.62f, 0.6f},
                               {0.96f, 0.6f, 0.62f}, {0.54f, 0.79f, 0.55f}, {0.84f, 0.7f, 0.38f}, {0.53f, 0.73f, 0.99f}, {0.84f, 0.63f, 0.89f}, {0.44f, 0.78f, 0.8f}};
 static float linear[NCOL][3];
-static int light_mood, world_style;
+static int light_mood;
 
 static void load_palette(void) {
     char path[512], line[256], key[64], val[128];
@@ -297,10 +271,6 @@ static void load_palette(void) {
     while (f && fgets(line, sizeof line, f)) {
         if (sscanf(line, "%63[^=]='%127[^']'", key, val) != 2) continue;
         if (!strcmp(key, "variant")) light_mood = !strcmp(val, "light");
-        if (!strcmp(key, "world"))
-            world_style = !strcmp(val, "signal") ? 1
-                        : (!strcmp(val, "prism") || !strcmp(val, "noir")) ? 2
-                        : !strcmp(val, "velvet") ? 3 : 0;
         for (int c = 0; c < NCOL; c++) {
             unsigned r, g, b;
             if (!strcmp(key, COLOUR_KEYS[c]) && sscanf(val, "#%2x%2x%2x", &r, &g, &b) == 3) {
@@ -379,54 +349,6 @@ static const char *YUV_FS =
     "  uv = 0.5 + (uv - 0.5) * k; uv.y = 1.0 - uv.y;\n"
     "  float y = 1.1643 * (texture(u_y, uv).r - 0.0625), u = texture(u_u, uv).r - 0.5, v = texture(u_v, uv).r - 0.5;\n"
     "  frag = vec4(clamp(vec3(y + 1.7927 * v, y - 0.2132 * u - 0.5329 * v, y + 2.1124 * u), 0.0, 1.0), 1.0);\n"
-    "}\n";
-
-static const char *PRESENT_FS =   // what reaches the screen: the frame just drawn, cross-faded from the one kept at the last change
-    "#version 330 core\n"
-    "uniform sampler2D u_new, u_old; uniform vec2 u_res; uniform float u_fade;\n"
-    "out vec4 frag;\n"
-    "void main() { vec2 uv = gl_FragCoord.xy / u_res; frag = vec4(mix(texture(u_old, uv).rgb, texture(u_new, uv).rgb, u_fade), 1.0); }\n";
-
-static const char *TRANS_FS =
-    "#version 330 core\n"
-    "uniform sampler2D u_new, u_old; uniform vec2 u_res; uniform float u_t; uniform int u_style;\n"
-    "out vec4 frag;\n"
-    "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n"
-    "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
-    "  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }\n"
-    "float inout3(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }\n"
-    "void main() {\n"
-    "  vec2 uv = gl_FragCoord.xy / u_res;\n"
-    "  vec2 p = (gl_FragCoord.xy - vec2(0.5 * u_res.x, u_res.y)) / u_res.y;\n"
-    "  float reach = length(vec2(0.5 * u_res.x / u_res.y, 1.0)) + 0.15;\n"
-    "  vec3 od = texture(u_old, uv).rgb, nw = texture(u_new, uv).rgb, c;\n"
-    "  if (u_style == 1) {\n"
-    "    float row = floor((1.0 - uv.y) * u_res.y / 6.0) * 6.0 / u_res.y;\n"
-    "    float front = u_t * 1.06;\n"
-    "    float on = step(row, front - 0.002);\n"
-    "    float beam = exp(-abs((1.0 - uv.y) - front) * 220.0);\n"
-    "    c = mix(od, nw, on) + vec3(0.9, 0.12, 0.13) * beam * (1.0 - u_t) * 0.9;\n"
-    "  } else if (u_style == 2) {\n"
-    "    float e = 1.0 - pow(1.0 - u_t, 3.0);\n"
-    "    float d = (uv.x * 0.7 + (1.0 - uv.y) * 0.3) - (e * 1.3 - 0.15);\n"
-    "    float lines = step(0.92, hash(vec2(floor((uv.y + uv.x * 0.4) * 140.0), 3.0))) * smoothstep(0.08, 0.0, abs(d));\n"
-    "    c = mix(nw, od, step(0.0, d)) + vec3(lines);\n"
-    "    c = mix(c, vec3(1.0), smoothstep(0.10, 0.0, u_t) * 0.85);\n"
-    "  } else if (u_style == 3) {\n"
-    "    float e = inout3(u_t);\n"
-    "    float n = noise(p * 7.0) * 0.6 + noise(p * 19.0) * 0.4;\n"
-    "    float r = e * (reach + 0.25) - 0.12 + (n - 0.5) * 0.22;\n"
-    "    float dist = length(p * vec2(1.0, 1.25));\n"
-    "    float wet = smoothstep(r, r - 0.05, dist);\n"
-    "    float rim = smoothstep(0.05, 0.0, abs(dist - r)) * (1.0 - u_t);\n"
-    "    c = mix(od, nw, wet) * (1.0 - rim * 0.55);\n"
-    "  } else {\n"
-    "    float e = u_t < 0.75 ? inout3(u_t / 0.75) * 1.04 : 1.04 - 0.04 * sin((u_t - 0.75) / 0.25 * 1.5708);\n"
-    "    float r = e * reach;\n"
-    "    float edge = 1.0 - smoothstep(r - 0.01, r, length(p));\n"
-    "    c = mix(od * (1.0 - 0.3 * e), nw, edge);\n"
-    "  }\n"
-    "  frag = vec4(clamp(c, 0.0, 1.0), 1.0);\n"
     "}\n";
 
 static GLuint compile(GLenum type, const char *src, const char *what) {
@@ -609,92 +531,44 @@ static void mul(const float *a, const float *b, float *out) {
     memcpy(out, r, sizeof r);
 }
 
-// ---------------------------------------------------------------- when to move
-static Display *dpy;
-static Window root;
-static Atom A_CURRENT, A_CLIENTS, A_DESKTOP;
-
-static long cardinal(Window w, Atom prop, long fallback) {
-    Atom type; int format; unsigned long n, left; unsigned char *data = NULL;
-    long value = fallback;
-    if (XGetWindowProperty(dpy, w, prop, 0, 1, False, XA_CARDINAL, &type, &format, &n, &left, &data) == Success && data && n)
-        value = *(long *)data;
-    if (data) XFree(data);
-    return value;
-}
-
-static int workspace_empty(void) {
-    long current = cardinal(root, A_CURRENT, -1);
-    Atom type; int format; unsigned long n, left; unsigned char *data = NULL;
-    if (XGetWindowProperty(dpy, root, A_CLIENTS, 0, 4096, False, XA_WINDOW, &type, &format, &n, &left, &data) != Success || !data)
-        return 1;
-    int empty = 1;
-    for (unsigned long i = 0; i < n && empty; i++) {
-        long desk = cardinal(((Window *)data)[i], A_DESKTOP, -2);
-        if (desk == current || desk == 0xFFFFFFFFL) empty = 0;    // here, or on every workspace
-    }
-    XFree(data);
-    return empty;
-}
-
-static int on_mains(void) {
-    glob_t g;
-    int online = 1, seen = 0;
-    if (glob("/sys/class/power_supply/*/online", 0, NULL, &g) == 0) {
-        online = 0;
-        for (size_t i = 0; i < g.gl_pathc; i++) {
-            FILE *f = fopen(g.gl_pathv[i], "r");
-            if (!f) continue;
-            seen = 1;
-            if (fgetc(f) == '1') online = 1;
-            fclose(f);
-        }
-        globfree(&g);
-    }
-    return online || !seen;    // a desktop PC has no such file: always on mains
-}
-
-static int screen_on(void) {
-    CARD16 level; BOOL enabled; int event, error;
-    if (DPMSQueryExtension(dpy, &event, &error) && DPMSInfo(dpy, &level, &enabled) && enabled) return level == DPMSModeOn;
-    return 1;
-}
-
-static int xerror(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }   // a window may vanish while it is asked
-
-// $XDG_RUNTIME_DIR/mathwall.pid: how `rice` finds the wallpaper of this session (and only this one).
-static char pid_path[512];
-static void forget_pid(void) { if (pid_path[0]) unlink(pid_path); }
-static void remember_pid(void) {
-    const char *dir = getenv("XDG_RUNTIME_DIR");
-    snprintf(pid_path, sizeof pid_path, "%s/mathwall.pid", dir ? dir : "/tmp");
-    FILE *f = fopen(pid_path, "w");
-    if (f) { fprintf(f, "%d\n", (int)getpid()); fclose(f); atexit(forget_pid); }
-    else pid_path[0] = 0;
-}
-
-static void remember_scene(int scene) {
-    char path[512];
-    const char *dir = getenv("XDG_RUNTIME_DIR");
-    snprintf(path, sizeof path, "%s/mathwall.scene", dir ? dir : "/tmp");
-    FILE *f = fopen(path, "w");
-    if (f) { fprintf(f, "%s\n", scenes[scene].name); fclose(f); }
-}
-
-// The scene named in $XDG_RUNTIME_DIR/mathwall.goto (the file is used up), or -1.
-static int wanted_scene(void) {
-    char path[512], name[600] = "";
-    const char *dir = getenv("XDG_RUNTIME_DIR");
-    snprintf(path, sizeof path, "%s/mathwall.goto", dir ? dir : "/tmp");
+// Whether a render node (/dev/dri/renderD128) belongs to the GPU the firmware started on: the
+// integrated one on a laptop.
+static int boot_gpu(const char *node) {
+    const char *name = node ? strrchr(node, '/') : NULL;
+    char path[128];
+    if (!name) return 0;
+    snprintf(path, sizeof path, "/sys/class/drm%s/device/boot_vga", name);
     FILE *f = fopen(path, "r");
-    if (!f) return -1;
-    if (!fgets(name, sizeof name, f)) name[0] = 0;
-    fclose(f);
-    unlink(path);
-    name[strcspn(name, "\n")] = 0;
-    if (name[0] == '/') return file_scene(name);
-    for (int i = 0; i < nscenes; i++) if (!strcmp(scenes[i].name, name)) return i;
-    return -1;
+    int yes = f && fgetc(f) == '1';
+    if (f) fclose(f);
+    return yes;
+}
+
+// A desktop OpenGL 3.3 context with no window and no display server behind it.
+static int gl_start(void) {
+    // GLVND would also start the NVIDIA driver, which wakes the discrete card: 1.6 s for a still
+    // that Mesa draws on the integrated GPU in 50 ms. Mesa only, unless the caller chose.
+    static const char *const mesa[] = {"/usr/share/glvnd/egl_vendor.d/50_mesa.json", "/etc/glvnd/egl_vendor.d/50_mesa.json"};
+    if (!getenv("__EGL_VENDOR_LIBRARY_FILENAMES") && !getenv("__EGL_VENDOR_LIBRARY_DIRS"))
+        for (size_t i = 0; i < sizeof mesa / sizeof *mesa; i++)
+            if (!access(mesa[i], R_OK)) { setenv("__EGL_VENDOR_LIBRARY_FILENAMES", mesa[i], 1); break; }
+    // The boot GPU's device, so Mesa never opens the other card's node; else whatever Mesa picks.
+    EGLDisplay d = EGL_NO_DISPLAY;
+    PFNEGLQUERYDEVICESEXTPROC devices = (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
+    PFNEGLQUERYDEVICESTRINGEXTPROC about = (PFNEGLQUERYDEVICESTRINGEXTPROC)eglGetProcAddress("eglQueryDeviceStringEXT");
+    EGLDeviceEXT dev[8];
+    EGLint n = 0;
+    if (devices && about && devices(8, dev, &n))
+        for (EGLint k = 0; k < n && d == EGL_NO_DISPLAY; k++)
+            if (boot_gpu(about(dev[k], EGL_DRM_RENDER_NODE_FILE_EXT)))
+                d = eglGetPlatformDisplay(EGL_PLATFORM_DEVICE_EXT, dev[k], NULL);
+    if (d == EGL_NO_DISPLAY || !eglInitialize(d, NULL, NULL))
+        d = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, NULL);
+    if (d == EGL_NO_DISPLAY || !eglInitialize(d, NULL, NULL) || !eglBindAPI(EGL_OPENGL_API)) return 0;
+    static const EGLint attrs[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 3,
+                                   EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE};
+    EGLContext c = eglCreateContext(d, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, attrs);
+    return c != EGL_NO_CONTEXT && eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, c);
 }
 
 static int file_scene(const char *path) {
@@ -716,29 +590,25 @@ static int file_scene(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    int fps = 30, fps_given = 0, always = 0, battery = 0, scene = -1, snap_w = 0, snap_h = 0, bench = 0, list = 0, force_mood = -1;
-    const char *snapshot = NULL, *wanted = NULL, *from = NULL;
-    double cycle = 900, at = 40;
+    int scene = -1, W = 1920, H = 1080, bench = 0, list = 0, force_mood = -1;
+    const char *snapshot = NULL, *wanted = NULL;
+    double at = 40;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--always")) always = 1;
-        else if (!strcmp(argv[i], "--battery")) battery = 1;
-        else if (!strcmp(argv[i], "--list")) list = 1;
+        if (!strcmp(argv[i], "--list")) list = 1;
         else if (!strcmp(argv[i], "--list-own")) list = 2;
-        else if (!strcmp(argv[i], "--fps") && i + 1 < argc) { fps = atoi(argv[++i]); fps_given = 1; }
-        else if (!strcmp(argv[i], "--cycle") && i + 1 < argc) cycle = atof(argv[++i]);
         else if (!strcmp(argv[i], "--at") && i + 1 < argc) at = atof(argv[++i]);
         else if (!strcmp(argv[i], "--bench") && i + 1 < argc) bench = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--snapshot") && i + 1 < argc) snapshot = argv[++i];
-        else if (!strcmp(argv[i], "--size") && i + 1 < argc) sscanf(argv[++i], "%dx%d", &snap_w, &snap_h);
+        else if (!strcmp(argv[i], "--size") && i + 1 < argc) sscanf(argv[++i], "%dx%d", &W, &H);
         else if (!strcmp(argv[i], "--scene") && i + 1 < argc) wanted = argv[++i];
         else if (!strcmp(argv[i], "--mood") && i + 1 < argc) force_mood = !strcmp(argv[++i], "light");
-        else if (!strcmp(argv[i], "--from") && i + 1 < argc) from = argv[++i];
-        else {
-            fprintf(stderr, "usage: mathwall [--always] [--battery] [--fps N] [--cycle SECONDS] [--scene NAME|/path/picture-or-video]\n"
-                            "                [--from /path/picture]\n"
-                            "                [--snapshot FILE.ppm [--size WxH]] [--bench N] [--list | --list-own]\n");
-            return 2;
-        }
+        else { list = -1; break; }
+    }
+    if (list < 0 || (!list && !snapshot && bench < 1)) {
+        fprintf(stderr, "usage: mathwall --snapshot FILE.ppm [--size WxH] [--at SECONDS] [--scene NAME|FILE] [--mood light|dark]\n"
+                        "       mathwall --bench N [--size WxH] [--scene NAME]\n"
+                        "       mathwall --list | --list-own\n");
+        return 2;
     }
     find_scene_files();
     if (list) {
@@ -750,70 +620,20 @@ int main(int argc, char **argv) {
         if (!strcmp(wanted, scenes[k].name)) scene = k;
     if (wanted && wanted[0] == '/') scene = file_scene(wanted);
     if (wanted && scene < 0) { fprintf(stderr, "mathwall: no scene called %s (see --list)\n", wanted); return 2; }
-    if (fps < 1) fps = 1;
-    if (fps > 120) fps = 120;
+    if (W < 16 || H < 16 || W > 16384 || H > 16384) { fprintf(stderr, "mathwall: --size must be between 16x16 and 16384x16384\n"); return 2; }
     srand((unsigned)time(NULL));
     if (scene < 0) scene = rand() % nscenes;
-    int offscreen = snapshot || bench;
-
-    struct sigaction sa = {.sa_handler = on_signal};
-    sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGUSR1, &sa, NULL); sigaction(SIGUSR2, &sa, NULL);
-
-    if (!(dpy = XOpenDisplay(NULL))) { fprintf(stderr, "mathwall: no X display\n"); return 1; }
-    XSetErrorHandler(xerror);
-    int screen = DefaultScreen(dpy);
-    root = RootWindow(dpy, screen);
-    A_CURRENT = XInternAtom(dpy, "_NET_CURRENT_DESKTOP", False);
-    A_CLIENTS = XInternAtom(dpy, "_NET_CLIENT_LIST", False);
-    A_DESKTOP = XInternAtom(dpy, "_NET_WM_DESKTOP", False);
-    int W = DisplayWidth(dpy, screen), H = DisplayHeight(dpy, screen);
-    if (snapshot && snap_w > 0 && snap_h > 0) { W = snap_w; H = snap_h; }
     screen_w = W; screen_h = H;
-
-    static const int want[] = {GLX_X_RENDERABLE, True, GLX_DRAWABLE_TYPE, GLX_WINDOW_BIT, GLX_RENDER_TYPE, GLX_RGBA_BIT,
-                               GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8, GLX_BLUE_SIZE, 8, GLX_DOUBLEBUFFER, True, None};
-    int count;
-    GLXFBConfig *configs = glXChooseFBConfig(dpy, screen, want, &count);
-    if (!configs || !count) { fprintf(stderr, "mathwall: no GLX framebuffer config\n"); return 1; }
-    GLXFBConfig config = configs[0];
-    XVisualInfo *vi = glXGetVisualFromFBConfig(dpy, config);
-
-    // A window under everything else: not managed by i3, typed as the desktop for picom,
-    // and transparent to the mouse.
-    XSetWindowAttributes attrs = {.override_redirect = True, .colormap = XCreateColormap(dpy, root, vi->visual, AllocNone),
-                                  .background_pixel = 0, .border_pixel = 0, .event_mask = ExposureMask};
-    Window win = XCreateWindow(dpy, root, 0, 0, W, H, 0, vi->depth, InputOutput, vi->visual,
-                               CWOverrideRedirect | CWColormap | CWBackPixel | CWBorderPixel | CWEventMask, &attrs);
-    XClassHint hint = {"mathwall", "mathwall"};
-    XSetClassHint(dpy, win, &hint);
-    XStoreName(dpy, win, "mathwall");
-    Atom desktop = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_DESKTOP", False);
-    XChangeProperty(dpy, win, XInternAtom(dpy, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace, (unsigned char *)&desktop, 1);
-    XShapeCombineRectangles(dpy, win, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted);
-    if (!offscreen) XSelectInput(dpy, root, StructureNotifyMask);
-    int mapped = offscreen;
-
-    typedef GLXContext (*CreateContext)(Display *, GLXFBConfig, GLXContext, Bool, const int *);
-    CreateContext create = (CreateContext)glXGetProcAddressARB((const GLubyte *)"glXCreateContextAttribsARB");
-    static const int core[] = {GLX_CONTEXT_MAJOR_VERSION_ARB, 3, GLX_CONTEXT_MINOR_VERSION_ARB, 3,
-                               GLX_CONTEXT_PROFILE_MASK_ARB, GLX_CONTEXT_CORE_PROFILE_BIT_ARB, None};
-    GLXContext ctx = create ? create(dpy, config, NULL, True, core) : NULL;
-    if (!ctx || !glXMakeCurrent(dpy, win, ctx)) { fprintf(stderr, "mathwall: OpenGL 3.3 is not available\n"); return 1; }
-    typedef void (*SwapInterval)(Display *, GLXDrawable, int);
-    SwapInterval swap_interval = (SwapInterval)glXGetProcAddressARB((const GLubyte *)"glXSwapIntervalEXT");
-    if (swap_interval) swap_interval(dpy, win, 0);      // paced by the sleep below, not by the 144 Hz panel
+    if (!gl_start()) { fprintf(stderr, "mathwall: no OpenGL 3.3 (EGL surfaceless)\n"); return 1; }
 
     GLuint points = program(POINT_VS, POINT_FS, "figure shader"), tone = program(SCREEN_VS, TONE_FS, "tone shader"),
-           show = program(SCREEN_VS, SHOW_FS, "show shader"), present = program(SCREEN_VS, PRESENT_FS, "present shader"),
-           trans = program(SCREEN_VS, TRANS_FS, "transition shader"), yuv = program(SCREEN_VS, YUV_FS, "video shader");
+           show = program(SCREEN_VS, SHOW_FS, "show shader"), yuv = program(SCREEN_VS, YUV_FS, "video shader");
     GLuint yuv_tex[3];
     glGenTextures(3, yuv_tex);
-    int changing = 0;
-#define START_CHANGE() do { changing = 1; } while (0)
-    if (!points || !tone || !show || !trans || !yuv) return 1;
-    GLuint vao, vbo, empty_vao, fbo, sum, art_fbo, art_tex, sim_fbo[2], sim_tex[2], final_fbo, frames_tex[2], shot_fbo = 0, shot_tex = 0;
+    if (!points || !tone || !show || !yuv) return 1;
+    GLuint vao, vbo, empty_vao, fbo, sum, art_fbo, art_tex, sim_fbo[2], sim_tex[2], final_fbo, final_tex;
     verts = malloc(sizeof(float) * 5 * POINTS);
+    if (!verts) { fprintf(stderr, "mathwall: out of memory\n"); return 1; }
     glGenVertexArrays(1, &vao); glBindVertexArray(vao);
     glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 5 * POINTS, NULL, GL_DYNAMIC_DRAW);
@@ -849,78 +669,31 @@ int main(int argc, char **argv) {
         glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo[i]);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_tex[i], 0);
     }
-    // final: every scene ends up here.  kept: the frame that was on screen at the last change of
-    // scene, picture or palette; the new one is cross-faded in from it.
-    glGenFramebuffers(1, &final_fbo); glGenTextures(2, frames_tex);
-    GLuint final_tex = frames_tex[0], kept_tex = frames_tex[1];
-    for (int i = 0; i < 2; i++) {
-        glBindTexture(GL_TEXTURE_2D, frames_tex[i]);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    }
+    // final: every scene ends up here, and the picture file is read from it
+    glGenFramebuffers(1, &final_fbo); glGenTextures(1, &final_tex);
+    glBindTexture(GL_TEXTURE_2D, final_tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, final_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, final_tex, 0);
-#define KEEP_FRAME() do { glBindFramebuffer(GL_READ_FRAMEBUFFER, final_fbo); glBindTexture(GL_TEXTURE_2D, kept_tex); \
-                          glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, W, H); } while (0)
-    if (offscreen) {                                   // the finished frame goes into a texture, not the window
-        glGenFramebuffers(1, &shot_fbo); glGenTextures(1, &shot_tex);
-        glBindTexture(GL_TEXTURE_2D, shot_tex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-        glBindFramebuffer(GL_FRAMEBUFFER, shot_fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shot_tex, 0);
-    }
     glEnable(GL_PROGRAM_POINT_SIZE);
     load_palette();
     if (force_mood >= 0) light_mood = force_mood;
-    glBindFramebuffer(GL_FRAMEBUFFER, final_fbo);      // the first scene fades in from the background colour
-    glClearColor(srgb[C_BG][0], srgb[C_BG][1], srgb[C_BG][2], 1); glClear(GL_COLOR_BUFFER_BIT);
-    KEEP_FRAME();
 
-    // Every scene starts at the same moment as its still (--snapshot), fully shown: `rice` puts that
-    // still on the root window, so the wallpaper starts to move without any jump.
-    double clock = at, fade = 1, fade_dir = 1;
-    if (from && !offscreen) {
-        int was = file_scene(from);
-        if (was >= 0 && open_video(&scenes[was]) && read_video()) {
-            glBindTexture(GL_TEXTURE_2D, art_tex);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, vw, vh, 0, GL_RGB, GL_UNSIGNED_BYTE, vbuf);
-            glBindFramebuffer(GL_FRAMEBUFFER, final_fbo);
-            glViewport(0, 0, W, H);
-            glUseProgram(show);
-            glUniform2f(glGetUniformLocation(show, "u_res"), (float)W, (float)H);
-            glUniform3fv(glGetUniformLocation(show, "u_bg"), 1, srgb[C_BG]);
-            glUniform1f(glGetUniformLocation(show, "u_fade"), 1.0f);
-            glBindVertexArray(empty_vao);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            KEEP_FRAME();
-            fade = 0;
-            START_CHANGE();
-        }
-        close_video();
-        file_slot = -1;
-        nscenes--;
-        if (wanted && wanted[0] == '/') scene = file_scene(wanted);
-    }
-    int passing = scene >= 0 && scenes[scene].kind == PICTURE;
-    if (!offscreen && !passing) remember_pid();
-    double last = now_seconds(), checked = 0, scene_age = 0, bench_start = 0;
-    int moving = 1, redraw = 1, pending = scene, art_w = 0, art_h = 0, frames = 0, shown_once = 0, trans_frames = 0;
-    int ping = 0, sim_frame = 0;
-    float mx = 0.0f, my = 0.0f, mvx = 0.0f, mvy = 0.0f;
-    double video_at = 0, trans_worst = 0, trans_last = 0;
-    const char *stats = getenv("MATHWALL_STATS");
+    // Every scene is drawn at the same moment (--at), so its still always looks the same.
+    double clock = at, bench_start = 0;
+    const int moving = 1;
+    int pending = scene, art_w = 0, art_h = 0, frames = 0, ping = 0, sim_frame = 0;
+    const float mx = 0.0f, my = 0.0f, mvx = 0.0f, mvy = 0.0f;
+    double video_at = 0;
     scene = -1;
-    while (!quit_flag) {
-        // -- enter the pending scene (at start, and at the dark middle of a fade)
+    for (;;) {
         if (pending >= 0) {
             int tries = 0;
             while (scenes[pending].kind == SHADER && !scene_program(&scenes[pending]) && tries++ < nscenes)
                 pending = (pending + 1) % nscenes;          // a scene that does not compile is skipped
             scene = pending; pending = -1;
-            last = now_seconds();                        // compiling the scene took a while: the fade starts now, not then
-            if (!offscreen && !passing) remember_scene(scene);       // a snapshot or benchmark must not pose as the wallpaper
             if (scenes[scene].kind == ORBIT) {
                 fill_orbit(&scenes[scene]);
                 glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -950,83 +723,9 @@ int main(int argc, char **argv) {
                     }
                 }
             }
-            fade_dir = 1;
         }
         const Scene *s = &scenes[scene];
-
-        while (!offscreen && XPending(dpy)) {
-            XEvent ev;
-            XNextEvent(dpy, &ev);
-            if (ev.type == Expose) redraw = 1;
-            if (ev.type == ConfigureNotify && ev.xconfigure.window == root && (ev.xconfigure.width != W || ev.xconfigure.height != H)) {
-                W = ev.xconfigure.width; H = ev.xconfigure.height;         // resolution changed
-                XResizeWindow(dpy, win, W, H);
-                glBindTexture(GL_TEXTURE_2D, sum);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, W, H, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
-                for (int i = 0; i < 2; i++) {
-                    glBindTexture(GL_TEXTURE_2D, frames_tex[i]);
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-                }
-                sim_w = W / 2 > 0 ? W / 2 : 1; sim_h = H / 2 > 0 ? H / 2 : 1;
-                for (int i = 0; i < 2; i++) {
-                    glBindTexture(GL_TEXTURE_2D, sim_tex[i]);
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, sim_w, sim_h, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
-                }
-                art_w = art_h = 0; pending = scene; fade = 0;               // rebuild the scene's own buffer
-                redraw = 1;
-            }
-        }
-        double t = now_seconds(), dt = t - last;
-        last = t;
-        if (!offscreen && t - checked > 1.0) {
-            checked = t;
-            moving = screen_on() && (battery || on_mains()) && (always || workspace_empty());
-        }
-        if (reload_flag) {
-            float before[NCOL][3];
-            int mood_before = light_mood;
-            memcpy(before, srgb, sizeof before);
-            reload_flag = 0; load_palette(); if (force_mood >= 0) light_mood = force_mood; redraw = 1;
-            int recoloured = memcmp(before, srgb, sizeof before) || mood_before != light_mood;
-            if (recoloured) { KEEP_FRAME(); fade = 0; fade_dir = 1; changing = 0; }                       // new colours: cross-fade
-        }
-        if (next_flag || (cycle > 0 && scene_age > cycle && moving)) {
-            int to = next_flag ? wanted_scene() : -1;    // a scene asked for by name, else the next one
-            if (next_flag) { load_palette(); if (force_mood >= 0) light_mood = force_mood; }   // one signal does both
-            next_flag = 0; scene_age = 0;
-            pending = to >= 0 ? to : (scene + 1) % nscenes;
-            KEEP_FRAME(); fade = 0;                      // cross-fade from what is on screen now
-            START_CHANGE();
-        }
-        int fading = (fade_dir > 0 && fade < 1) || fade_dir < 0;
-        if (!moving && !fading && !redraw) {             // nothing to do: sleep until X or a signal wakes us
-            struct pollfd fd = {ConnectionNumber(dpy), POLLIN, 0};
-            poll(&fd, 1, 1000);
-            last = now_seconds();
-            continue;
-        }
-        if (dt > 0.25) dt = 0.25;
-        if (bench) dt = 1.0 / 30;
-        if (moving) {
-            clock += dt; scene_age += dt;
-            if (!offscreen) {
-                Window rr, cr; int rx = 0, ry = 0, wx = 0, wy = 0; unsigned int mask = 0;
-                if (XQueryPointer(dpy, root, &rr, &cr, &rx, &ry, &wx, &wy, &mask)) {
-                    float tx = (rx * 2.0f - W) / (float)H;
-                    float ty = ((H - ry) * 2.0f - H) / (float)H;
-                    float alpha = (float)(dt * 7.0); if (alpha > 0.35f) alpha = 0.35f;
-                    mvx = mvx * 0.85f + (tx - mx) * 0.45f;
-                    mvy = mvy * 0.85f + (ty - my) * 0.45f;
-                    mx += (tx - mx) * alpha;
-                    my += (ty - my) * alpha;
-                }
-            }
-        }
-        if (!offscreen) fade += fade_dir * dt / (changing ? TRANS_TIMES[world_style] : FADE_SECONDS);
-        if (fade > 1) fade = 1;
-        if (fade < 0) fade = 0;
-        float ease = (float)(fade * fade * (3 - 2 * fade));
-        GLuint target = offscreen ? shot_fbo : 0;
+        double t = now_seconds();
 
         if (s->kind == VIDEO || s->kind == PICTURE) {
             if (s->kind == VIDEO && moving && t - video_at >= 1.0 / (s->fps > 0 ? s->fps : 30) - 0.002) {
@@ -1151,90 +850,28 @@ int main(int argc, char **argv) {
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
 
-        if (!mapped) {
-            XSelectInput(dpy, win, ExposureMask | StructureNotifyMask);
-            XLowerWindow(dpy, win);
-            XMapWindow(dpy, win);
-            XLowerWindow(dpy, win);
-            XSync(dpy, False);
-            for (double until = now_seconds() + 0.5; now_seconds() < until;) {
-                XEvent ev;
-                if (XCheckTypedWindowEvent(dpy, win, MapNotify, &ev)) break;
-                struct timespec nap = {0, 2000000};
-                nanosleep(&nap, NULL);
-            }
-            mapped = 1;
-        }
-        // to the screen: the new frame over the kept one
-        glBindFramebuffer(GL_FRAMEBUFFER, target);
-        glViewport(0, 0, W, H);
-        glDisable(GL_BLEND);
-        if (changing && fade < 1) {
-            glUseProgram(trans);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, kept_tex);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, final_tex);
-            glUniform1i(glGetUniformLocation(trans, "u_new"), 0);
-            glUniform1i(glGetUniformLocation(trans, "u_old"), 3);
-            glUniform2f(glGetUniformLocation(trans, "u_res"), (float)W, (float)H);
-            glUniform1f(glGetUniformLocation(trans, "u_t"), (float)fade);
-            glUniform1i(glGetUniformLocation(trans, "u_style"), world_style);
-        } else {
-            if (changing) changing = 0;
-            glUseProgram(present);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, kept_tex);
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, final_tex);
-            glUniform1i(glGetUniformLocation(present, "u_new"), 0);
-            glUniform1i(glGetUniformLocation(present, "u_old"), 3);
-            glUniform2f(glGetUniformLocation(present, "u_res"), (float)W, (float)H);
-            glUniform1f(glGetUniformLocation(present, "u_fade"), ease);
-        }
-        glBindVertexArray(empty_vao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-
+        glFinish();
         if (bench) {
-            glFinish();
             if (frames == 5) bench_start = now_seconds();          // the first frames pay for compiling
             if (++frames == bench + 5) {
                 printf("%s: %.2f ms per frame at %dx%d\n", s->name, (now_seconds() - bench_start) * 1000 / bench, W, H);
                 return 0;
             }
+            clock += 1.0 / 30;
             continue;
         }
-        if (snapshot) {
-            unsigned char *px = malloc((size_t)W * H * 3);
-            glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px);
-            FILE *out = fopen(snapshot, "wb");
-            if (!out) { fprintf(stderr, "mathwall: cannot write %s\n", snapshot); return 1; }
-            fprintf(out, "P6\n%d %d\n255\n", W, H);
-            for (int row = H - 1; row >= 0; row--) fwrite(px + (size_t)row * W * 3, 3, W, out);   // GL rows run bottom-up
-            fclose(out);
-            return 0;
-        }
-        glXSwapBuffers(dpy, win);
-        redraw = 0;
-        if (stats) {
-            double nowt = now_seconds();
-            if (changing && fade < 1) {
-                if (trans_frames++ > 1 && nowt - trans_last > trans_worst) trans_worst = nowt - trans_last;
-                trans_last = nowt;
-            } else if (trans_frames) {
-                fprintf(stderr, "mathwall: transition %d frames, worst %.1f ms\n", trans_frames, trans_worst * 1000);
-                trans_frames = 0; trans_worst = 0;
-            }
-        }
-        if (!shown_once) { shown_once = 1; puts("up"); fflush(stdout); }
-        if (!changing && fade >= 1 && s->kind == PICTURE) { glFinish(); break; }
-
-        double spent = now_seconds() - t, frame = changing && fade < 1 ? 1.0 / 120 : 1.0 / (s->fps > 0 && !fps_given ? s->fps : fps);
-        if (spent < frame) {
-            struct timespec nap = {0, (long)((frame - spent) * 1e9)};
-            nanosleep(&nap, NULL);
-        }
+        unsigned char *px = malloc((size_t)W * H * 3);
+        if (!px) { fprintf(stderr, "mathwall: out of memory\n"); return 1; }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, final_fbo);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px);
+        FILE *out = fopen(snapshot, "wb");
+        if (!out) { fprintf(stderr, "mathwall: cannot write %s\n", snapshot); return 1; }
+        fprintf(out, "P6\n%d %d\n255\n", W, H);
+        for (int row = H - 1; row >= 0; row--) fwrite(px + (size_t)row * W * 3, 3, W, out);   // GL rows run bottom-up
+        int bad = ferror(out) | fclose(out);
+        close_video();
+        if (bad) { fprintf(stderr, "mathwall: cannot write %s\n", snapshot); return 1; }
+        return 0;
     }
-    close_video();
-    glXMakeCurrent(dpy, None, NULL);
-    XDestroyWindow(dpy, win);
-    XCloseDisplay(dpy);
-    return 0;
 }

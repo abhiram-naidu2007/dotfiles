@@ -22,14 +22,13 @@ bar	CPU RAM GPU	load; click: control centre
 bar	Wi-Fi / Bluetooth	click: networks / devices. right click Wi-Fi: connection editor
 bar	speaker	wheel: volume. click: sound page. middle click: mute. right click: mixer
 bar	HP	battery; click: control centre. right click: quick settings
-bar	picture / play	click: live wallpaper moves or holds (on a picture: world wallpapers). wheel: next scene
 bar	palette / book	click: theme <-> paper (e-ink). right click: mood and wallpaper menu
 bar	power	click: power page. right click: power menu
-terminal	rice help	everything `rice` can do (worlds, wallpaper, paper, live wallpaper, math art)
+terminal	rice help	everything `rice` can do (worlds, wallpaper, paper, math scenes, math art)
 terminal	rice world NAME [FILE]	switch world: signal velvet prism noir (Super+Shift+T then t picks with cards)
-terminal	rice pick	picker: live wallpapers (scenes) and normal wallpapers (pictures in ~/Pictures/wallpapers)
+terminal	rice pick	picker: math scenes and pictures (~/Pictures/wallpapers) in one grid
 terminal	rice mode night|paper	the world's own theme, or e-ink paper
-terminal	rice scene next / rice live toggle	next live wallpaper / live wallpapers move or hold still
+terminal	rice scene next / rice scene none	next math scene as the wallpaper / back to the picture
 terminal	rice art [kind]	draw a new mathematical wallpaper: attractor harmonograph julia sacks rose
 terminal	evry WORDS	find files anywhere on the disk (same search as the launcher)
 terminal	ev	the same, live, with a preview. Enter open, Alt+Enter cd there, Ctrl+O edit, Ctrl+Y copy path
@@ -51,7 +50,6 @@ nvim	gd grr K grn gra	definition, references, docs, rename, code action
 nvim	Space c f	format. Space u f: format on save on/off
 nvim	Space g g	lazygit
 nvim	Space t t / t l	a trick to practise / all tricks
-nvim	Space t h / t p / t g	habit hints, motion marks, practice game
 nvim	Space t k	the full Neovim guide (docs/nvim.md)
 zathura	F1	this list
 zathura	j k / d u / J K	scroll / half a page / whole page (Space and Shift+Space too)

@@ -10,7 +10,7 @@
 
 The mouse still works everywhere: click to focus, drag borders, wheel scrolls in tmux, `Super` + drag moves a floating window.
 
-## Caps Lock and the Right Alt layer (keyd, below X)
+## Caps Lock and the Right Alt layer (keyd, below the compositor)
 Config: `~/dotfiles/system/keyd/default.conf`, installed to `/etc/keyd/default.conf`.
 
 - **Caps Lock**: tap = `Esc`, hold = `Ctrl`. The corner `Ctrl` key still works.
@@ -19,35 +19,34 @@ Config: `~/dotfiles/system/keyd/default.conf`, installed to `/etc/keyd/default.c
 - `Shift` or `Ctrl` with the layer selects or jumps by word, as with real arrows.
 - Stuck keyboard: press `Backspace` + `Esc` + `Enter` together to stop keyd. After editing the config: `sudo install -m644 ~/dotfiles/system/keyd/default.conf /etc/keyd/default.conf && sudo systemctl restart keyd` (Ubuntu names the program `keyd.rvaiya`).
 
-## Desktop keys that changed (Super+/ lists all)
-| Key | Now |
+## Desktop keys (Super+/ lists all)
+| Key | Does |
 |---|---|
 | `Super+A S D F G` | workspaces 1-5 on the home row (`Super+1..0` still work). Pressing the one you are on goes back |
-| `Super+Caps+A..G` | take the window to workspace 1-5 and follow it (Caps held = Ctrl) |
-| `Super+Shift+F` | fullscreen (was `Super+F`) |
-| `Super+Shift+O` | PDFs, newest first (was `Super+D`) |
-| `Super+PrtSc` | capture menu (was `Super+Ctrl+S`) |
-| `Super+B` | go to Thorium if it is open, else open it. `Super+Alt+B` new window, `Super+Shift+B` profile |
-| `Super+Tab` | back to the previous workspace (the number of the one you are on does the same). `Super+Shift+Tab` takes the window along |
-| `Super+W` | window switcher (was `Super+Tab`) |
-| `Super+T` | layout: tabs, side by side, stacked, one key cycles (was `Super+S`) |
-| `Super+Alt+H J K L` | resize directly, no mode (was `Super+R`) |
-| `Super+[` / `Super+]` | select the parent frame / back inside |
+| `Super+Caps+A..G` | take the column to workspace 1-5 and follow it (Caps held = Ctrl). `Super+Shift+1..0` sends it without following |
+| `Super+Tab` | back to the previous workspace |
+| `Super+Ctrl+H` / `L` | previous / next workspace. `Super+Ctrl+K` overview, `Super+Ctrl+J` show the desktop |
 | `Super+Ctrl+Shift+H` / `L` | move the workspace to the left / right monitor |
-| `Super+Ctrl+H` / `L` | previous / next workspace |
-| `Super+Shift+G` | go to the window asking for attention (was `Super+G`) |
-| `Super+;` / `Super+Shift+;` | show parked windows / park this one (scratchpad, right pinky; was `Super+A`). The launcher is only `Super+Space` |
-| `Super+N` | notifications (was `Super+Shift+N`) |
-| `Super+Shift+T`, then a letter | look and fun: `t` worlds, `n` next world, `a` math art, `l` live on/off, `s` next scene, `w` showcase, `c` desktop cat, `k` kaomoji |
-| `Super+P`, then a letter | displays: `m` mirror, `e` extend, `o` monitor only, `l` laptop only, `p` menu |
-| `Super+Shift+Esc` | lock (was `Super+G`, on the home row) |
-| `Super+R` | hints: letters on every link, button and field in the browser; elsewhere the keyboard pointer |
-| `Super+'` | a letter on every window and tab: type it to go there |
+| `Super+Shift+F` / `Super+Shift+M` | fullscreen / maximise the column |
+| `Super+T` | the column as tabs, or split again |
+| `Super+[` / `Super+]` | put the window into the column on its left / right (`Super+Shift+V` takes it out) |
+| `Super+Alt+H J K L` | resize directly, no mode. `Super+Alt+R` cycles preset widths, `Super+Alt+C` centres |
+| `Super+Shift+Space` | float / tile the window. `Super+Alt+Space` moves focus between floating and tiled |
+| `Super+W` or `Super+'` | every open window in a list: type to filter, Enter goes there |
+| `Super+Space` / `Super+O` / `Super+Shift+O` | launcher / find files / PDFs, newest first |
+| `Super+B` | go to Thorium if it is open, else open it. `Super+Alt+B` new window, `Super+Shift+B` profile |
+| `Super+N` / `Super+X` / `Super+Y` / `Super+C` | notifications / control centre / calendar / clipboard history |
+| `Super+I` or `Super+,` | Settings |
+| `Super+Shift+T`, then a letter | look: `t` worlds, `n` next world, `a` math art, `w` showcase, `k` kaomoji |
+| `Super+P` | display layout menu (mirror, extend, one screen) |
+| `Super+Print` / `Super+Ctrl+R` / `Super+Shift+S` | capture menu / start or stop recording / screenshot |
+| `Super+Shift+Esc` / `Super+Esc` | lock / power menu |
+| `Super+R` | hints in the browser: letters on every link, button and field |
 | `Super+Shift+P` / `Super+Ctrl+P` | colour picker / power profile |
 | `Super+Alt+F` | focus: 25 quiet minutes, a chime at the end |
 | `Super+.` | emoji, symbols, kaomoji and snippets |
 | `Super+Shift+Enter` | the selected text goes where it belongs (`Super+Ctrl+Enter` lists every choice) |
-| removed | `Super+F5 F6 F8-F12` (Right Alt layer), `Super+KP_Enter`, `Super+Shift+E` (`Super+Esc`), `Super+,` (gear in the control centre), `Super+-` |
+| `Super+Shift+E` | quit niri (log out) |
 
 ## tmux (prefix `Alt+Space`)
 Config: `~/dotfiles/home/tmux/.config/tmux/tmux.conf`. Start with `t` in any terminal.
@@ -62,7 +61,7 @@ Config: `~/dotfiles/home/tmux/.config/tmux/tmux.conf`. Start with `t` in any ter
 2. `Ctrl+L` instead of `clear`, `Ctrl+D` instead of `exit`, `Ctrl+P` for the last command that starts with what you typed.
 3. `cd part-of-name` jumps anywhere you have been. `cd -` goes back.
 4. One tmux session per project (`t`), Neovim in one pane, a shell in another, `Alt+h/l` between them.
-5. `Super+A S D F G` jump to workspaces 1-5 without leaving the home row; `Super+B`, `Super+Z`, `Super+M` bring the app forward; `Super+Tab` flips between your two workspaces; `Super+W` finds any window by name, `Super+'` any window by one letter.
+5. `Super+A S D F G` jump to workspaces 1-5 without leaving the home row; `Super+B`, `Super+Z`, `Super+M` bring the app forward; `Super+Tab` flips between your two workspaces; `Super+W` finds any window by name.
 6. Anything you do twice a day and have no key for: add it to `keys.tsv` or the niri config, never memorise a mouse path.
 
 Search everything: `Super+/` on the desktop, `cheat WORDS` in a terminal, `cheat -d git` for a whole sheet.

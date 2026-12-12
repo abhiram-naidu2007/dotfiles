@@ -250,7 +250,7 @@ fitted() {
   local src=$1 size w h iw ih out style nw nh gx gy wide
   [ -f "$src" ] || { echo "$src"; return; }
   size=$(screen_size); w=${size%x*}; h=${size#*x}
-  case "$(readlink -f "$src")" in "$DOT"/wallpaper/*) scaled "$src" "$size"; return ;; esac
+  case "$(readlink -f "$src")" in "$DOT"/assets/wallpaper/*) scaled "$src" "$size"; return ;; esac
   read -r iw ih < <(magick identify -format '%w %h' "${src}[0]" 2>/dev/null)
   [ -n "$iw" ] && [ "$iw" -gt 0 ] && [ "$ih" -gt 0 ] || { echo "$src"; return; }
   local off=$(( (iw * h - ih * w) * 100 / (ih * w) ))

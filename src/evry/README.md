@@ -7,10 +7,10 @@ On an i5-13420H with ~865 000 entries: index 45 MB, built in 2.7 s; a query take
 
 ## Build
 
-Needs Rust 1.89+. For the rofi modes also gcc, rofi 2.0 headers (`rofi-dev`), `libglib2.0-dev`, `libx11-dev`.
+Needs Rust 1.89+. For the rofi modes also gcc, rofi 2.0 headers (`rofi-dev`), `libglib2.0-dev`.
 
 ```
-make install        # evry -> ~/.local/bin; files.so calc.so search.so mouseup -> ~/.local/lib/rofi; act.sh -> ~/.local/lib/evry
+make install        # evry -> ~/.local/bin; files.so calc.so search.so -> ~/.local/lib/rofi; act.sh -> ~/.local/lib/evry
 evry index          # first index; refresh it from a timer or cron (see below)
 ```
 

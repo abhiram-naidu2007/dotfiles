@@ -304,28 +304,28 @@ impl Niri {
         }
     }
 
-    /// Run a command from the bar and pages (i3 syntax, kept short) in niri terms: workspace switches,
-    /// exec, window focus, exit. Others are not for niri and are left alone.
-    pub fn command(&self, cmd: &str) {
-        let action = if let Some(n) = cmd.strip_prefix("workspace number ") {
-            let Ok(n) = n.trim().parse::<u8>() else { return };
-            json!({"FocusWorkspace": {"reference": {"Index": n}}})
-        } else if let Some(c) = cmd.strip_prefix("exec ") {
-            let c = c.trim_start().strip_prefix("--no-startup-id").unwrap_or(c).trim();
-            json!({"Spawn": {"command": ["sh", "-c", c]}})
-        } else if let Some(n) = cmd.strip_prefix("[con_id=").and_then(|r| r.strip_suffix("] focus")) {
-            let Ok(n) = n.parse::<u64>() else { return };
-            json!({"FocusWindow": {"id": n}})
-        } else if cmd == "exit" {
-            json!({"Quit": {"skip_confirmation": true}})
-        } else {
-            if std::env::var_os("LOKA_DEBUG").is_some() {
-                eprintln!("loka: no niri action for {cmd:?}");
-            }
-            return;
+    /// Ask niri to do something for the bar and the pages.
+    pub fn act(&self, a: Action) {
+        let action = match a {
+            Action::Workspace(n) => json!({"FocusWorkspace": {"reference": {"Index": n}}}),
+            Action::Spawn(c) => json!({"Spawn": {"command": ["sh", "-c", c]}}),
+            Action::FocusWindow(id) => json!({"FocusWindow": {"id": id}}),
+            Action::Quit => json!({"Quit": {"skip_confirmation": true}}),
         };
         let _ = request(&self.path, &json!({ "Action": action }));
     }
+}
+
+/// What the bar and the pages can ask niri for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// Go to workspace n (its index, from 1).
+    Workspace(u8),
+    /// Run a shell command line (so `~` and `$HOME` expand).
+    Spawn(String),
+    FocusWindow(u64),
+    /// Leave the session.
+    Quit,
 }
 
 /// One request on its own connection; niri's reply.

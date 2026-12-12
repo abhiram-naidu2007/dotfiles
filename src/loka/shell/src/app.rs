@@ -93,7 +93,7 @@ struct App {
     /// so the knob does not jump back while PipeWire catches up.
     held: Option<Instant>,
     seek_at: Option<Instant>,
-    /// What game mode changed, to put back: (do not disturb, power profile, live wallpaper).
+    /// What game mode changed, to put back: (do not disturb, power profile).
     game_prev: Option<(bool, String)>,
     /// A focus session: when it ends, how long it was, and the do-not-disturb state to put back.
     focus: Option<(Instant, Duration, bool)>,
@@ -202,7 +202,7 @@ impl App {
         self.launch_until = None;
         let here = self.bar.focused;
         if ws != here {
-            self.wm.command(&format!("[con_id={con_id}] focus"));
+            self.wm.act(crate::niri::Action::FocusWindow(con_id as u64));
         }
         let app = if class.is_empty() { title } else { class.replace('-', " ") };
         let label = if ws != here { format!("Moved to workspace {ws}") } else { format!("Opened on workspace {ws}") };
@@ -461,8 +461,8 @@ impl App {
                     rice(&["world", wn]);
                 } else if c == "worldwalls" {
                     self.open_walls(now);
-                } else {
-                    self.wm.command(&c);
+                } else if std::env::var_os("LOKA_DEBUG").is_some() {
+                    eprintln!("loka: no command {c:?}");
                 }
             }
             Act::Exec(argv) => {
@@ -679,7 +679,7 @@ impl App {
                     match id {
                         "lock" => spawn(&[&home().join(".local/bin/desk").to_string_lossy(), "lock"]),
                         "suspend" => spawn(&["systemctl", "suspend"]),
-                        "logout" => self.wm.command("exit"),
+                        "logout" => self.wm.act(crate::niri::Action::Quit),
                         "reboot" => spawn(&["systemctl", "reboot"]),
                         "poweroff" => spawn(&["systemctl", "poweroff"]),
                         _ => {}
@@ -1640,7 +1640,7 @@ pub fn run() -> disp::Result<()> {
                         eprintln!("loka: bar click {x} {y} b{b} -> {r:?}");
                     }
                     match r {
-                        Some(bar::Click::I3(cmd)) => app.wm.command(&cmd),
+                        Some(bar::Click::Wm(a)) => app.wm.act(a),
                         Some(bar::Click::Page(p)) => app.toggle_page(p, now),
                         Some(bar::Click::Record) => app.act(Act::Record, now),
                         Some(bar::Click::FocusStop) => app.focus_end(false, now),

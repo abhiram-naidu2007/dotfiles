@@ -52,7 +52,7 @@
 #card(title: "Desktop Keys", tag: "niri", accent: accent)[
   #kv((
     ([#k("Super+B")], [Focus Thorium or open it (`Alt+B` new win, `Shift+B` profile)]),
-    ([#k("Super+Tab")], [Previous workspace (`Shift+Tab` brings window)]),
+    ([#k("Super+Tab")], [Previous workspace]),
     ([#k("Super+W")], [Window switcher (was `Super+Tab`)]),
     ([#k("Super+A S D F G")], [Workspaces 1–5 from the home row (`Caps` held: take window along)]),
     ([#k("Super+T")], [Column as tabs, or split again]),
@@ -63,7 +63,7 @@
     ([#k("Super+Space")], [Launcher]),
     ([#k("Super+N")], [Notifications]),
     ([#k("Super+Shift+T") then key], [Look: `t` worlds, `n` next, `a` art, `w` showcase, `k` kaomoji]),
-    ([#k("Super+P") then key], [Displays: `m` mirror, `e` extend, `o` monitor, `l` laptop, `p` menu]),
+    ([#k("Super+P")], [Display layout menu: mirror, extend, one screen]),
     ([#k("Super+Shift+Esc")], [Lock screen]),
     ([#k("Super+R") / #k("Super+'")], [Hints in the browser / every window in a list]),
     ([#k("Super+Shift+P") / #k("Super+Ctrl+P")], [Colour picker / power profile]),

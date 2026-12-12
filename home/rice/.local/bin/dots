@@ -7,7 +7,7 @@ declare -A AREA=(
     [python]="src/art src/theme home"
     [rust]="src/loka/shell src/evry"
     [niri]="home/niri"
-    [c]="src/mathwall"
+    [c]="src/mathwall src/evry/rofi src/limusic"
     [systemd]="home/systemd"
     [lua]="home/nvim"
     [nvim]="home/nvim"
@@ -41,14 +41,44 @@ unit() {
 }
 
 # A built program is a copy: newer source does nothing until it is built and installed again.
-# Each entry: source dirs, then the installed file.
+# Each entry: source (a folder or one file), then the installed file.
+BUILDS=("src/loka/shell:$HOME/.local/bin/loka" "src/evry:$HOME/.local/bin/evry"
+        "src/evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" "src/lekha:$HOME/.local/bin/lekha"
+        "src/mathwall:$HOME/.local/bin/mathwall" "src/limusic:$HOME/.local/lib/limusic-rice/rice.so")
+STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/dots/built.tsv"
+
+# What the source of a build holds: the tracked files and their contents, as the working tree
+# has them (uncommitted edits count, build output does not). Paths are relative to the source,
+# so moving the folder in the repo changes nothing.
+srchash() {
+    local p="$DOT/$1"
+    if [ -d "$p" ]; then (cd "$p" && git ls-files -z | sort -z | xargs -0 -r sha256sum)
+    else (cd "${p%/*}" && sha256sum -- "${p##*/}")
+    fi 2>/dev/null | sha256sum | cut -c1-16
+}
+
+# dots stamp: remember what each installed program was built from (install.sh build runs it).
+stamp() {
+    local e srcs file
+    mkdir -p "${STAMPS%/*}"
+    for e in "${BUILDS[@]}"; do
+        srcs=${e%%:*} file=${e#*:}
+        [ -e "$file" ] && printf '%s\t%s\n' "$file" "$(srchash "$srcs")"
+    done > "$STAMPS.tmp" && mv "$STAMPS.tmp" "$STAMPS"
+}
+
 installed() {
-    local e srcs file last inst stale=0
-    for e in "src/loka/shell:$HOME/.local/bin/loka" "src/evry:$HOME/.local/bin/evry" \
-             "src/evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" \
-             "src/mathwall:$HOME/.local/bin/mathwall" "src/limusic:$HOME/.local/lib/limusic-rice/rice.so"; do
+    local e srcs file last inst built stale=0
+    for e in "${BUILDS[@]}"; do
         srcs=${e%%:*} file=${e#*:}
         [ -e "$file" ] || { echo "  ${DIM}${file/#$HOME/\~}: not installed${R}"; continue; }
+        built=$(awk -F'\t' -v f="$file" '$1 == f {print $2}' "$STAMPS" 2>/dev/null)
+        if [ -n "$built" ]; then
+            [ "$built" = "$(srchash "$srcs")" ] && continue
+            echo "  ${RED}behind${R} ${file/#$HOME/\~}: $srcs has changed since it was built"
+            stale=1; continue
+        fi
+        # never stamped: compare the last commit there with the file's age
         last=$(git -C "$DOT" log -1 --format=%ct -- "$srcs" 2>/dev/null)
         inst=$(stat -c %Y "$file")
         if [ -n "$last" ] && [ "$last" -gt "$inst" ]; then
@@ -102,5 +132,6 @@ case "${1:-doctor}" in
     undo) [ -n "$2" ] || { echo "usage: dots undo <hash>"; exit 1; }; git -C "$DOT" revert --no-edit "$2" ;;
     check) exec "$DOT/check.sh" ;;
     e2e) exec make -C "$DOT" e2e ;;
-    *) echo "dots [doctor|log [n]|undo <hash>|check|e2e]"; exit 1 ;;
+    stamp) stamp ;;
+    *) echo "dots [doctor|log [n]|undo <hash>|check|e2e|stamp]"; exit 1 ;;
 esac

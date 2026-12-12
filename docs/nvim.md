@@ -1,7 +1,7 @@
 # Neovim: map of this config
 
 Config: `~/dotfiles/home/nvim/.config/nvim` (linked to `~/.config/nvim`). 39 plugins, about 55 ms to start (about 200 ms opening a code file);
-almost everything loads on first use. Old config: `~/dotfiles/.backup/2026-11-10/nvim`.
+almost everything loads on first use. Old config: `~/.local/state/dotfiles/backup/2026-11-10/nvim`.
 
 **Lost?** Press `Space` and wait: a popup lists every key that can follow. `Space f k` searches all keys.
 `Space t l` lists tricks. `:Lazy` shows plugins, `:Mason` language servers, `:checkhealth` problems.

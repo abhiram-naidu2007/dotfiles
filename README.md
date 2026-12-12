@@ -41,7 +41,7 @@ git clone https://github.com/abhiram-naidu2007/dotfiles ~/dotfiles && cd ~/dotfi
 ./install.sh tune network                           # faster boot; Wired behind Wi-Fi, hotspot, Tailscale
 ```
 
-Log out and pick **Niri** at the login screen. Every step can run again safely. `link` moves any clashing file to `.backup/<date>/` first; `stow -D -d ~/dotfiles/home -t ~ <pkg>` undoes one package. Every download is pinned (Neovim by SHA-256, ble.sh, niri and the sprites by commit, Go and Python tools by version), and a mismatch stops the install.
+Log out and pick **Niri** at the login screen. Every step can run again safely. `link` moves any clashing file to `~/.local/state/dotfiles/backup/<date>/` first; `stow -D -d ~/dotfiles/home -t ~ <pkg>` undoes one package. Every download is pinned (Neovim by SHA-256, ble.sh, niri and the sprites by commit, Go and Python tools by version), and a mismatch stops the install.
 
 <details>
 <summary><b>What each step does</b></summary>

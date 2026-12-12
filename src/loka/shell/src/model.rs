@@ -133,7 +133,7 @@ pub struct Model {
     pub bright: f32,
     pub profile: String,
     pub coffee: bool,
-    /// Game mode: compositor off, live wallpaper off, performance profile, do not disturb.
+    /// Game mode: performance profile and do not disturb.
     pub game: bool,
     pub media: Option<Media>,
     pub art: Option<tiny_skia::Pixmap>,

@@ -24,7 +24,7 @@ APT_PKGS=(rofi starship stow fonts-inter
           python3-gi gir1.2-adw-1 gir1.2-nm-1.0
           zathura zathura-pdf-poppler zathura-djvu zathura-cb poppler-utils
           fzf bat eza zoxide chafa qalc jq golang-go
-          rofi-dev libglib2.0-dev libcairo2-dev libx11-dev libxext-dev libgl-dev build-essential lazygit
+          rofi-dev libglib2.0-dev libcairo2-dev libegl-dev libgl-dev build-essential lazygit
           libfreetype-dev libharfbuzz-dev libfontconfig-dev libicu-dev libpng-dev libgles-dev
           python3-numpy python3-pil python3-cairo python3-venv
           fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji)
@@ -47,6 +47,8 @@ WL_PKGS=(libseat-dev libdisplay-info-dev libdbus-1-dev libwayland-dev wayland-pr
          xwayland xdg-desktop-portal-gnome xdg-desktop-portal-gtk gnome-keyring
          wl-clipboard grim slurp wtype swaylock swayidle swaybg wlsunset mako-notifier wf-recorder)
 
+# Files that were in the way, kept outside the repo so searches in ~/dotfiles never meet them.
+BACKUP="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup"
 run() { if [ "$DRY" = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
 
 # fetch URL SHA256 OUT: download, and keep the file only if its hash matches
@@ -76,7 +78,7 @@ packages() {
 
 link() {
   local backup pkg f rel target
-  backup="$DOT/.backup/$(date +%F)"
+  backup="$BACKUP/$(date +%F)"
   for pkg in "${STOW_PKGS[@]}"; do
     while IFS= read -r f; do
       rel="${f#"$DOT/home/$pkg/"}"; target="$HOME/$rel"
@@ -122,6 +124,7 @@ build() {
   command -v shellcheck >/dev/null || run uv tool install 'shellcheck-py==0.11.0.1'
   run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" cargo build --release --manifest-path "$DOT/src/loka/shell/Cargo.toml"
   run install -m755 "$DOT/src/loka/shell/target/release/loka" "$HOME/.local/bin/loka"
+  run "$DOT/home/rice/.local/bin/dots" stamp     # what each program was built from (dots doctor)
   # Neovim: Python language server and debugger through uv; the rest installs itself on first start
   command -v basedpyright-langserver >/dev/null || run uv tool install 'basedpyright==1.40.2'
   [ -x "$HOME/.local/share/nvim/debugpy/bin/python" ] || {
@@ -217,7 +220,7 @@ memory() {
 #       systemctl --user unmask localsearch-3.service (and the other localsearch units); rm ~/.config/autostart/localsearch*
 wayland() {
   local src="${XDG_CACHE_HOME:-$HOME/.cache}/rice/src" name url commit f cfg="$HOME/.config/niri/config.kdl"
-  local backup; backup="$DOT/.backup/$(date +%F)"
+  local backup; backup="$BACKUP/$(date +%F)"
   run sudo apt-get update
   # no recommends: xdg-desktop-portal-gnome recommends gnome-shell, which brings gdm3 (a second
   # login manager) and mutter. Without them it still brings nautilus, its file-chooser backend.

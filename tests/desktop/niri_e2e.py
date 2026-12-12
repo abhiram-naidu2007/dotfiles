@@ -3,7 +3,7 @@
 the live desktop's services) in a nested niri on its own Xvfb, its own runtime dir and D-Bus.
 Checks: the config parses, loka draws its layers and answers, niri-fill
 tiles 1 window to 100 % and 2 to halves, fullscreen and close work.
-Run: make e2e (or python3 -I tests/desktop/niri_e2e.py). LOKA_BIN=path tests another loka build.
+Run: make e2e (or python3 -I tests/desktop/niri_e2e.py). It builds and tests this checkout's loka and niri-fill; LOKA_BIN=path tests another loka.
 """
 import glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -36,6 +36,19 @@ def until(fn, what, timeout=8.0):
 def niri_msg(env, *args):
     r = sh("niri", "msg", "-j", *args, env=env)
     return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def loka_build():
+    """The loka of this checkout, built now if its source changed (cargo does nothing otherwise),
+    so the test never runs an older installed copy. Same flags as install.sh build."""
+    shell = os.path.join(REPO, "src", "loka", "shell")
+    env = dict(os.environ)
+    env.setdefault("RUSTFLAGS", "-C target-cpu=native")
+    r = subprocess.run(["nice", "cargo", "build", "--release", "--quiet", "--manifest-path", os.path.join(shell, "Cargo.toml")],
+                       env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode:
+        sys.exit("FAIL  loka does not build:\n" + r.stderr[-2000:])
+    return os.path.join(shell, "target", "release", "loka")
 
 
 def main():
@@ -105,8 +118,8 @@ def main():
         print(f"ok    niri nested started ({wl_disp}, xwayland {x11_disp})", flush=True)
 
         # Start niri-fill and loka
-        nfill = os.path.join(HOME, ".local", "bin", "niri-fill")
-        loka = os.environ.get("LOKA_BIN") or os.path.join(HOME, ".local", "bin", "loka")
+        nfill = os.path.join(REPO, "home", "rice", ".local", "bin", "niri-fill")
+        loka = os.environ.get("LOKA_BIN") or loka_build()
         if os.access(nfill, os.X_OK):
             procs.append(subprocess.Popen([nfill], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         if os.access(loka, os.X_OK):
