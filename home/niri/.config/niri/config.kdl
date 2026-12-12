@@ -190,6 +190,13 @@ window-rule {
 }
 
 window-rule {
+    match app-id=r#"^lekha-capture$"#
+    open-floating true
+    default-column-width { fixed 560; }
+    default-window-height { fixed 380; }
+}
+
+window-rule {
     match app-id=r#"^dev\.rice\.dropterm$"#
     open-floating true
     default-column-width { fixed 1280; }
@@ -254,6 +261,7 @@ binds {
     Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
     Mod+Shift+N hotkey-overlay-title="Notes" { spawn-sh "desk raise lekha lekha"; }
+    Mod+Alt+N hotkey-overlay-title="Quick note" { spawn-sh "lekha --capture"; }
     Mod+Y hotkey-overlay-title="Calendar" { spawn "loka-key" "calendar"; }
     Mod+Shift+D hotkey-overlay-title="Do not disturb" { spawn "loka-key" "dnd"; }
     Mod+C hotkey-overlay-title="Clipboard history" { spawn "loka-key" "clipboard"; }
