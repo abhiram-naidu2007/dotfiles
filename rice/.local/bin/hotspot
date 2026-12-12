@@ -73,7 +73,7 @@ plan() {
   [ -n "$up" ] || { echo "unavailable no internet to share"; return; }
   if [ "$up" = "$wl" ]; then
     have_ap && { echo "beside $AP $wl"; return; }
-    echo "unavailable internet is on Wi-Fi: run ./install.sh network once to share it"
+    echo "unavailable needs setup once: ./install.sh network"
     return
   fi
   echo "alone $wl"

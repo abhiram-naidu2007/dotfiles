@@ -275,7 +275,7 @@ fn eth_line(e: &crate::services::Eth) -> (String, bool) {
         return ("No cable".into(), false);
     }
     if e.sharing {
-        return (format!("Sharing this laptop's internet to the cable ({}) · not a way in", e.conn), false);
+        return (format!("Sharing out ({}) · no internet from the cable", e.conn), false);
     }
     if e.default {
         return (format!("Connected · {}", e.ip), true);
