@@ -129,8 +129,10 @@ build() {
     run tar -xJf "$txz" -C "$HOME/.local/opt"
     run rm -f "$txz"
   fi
-  # lekha (Notes): ~/.local/bin/lekha, built for this CPU
-  (cd "$DOT/src/lekha" && run nice "$zig" build -Doptimize=ReleaseFast --prefix "$HOME/.local")
+  # lekha (Notes): ~/.local/bin/lekha, built for this CPU; its own repo ~/lekha wins over the older copy here
+  lekha_src="$DOT/src/lekha"
+  [ -f "$HOME/lekha/build.zig" ] && lekha_src="$HOME/lekha"
+  (cd "$lekha_src" && run nice "$zig" build -Doptimize=ReleaseFast --prefix "$HOME/.local")
   run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" make -C "$DOT/src/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
   run make -C "$DOT/src/mathwall" install  # ~/.local/bin/mathwall (math art scenes as stills)
   run make -C "$DOT/src/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)
