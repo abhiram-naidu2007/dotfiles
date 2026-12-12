@@ -1,0 +1,23 @@
+#!/bin/bash
+keys="$HOME/.local/share/rice/keys.tsv"
+docs="$HOME/dotfiles/docs"
+case "$1" in
+  -d|--doc)
+    f=$(printf '%s\n' "$docs"/*.md "$docs"/*.txt | grep -i -- "${2:-.}" | head -1)
+    [ -n "$f" ] || { echo "no sheet matches: $2 (sheets: $(cd "$docs" && ls *.md *.txt | tr '\n' ' '))"; exit 1; }
+    exec batcat --paging=always --style=plain "$f" ;;
+  -h|--help)
+    echo "cheat [words]      search every key and command (same list as Super+/)"
+    echo "cheat -d git       read a whole sheet: git keyboard nvim bash"
+    exit 0 ;;
+esac
+{
+  awk '
+    match($0, /hotkey-overlay-title="([^"]+)"/, t) {
+      line=$0; sub(/^[[:space:]]+/, "", line); sub(/[[:space:]].*/, "", line)
+      gsub(/Mod\+/, "Super+", line)
+      print "desktop\t" line "\t" t[1]
+    }' "$HOME/.config/niri/config.kdl"
+  cat "$keys"
+} | awk -F'\t' 'NF == 3 { printf "%-9s %-34s %s\n", $1, $2, $3 }' \
+  | fzf --no-sort --query "$*" --prompt 'cheat > ' --height 100% --layout reverse

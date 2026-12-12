@@ -1,11 +1,10 @@
 .backup/
 *.log
 __pycache__/
-mochi/mochi
-mathwall/mathwall
-evry/rofi/mouseup
-mathwall/rice-curtain
-wallpaper/prism/anime
-wallpaper/noir/art
-loka/shell/target/
+target/
+src/mathwall/mathwall
+src/evry/rofi/mouseup
+# local wallpaper collections, too big for the repo
+assets/wallpaper/prism/anime
+assets/wallpaper/noir/art
 docs/pdf/

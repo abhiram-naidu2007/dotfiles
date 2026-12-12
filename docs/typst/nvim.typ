@@ -86,7 +86,7 @@
   + *Jumps & marks:* #k("Ctrl+O") #k("Ctrl+I"), `g;`, `gi`, `ma` `'a`, #k("Ctrl+^").
 ]
 
-#card(title: "Config Layout (~/dotfiles/nvim)", tag: "files", accent: accent)[
+#card(title: "Config Layout (~/dotfiles/home/nvim)", tag: "files", accent: accent)[
   #kv((
     ([`init.lua`], [Entry: loads `config/*`]),
     ([`lua/config/`], [`options`, `keymaps`, `autocmds`, `lazy`]),

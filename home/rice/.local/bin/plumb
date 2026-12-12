@@ -1,0 +1,194 @@
+#!/usr/bin/python3 -I
+"""plumb: send the selected text where it belongs (Super+Shift+Enter), after Plan 9's plumber.
+
+  plumb [TEXT]       route TEXT, else the selection (primary), else the clipboard
+  plumb --menu [T]   every way TEXT could go, in rofi
+  plumb --dry [T]    print the route and change nothing
+
+  https://...                 the browser
+  file.rs:42:7, x.py:12       Neovim at that line (also "File "x.py", line 12" from a traceback)
+  an existing file or folder  its usual program (Quick Look with --menu); a program, script or
+                              .desktop file is never run, only opened in Neovim
+  10.1145/3297858.3304013     the paper at doi.org
+  arXiv:2401.12345            the paper at arxiv.org
+  2*(3+4), 5 km to mi         the answer from qalc, copied
+  #ff8800                     its rgb() and hsl(), copied
+  ls(1), printf(3)            that man page
+  name@example.org            a new mail
+  anything else               a web search
+
+Relative paths are looked up from the focused terminal's folder when its title shows one,
+then from home. Rules live in this file: each is a pattern and what to run.
+"""
+import colorsys
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+HOME = Path.home()
+SEARCH = os.environ.get("PLUMB_SEARCH", "https://www.google.com/search?q=")
+# files that would run something when opened: plumb shows them instead
+RUNS = {".desktop", ".sh", ".bash", ".zsh", ".py", ".pl", ".rb", ".appimage", ".run", ".bin", ".jar", ".exe", ".msi", ".deb", ".rpm"}
+TERM = os.environ.get("TERMINAL", "ghostty")
+
+
+DESK = str(Path.home() / ".local/bin/desk")   # clipboard and window title
+
+
+def run(*cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def selection():
+    for sel in ("primary", "clipboard"):
+        t = run(DESK, "paste", sel, timeout=2).stdout.strip()
+        if t:
+            return t
+    return ""
+
+
+def bases():
+    """Folders a relative path may be relative to: the focused window's title, then home."""
+    title = run(DESK, "title", timeout=2).stdout.strip()
+    out = []
+    for m in re.finditer(r"(~?/[^\s:]*)", title):
+        p = Path(m.group(1)).expanduser()
+        if p.is_dir():
+            out.append(p)
+    return out + [HOME]
+
+
+def find(name):
+    p = Path(name).expanduser()
+    if p.is_absolute():
+        return p if p.exists() else None
+    for b in bases():
+        if (b / p).exists():
+            return (b / p).resolve()
+    return None
+
+
+def edit(path, line=None, col=None):
+    pos = [f"+call cursor({line},{col or 1})"] if line else []
+    return [TERM, "-e", "nvim", *pos, "--", str(path)]
+
+
+def open_with(target):
+    return ["evry", "open", str(target)] if shutil.which("evry") else ["xdg-open", str(target)]
+
+
+def copy_say(text, title):
+    """An action that copies `text` and shows it."""
+    return ["sh", "-c", 'printf %s "$1" | "$HOME/.local/bin/desk" copy; notify-send -a plumb -t 4000 -h string:sound-name:outcome-success "$2" "$1"', "sh", text, title]
+
+
+def calc(expr):
+    r = run("qalc", "-t", expr, timeout=5).stdout.strip().splitlines()
+    answer = r[-1].strip() if r else ""
+    # qalc answers "5 km to mi" in mixed units (3 mi + 188 yd + ...): ask for the one unit instead
+    m = re.fullmatch(r"(.+?)\s+(?:to|in)\s+(\S+)", expr.strip())
+    if m and " + " in answer:
+        n = run("qalc", "-t", f"({m.group(1)}) / (1 {m.group(2)})", timeout=5).stdout.strip().splitlines()
+        if n and re.fullmatch(r"[\d.,\s−E-]+", n[-1].strip()):
+            answer = f"{n[-1].strip()} {m.group(2)}"
+    return answer
+
+
+def colour(h):
+    h = h.lstrip("#")
+    h = "".join(c * 2 for c in h) if len(h) == 3 else h[:6]
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    hh, ll, ss = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return f"rgb({r}, {g}, {b})", f"hsl({hh * 360:.0f}, {ss * 100:.0f}%, {ll * 100:.0f}%)"
+
+
+# Only numbers, operators, units and a few named functions reach qalc: the selection may come
+# from any web page, and qalc's language has more in it than arithmetic.
+NUM = r"[\d\s.,+\-*/^()%πe]"
+MATH = re.compile(rf"^{NUM}+$|^[\d.,\s]+\s*[a-zA-Z°$€£µ/]+\s+(?:to|in)\s+[a-zA-Z°$€£µ/]+$|^(?:sqrt|sin|cos|tan|log|ln|exp)\({NUM}*\)$")
+
+
+def routes(text):
+    """Every (name, argv) TEXT could go to, best first."""
+    t = text.strip().strip("<>\"'`")
+    out = []
+    if re.fullmatch(r"https?://\S+", t):
+        out.append(("web page", ["xdg-open", t]))
+    m = re.search(r'File "([^"]+)", line (\d+)', text)
+    if m and (p := find(m.group(1))):
+        out.append(("line in Neovim", edit(p, m.group(2))))
+    m = re.fullmatch(r"(.+?):(\d+)(?::(\d+))?:?", t)
+    if m and (p := find(m.group(1))) and p.is_file():
+        out.append(("line in Neovim", edit(p, m.group(2), m.group(3))))
+    if "\n" not in t and len(t) < 4096 and (p := find(t)):
+        runs = p.is_file() and (os.access(p, os.X_OK) or p.suffix.lower() in RUNS)
+        look = [("Quick Look", ["ql", str(p)])] if shutil.which("ql") else []
+        text = [("edit in Neovim", edit(p))] if p.is_file() else []
+        # something that would run is only ever shown, Neovim first
+        out += text + look if runs else [("open", open_with(p))] + look + text
+    m = re.search(r"\b(10\.\d{4,9}/[^\s\"<>]+)", t)
+    if m:
+        out.append(("paper (DOI)", ["xdg-open", "https://doi.org/" + quote(m.group(1).rstrip(".,;"), safe="/:;()._-")]))
+    m = re.fullmatch(r"(?:arXiv:\s*)?(\d{4}\.\d{4,5})(v\d+)?", t, re.I)
+    if m:
+        out.append(("paper (arXiv)", ["xdg-open", f"https://arxiv.org/abs/{m.group(1)}{m.group(2) or ''}"]))
+    if MATH.match(t) and re.search(r"[+\-*/^%]|\b(to|in)\b|\(", t) and shutil.which("qalc"):
+        out.append(("calculate", ["plumb-calc", t]))
+    m = re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", t)
+    if m:
+        rgb, hsl = colour(m.group(1))
+        out.append(("colour", copy_say(f"{rgb}  {hsl}", t)))
+    m = re.fullmatch(r"([A-Za-z_][\w.+-]*)\((\d[a-z]*)\)", t)
+    if m:
+        out.append(("man page", [TERM, "-e", "man", m.group(2), m.group(1)]))
+    if re.fullmatch(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", t):
+        out.append(("new mail", ["xdg-open", "mailto:" + t]))
+    if t:
+        out.append(("web search", ["xdg-open", SEARCH + quote(" ".join(t.split())[:300])]))
+    return out
+
+
+def act(name, argv, text):
+    if argv[0] == "plumb-calc":
+        answer = calc(argv[1])
+        if not answer:
+            return False
+        argv = copy_say(answer.split(" = ")[-1].split(" ≈ ")[-1], answer)
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    menu, dry = "--menu" in args, "--dry" in args
+    words = [a for a in args if a not in ("--menu", "--dry")]
+    text = " ".join(words) if words else selection()
+    if not text.strip():
+        subprocess.run(["notify-send", "-a", "plumb", "-t", "2000", "-h", "string:sound-name:outcome-failure", "plumb", "select some text first"])
+        return 1
+    rs = routes(text)
+    if dry:
+        for name, argv in rs[:1] if not menu else rs:
+            print(f"{name}\t{' '.join(argv)}")
+        return 0
+    if menu and len(rs) > 1:
+        r = run("rofi", "-dmenu", "-i", "-format", "i", "-p", "plumb", "-mesg", text[:120].replace("&", "&amp;").replace("<", "&lt;"),
+                input="\n".join(n for n, _ in rs))
+        if r.returncode != 0 or not r.stdout.strip():
+            return 0
+        rs = [rs[int(r.stdout.strip())]]
+    for name, argv in rs:
+        if act(name, argv, text):
+            return 0
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

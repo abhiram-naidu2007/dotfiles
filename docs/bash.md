@@ -2,7 +2,7 @@
 - Up arrow after typing "git" = history search for commands starting with git.
 - Grey suggestion as you type (ble.sh): Right arrow accepts it, Alt+F one word.
 - Abbreviations expand when you press space (ble.sh): `gs` -> `git status`. Without ble.sh they are plain aliases.
-- Config: ~/.bashrc (linked from ~/dotfiles/bash). Machine-only lines (conda, cargo, private hosts): ~/.bashrc.local, not in git. Reload: `exec bash`.
+- Config: ~/.bashrc (linked from ~/dotfiles/home/bash). Machine-only lines (conda, cargo, private hosts): ~/.bashrc.local, not in git. Reload: `exec bash`.
 - Colours follow `rice`: every open shell picks them up at its next prompt.
 
 ## Added tools

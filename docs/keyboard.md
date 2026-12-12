@@ -4,20 +4,20 @@
 
 | Hold | h j k l moves | Where |
 |---|---|---|
-| `Super` | between windows (`Shift`: the window itself, `Ctrl`: workspaces). Left hand `a s d f g` = workspaces 1-5 | i3 |
+| `Super` | between windows (`Shift`: the window itself, `Ctrl`: workspaces). Left hand `a s d f g` = workspaces 1-5 | niri |
 | `Alt` | between Neovim splits and tmux panes, as one grid | tmux + Neovim |
 | `Right Alt` | the text cursor: arrows | every program (keyd) |
 
 The mouse still works everywhere: click to focus, drag borders, wheel scrolls in tmux, `Super` + drag moves a floating window.
 
 ## Caps Lock and the Right Alt layer (keyd, below X)
-Config: `~/dotfiles/keyd/default.conf`, installed to `/etc/keyd/default.conf`.
+Config: `~/dotfiles/system/keyd/default.conf`, installed to `/etc/keyd/default.conf`.
 
 - **Caps Lock**: tap = `Esc`, hold = `Ctrl`. The corner `Ctrl` key still works.
 - **Right Alt held** (right thumb), right hand: `h j k l` arrows, `u` / `o` Home / End, `i` / `,` Page Up / Page Down, `Backspace` Delete.
 - **Right Alt held**, left hand: `s` / `d` volume down / up, `a` / `f` previous / next track, `Space` play-pause, `z` mute, `x` / `c` brightness down / up.
 - `Shift` or `Ctrl` with the layer selects or jumps by word, as with real arrows.
-- Stuck keyboard: press `Backspace` + `Esc` + `Enter` together to stop keyd. After editing the config: `sudo install -m644 ~/dotfiles/keyd/default.conf /etc/keyd/default.conf && sudo systemctl restart keyd` (Ubuntu names the program `keyd.rvaiya`).
+- Stuck keyboard: press `Backspace` + `Esc` + `Enter` together to stop keyd. After editing the config: `sudo install -m644 ~/dotfiles/system/keyd/default.conf /etc/keyd/default.conf && sudo systemctl restart keyd` (Ubuntu names the program `keyd.rvaiya`).
 
 ## Desktop keys that changed (Super+/ lists all)
 | Key | Now |
@@ -50,7 +50,7 @@ Config: `~/dotfiles/keyd/default.conf`, installed to `/etc/keyd/default.conf`.
 | removed | `Super+F5 F6 F8-F12` (Right Alt layer), `Super+KP_Enter`, `Super+Shift+E` (`Super+Esc`), `Super+,` (gear in the control centre), `Super+-` |
 
 ## tmux (prefix `Alt+Space`)
-Config: `~/dotfiles/tmux/.config/tmux/tmux.conf`. Start with `t` in any terminal.
+Config: `~/dotfiles/home/tmux/.config/tmux/tmux.conf`. Start with `t` in any terminal.
 
 - `t`: fuzzy list of running sessions and the folders you use (sesh + zoxide). Enter opens or attaches.
 - `Alt+h j k l`: move between panes and Neovim splits.
@@ -63,6 +63,6 @@ Config: `~/dotfiles/tmux/.config/tmux/tmux.conf`. Start with `t` in any terminal
 3. `cd part-of-name` jumps anywhere you have been. `cd -` goes back.
 4. One tmux session per project (`t`), Neovim in one pane, a shell in another, `Alt+h/l` between them.
 5. `Super+A S D F G` jump to workspaces 1-5 without leaving the home row; `Super+B`, `Super+Z`, `Super+M` bring the app forward; `Super+Tab` flips between your two workspaces; `Super+W` finds any window by name, `Super+'` any window by one letter.
-6. Anything you do twice a day and have no key for: add it to `keys.tsv` or the i3 config, never memorise a mouse path.
+6. Anything you do twice a day and have no key for: add it to `keys.tsv` or the niri config, never memorise a mouse path.
 
 Search everything: `Super+/` on the desktop, `cheat WORDS` in a terminal, `cheat -d git` for a whole sheet.

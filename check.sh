@@ -46,58 +46,42 @@ check_py() {
 
 check_rust() {
     local m
-    for m in loka/shell evry hop; do
+    for m in src/loka/shell src/evry; do
         cargo clippy --quiet --release --manifest-path "$m/Cargo.toml" -- -D warnings || return 1
     done
-    cargo test --quiet --release --manifest-path hop/Cargo.toml >/dev/null || return 1
+    cargo test --quiet --release --manifest-path src/loka/shell/Cargo.toml >/dev/null || return 1
 }
 
 check_c() {
-    gcc -fsyntax-only -Wall -Wextra -Werror mochi/mochi.c mathwall/mathwall.c mathwall/curtain.c
+    gcc -fsyntax-only -Wall -Wextra -Werror src/mathwall/mathwall.c
 }
 
 # ~/REL is there, or a stow package in this repo links it there (a file added in this commit)
 provided() {
     local rel=${1#"$HOME"/} pkg
     [ -e "$1" ] && return 0
-    for pkg in */; do [ -e "$pkg$rel" ] && return 0; done
+    for pkg in home/*/; do [ -e "$pkg$rel" ] && return 0; done
     return 1
-}
-
-check_i3() {
-    local p missing=0
-    i3 -C -c i3/.config/i3/config || return 1
-    while IFS= read -r p; do
-        p=${p/#\~/$HOME}
-        provided "$p" || { echo "i3 config points at a missing file: $p"; missing=1; }
-    done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' i3/.config/i3/config | sort -u)
-    return $missing
 }
 
 check_niri() {
     local p missing=0
     # the config parser is niri itself: until `./install.sh wayland` has run, only the paths are checked
     if command -v niri >/dev/null; then
-        niri validate -c niri/.config/niri/config.kdl || return 1
+        niri validate -c home/niri/.config/niri/config.kdl || return 1
     fi
     while IFS= read -r p; do
         p=${p/#\~/$HOME}
         provided "$p" || { echo "niri config points at a missing file: $p"; missing=1; }
     # comments and optional includes (files Settings writes later) may name files not made yet
-    done < <(grep -vE '^\s*//|optional=true' niri/.config/niri/config.kdl | grep -oE '[~]/[A-Za-z0-9_./-]+' | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
+    done < <(grep -vE '^\s*//|optional=true' home/niri/.config/niri/config.kdl | grep -oE '[~]/[A-Za-z0-9_./-]+' | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
     return $missing
-}
-
-check_picom() {
-    local out
-    out=$(timeout 5 picom --config picom/.config/picom/picom.conf --diagnostics 2>&1)
-    ! grep -iE 'error|unknown|invalid|failed to' <<<"$out"
 }
 
 check_systemd() {
     local tmp
     tmp=$(mktemp -d)
-    cp systemd/.config/systemd/user/*.service systemd/.config/systemd/user/*.timer "$tmp"/
+    cp home/systemd/.config/systemd/user/*.service home/systemd/.config/systemd/user/*.timer "$tmp"/
     sed -i "s#%h#$HOME#g" "$tmp"/*
     systemd-analyze --user verify "$tmp"/* 2>&1 | grep -F "$tmp" && { rm -rf "$tmp"; return 1; }
     rm -rf "$tmp"
@@ -105,7 +89,7 @@ check_systemd() {
 
 check_nvim() {
     local out
-    out=$(XDG_CONFIG_HOME="$DOT/nvim/.config" nvim --headless \
+    out=$(XDG_CONFIG_HOME="$DOT/home/nvim/.config" nvim --headless \
         "+lua local ok, e = pcall(function() require('lazy').load({ plugins = vim.tbl_keys(require('lazy.core.config').plugins) }) end) if not ok then io.stderr:write(e .. '\\n') end" \
         "+lua if vim.v.errmsg ~= '' then io.stderr:write(vim.v.errmsg .. '\\n') end" +qa 2>&1)
     [ -z "$out" ] || { printf '%s\n' "$out"; return 1; }
@@ -114,7 +98,7 @@ check_nvim() {
 check_lua() {
     local s
     s=$(command -v stylua || echo "$HOME/.local/share/nvim/mason/bin/stylua")
-    "$s" --check nvim/.config/nvim
+    "$s" --check home/nvim/.config/nvim
 }
 
 check_size() {
@@ -167,17 +151,15 @@ check_secrets() {
     else gitleaks git --redact --no-banner --log-opts=-50; fi
 }
 
-touched '\.sh$|/bin/|/scripts/|install\.sh|lockscreen|rice/' && stage shell check_sh
+touched '\.sh$|/bin/|/lib/|/scripts/|install\.sh' && stage shell check_sh
 touched '\.py$|/bin/' && stage python check_py
-touched '^(loka/shell|evry|hop)/.*\.(rs|toml)$' && stage rust check_rust
+touched '^src/(loka/shell|evry)/.*\.(rs|toml)$' && stage rust check_rust
 touched '\.c$' && stage c check_c
-touched '^i3/' && stage i3 check_i3
-touched '^picom/' && stage picom check_picom
-touched '^niri/' && stage niri check_niri
-touched '^systemd/' && stage systemd check_systemd
-touched '^nvim/.*\.lua$' && stage lua check_lua
-touched '^nvim/' && stage nvim check_nvim
-touched '^install\.sh$|^[a-z0-9]+/\.' && stage install check_install
+touched '^home/niri/' && stage niri check_niri
+touched '^home/systemd/' && stage systemd check_systemd
+touched '^home/nvim/.*\.lua$' && stage lua check_lua
+touched '^home/nvim/' && stage nvim check_nvim
+touched '^install\.sh$|^home/' && stage install check_install
 [ "$mode" = staged ] || stage speed check_speed
 [ "$mode" = staged ] && stage size check_size
 [ "$mode" = staged ] && stage paths check_paths

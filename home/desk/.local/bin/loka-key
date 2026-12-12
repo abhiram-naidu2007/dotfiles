@@ -1,0 +1,15 @@
+#!/bin/bash
+# loka-key FN [ARGS]: a key binding for loka (loka msg FN). If loka does not answer, a
+# fallback where there is one, then loka is restarted.
+fn=$1; shift
+if pgrep -x loka >/dev/null && "$HOME/.local/bin/loka" msg "$fn" "$@" 2>/dev/null; then
+    exit 0
+fi
+case "$fn" in
+    powermenu) exec "$HOME/.local/bin/desk" power ;;
+    controls|settings) exec "$HOME/.local/bin/loka-settings" ;;
+    calendar) exec notify-send -t 8000 -h boolean:suppress-sound:true "$(date '+%A %d %B %Y')" "$(cal | sed 1d)" ;;
+esac
+systemctl --user restart loka.service
+notify-send -u low -h string:sound-name:outcome-failure "$fn" "loka was not answering; restarted it"
+exit 1

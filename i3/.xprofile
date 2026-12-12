@@ -1,6 +1,0 @@
-# Read by the display manager's X session before i3 starts: the same environment the
-# systemd user manager gets from ~/.config/environment.d (niri reads it from there).
-for f in "$HOME"/.config/environment.d/*.conf; do
-  [ -r "$f" ] || continue
-  set -a; . "$f"; set +a
-done

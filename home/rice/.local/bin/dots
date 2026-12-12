@@ -1,0 +1,106 @@
+#!/bin/bash
+DOT="$HOME/dotfiles"
+B=$'\e[1m' R=$'\e[0m' RED=$'\e[31m' GRN=$'\e[32m' DIM=$'\e[2m'
+
+declare -A AREA=(
+    [shell]="home src/loka/scripts src/lockscreen install.sh"
+    [python]="src/art src/theme home"
+    [rust]="src/loka/shell src/evry"
+    [niri]="home/niri"
+    [c]="src/mathwall"
+    [systemd]="home/systemd"
+    [lua]="home/nvim"
+    [nvim]="home/nvim"
+    [install]="install.sh"
+    [speed]="home/bash home/nvim"
+    [secrets]="."
+)
+
+blame_area() {
+    local paths
+    read -ra paths <<<"${AREA[$1]:-.}"
+    local dirty
+    dirty=$(git -C "$DOT" status --short -- "${paths[@]}")
+    [ -n "$dirty" ] && { echo "  ${RED}uncommitted edits there (most likely cause):${R}"; sed 's/^/    /' <<<"$dirty"; echo "  ${DIM}throw them away: git -C ~/dotfiles restore <file>${R}"; }
+    echo "  ${DIM}last changes there:${R}"
+    git -C "$DOT" log -5 --format='    %h %ar  %s' -- "${paths[@]}"
+    echo "  ${DIM}undo one: git -C ~/dotfiles revert <hash>   show one: git -C ~/dotfiles show <hash>${R}"
+}
+
+unit() {
+    local u=$1 state restarts
+    state=$(systemctl --user is-active "$u" 2>/dev/null)
+    restarts=$(systemctl --user show -p NRestarts --value "$u" 2>/dev/null)
+    if [ "$state" = active ]; then
+        printf '  %sok%s    %-18s restarts since login: %s\n' "$GRN" "$R" "$u" "${restarts:-0}"
+    else
+        printf '  %sDOWN%s  %-18s %s\n' "$RED" "$R" "$u" "$state"
+        journalctl --user -u "$u" -n 8 --no-pager -q | sed 's/^/        /'
+        case $u in loka.service) blame_area rust ;; *) blame_area systemd ;; esac
+    fi
+}
+
+# A built program is a copy: newer source does nothing until it is built and installed again.
+# Each entry: source dirs, then the installed file.
+installed() {
+    local e srcs file last inst stale=0
+    for e in "src/loka/shell:$HOME/.local/bin/loka" "src/evry:$HOME/.local/bin/evry" \
+             "src/evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" \
+             "src/mathwall:$HOME/.local/bin/mathwall" "src/limusic:$HOME/.local/lib/limusic-rice/rice.so"; do
+        srcs=${e%%:*} file=${e#*:}
+        [ -e "$file" ] || { echo "  ${DIM}${file/#$HOME/\~}: not installed${R}"; continue; }
+        last=$(git -C "$DOT" log -1 --format=%ct -- "$srcs" 2>/dev/null)
+        inst=$(stat -c %Y "$file")
+        if [ -n "$last" ] && [ "$last" -gt "$inst" ]; then
+            echo "  ${RED}behind${R} ${file/#$HOME/\~}: $srcs changed $(date -d "@$last" '+%b %-d %H:%M'), installed $(date -d "@$inst" '+%b %-d %H:%M')"
+            stale=1
+        fi
+    done
+    [ $stale = 1 ] && echo "  ${DIM}fix: ~/dotfiles/install.sh build${R}" || echo "  ${GRN}ok${R}    all current"
+}
+
+doctor() {
+    echo "${B}1. checks${R} (make check)"
+    local out line stage
+    out=$("$DOT/check.sh" 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
+    while IFS= read -r line; do
+        if [[ $line == FAIL* ]]; then
+            stage=$(awk '{print $2}' <<<"$line")
+            echo "  ${RED}$line${R}"
+            awk -v s="$stage" '$1 == "FAIL" && $2 == s {p=1; next} $1 == "ok" || $1 == "FAIL" {p=0} p' <<<"$out" | cut -c1-160 | head -8 | sed 's/^/      /'
+            blame_area "$stage"
+        elif [[ $line == ok* ]]; then
+            echo "  ${GRN}ok${R}${line#ok}"
+        fi
+    done <<<"$out"
+
+    echo "${B}2. services${R}"
+    unit loka.service
+    unit evry-index.timer
+
+    echo "${B}3. errors since login${R}"
+    local errs
+    # first lines only: a multi-line message (a Rust error's Debug dump) would fill the six
+    errs=$(journalctl --user -b -p err --no-pager -q --since "-6h" 2>/dev/null | grep -v '^[[:space:]]' | grep -vE 'obexd|evolution|gnome-keyring' | tail -6 | cut -c1-200)
+    [ -n "$errs" ] && sed 's/^/  /' <<<"$errs" || echo "  none"
+
+    echo "${B}4. installed builds${R} (copies made by install.sh build, not links)"
+    installed
+
+    echo "${B}5. uncommitted edits${R}"
+    local dirty
+    dirty=$(git -C "$DOT" status --short)
+    [ -n "$dirty" ] && sed 's/^/  /' <<<"$dirty" || echo "  none"
+
+    echo "${B}6. last 5 commits${R}"
+    git -C "$DOT" log -5 --format='  %h %ar  %s'
+}
+
+case "${1:-doctor}" in
+    doctor) doctor ;;
+    log) git -C "$DOT" log --stat -${2:-10} ;;
+    undo) [ -n "$2" ] || { echo "usage: dots undo <hash>"; exit 1; }; git -C "$DOT" revert --no-edit "$2" ;;
+    check) exec "$DOT/check.sh" ;;
+    e2e) exec make -C "$DOT" e2e ;;
+    *) echo "dots [doctor|log [n]|undo <hash>|check|e2e]"; exit 1 ;;
+esac

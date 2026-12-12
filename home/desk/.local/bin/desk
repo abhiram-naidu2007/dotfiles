@@ -1,0 +1,95 @@
+#!/bin/bash
+# desk: the desktop's commands (niri). Scripts and key bindings call these.
+#   desk copy [MIME]          standard input to the clipboard (MIME e.g. image/png)
+#   desk paste [primary]      the clipboard (or the selected text) as text to standard output
+#   desk type TEXT            type TEXT into the focused window
+#   desk title                title of the focused window
+#   desk size                 WIDTHxHEIGHT of the focused screen, in logical pixels
+#   desk logout               end the session
+#   desk raise APP CMD...     focus the newest window of APP, else start CMD
+#   desk toggle APP CMD...    bring APP's window here, or park it when it has focus
+#   desk windows              pick any window by name (rofi) and go to it
+#   desk desktop              show the empty workspace (the desktop); again to go back
+# APP is a regular expression for the whole app-id, case ignored.
+# The bigger ones are scripts in ~/.local/lib/desk, run as `desk NAME ARGS`:
+#   osd vol|mic|bri ...       volume, microphone and brightness keys, with the island's meter
+#   capture shot|rec|menu     screenshots and screen recordings
+#   display auto|menu|...     external monitor layout
+#   power                     the power menu         dropterm   the drop-down terminal
+#   music                     limusic                browser    a Thorium profile
+#   look                      worlds, math art, showcase, kaomoji
+set -uo pipefail
+
+LIB="$HOME/.local/lib/desk"
+
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+need_niri() { [ -n "${NIRI_SOCKET:-}" ] || { echo "desk $1: needs the niri session" >&2; exit 2; }; }
+
+# id of the newest window whose app-id matches APP
+niri_win() {
+  niri msg -j windows | jq -r --arg a "$1" \
+    '[.[] | select(.app_id != null and (.app_id | test("^(" + $a + ")$"; "i")))] | max_by(.id) | .id // empty'
+}
+
+# index of the focused workspace, or of the last one (always empty in niri) on the same screen
+niri_ws() {
+  niri msg -j workspaces | jq -r --arg which "$1" \
+    '. as $all | ($all[] | select(.is_focused) | .output) as $o
+     | [$all[] | select(.output == $o)]
+     | if $which == "last" then (max_by(.idx) | .idx) else (.[] | select(.is_focused) | .idx) end'
+}
+
+start() {
+  command -v "$1" >/dev/null || { notify-send -u critical -a desk -h string:sound-name:outcome-failure "$1 is not installed"; exit 1; }
+  setsid "$@" >/dev/null 2>&1 < /dev/null &
+}
+
+case "${1:-}" in
+  copy)
+    # wl-copy stays behind to serve the clipboard: it must not hold the caller's output open, or
+    # a caller that reads it (Python's capture_output) waits forever
+    wl-copy ${2:+--type "$2"} >/dev/null 2>&1 ;;
+  paste)
+    # text only: a copied image (a screenshot) must not come out as PNG bytes
+    if [ "${2:-}" = primary ]; then wl-paste -n --primary --type text 2>/dev/null
+    else wl-paste -n --type text 2>/dev/null; fi ;;
+  type)
+    [ $# -ge 2 ] || usage
+    sleep 0.08; wtype -- "$2" ;;
+  title) niri msg -j focused-window | jq -r '.title // empty' ;;
+  size) niri msg -j focused-output | jq -r '"\(.logical.width)x\(.logical.height)"' ;;
+  logout) niri msg action quit --skip-confirmation ;;
+  raise)
+    need_niri raise; [ $# -ge 3 ] || usage
+    app=$2; shift 2
+    id=$(niri_win "$app")
+    if [ -n "$id" ]; then niri msg action focus-window --id "$id"; else start "$@"; fi ;;
+  toggle)
+    # niri has no hidden scratchpad: the window is parked on the empty workspace at the bottom
+    # of the screen (it shows in the overview there) and brought back to the workspace in view.
+    need_niri toggle; [ $# -ge 3 ] || usage
+    app=$2; shift 2
+    id=$(niri_win "$app")
+    if [ -z "$id" ]; then start "$@"; exit 0; fi           # the config's window rule floats it
+    if [ "$id" = "$(niri msg -j focused-window | jq -r '.id // empty')" ]; then
+      niri msg action move-window-to-workspace --window-id "$id" --focus false "$(niri_ws last)"
+    else
+      niri msg action move-window-to-workspace --window-id "$id" --focus false "$(niri_ws focused)"
+      niri msg action focus-window --id "$id"
+    fi ;;
+  windows)
+    need_niri windows
+    id=$(niri msg -j windows | jq -r '.[] | "\(.id)\t\(.app_id // "?")  \(.title // "")"' \
+      | rofi -dmenu -i -p windows -display-columns 2 -display-column-separator '\t' | cut -f1)
+    [ -n "$id" ] && niri msg action focus-window --id "$id" ;;
+  desktop)
+    # niri always keeps an empty workspace at the bottom of each screen: that is the desktop
+    need_niri desktop
+    if [ "$(niri_ws focused)" = "$(niri_ws last)" ]; then niri msg action focus-workspace-previous
+    else niri msg action focus-workspace "$(niri_ws last)"; fi ;;
+  ""|-h|--help|help) usage ;;
+  *)
+    [ -x "$LIB/$1.sh" ] || usage
+    name=$1; shift
+    exec "$LIB/$name.sh" "$@" ;;
+esac

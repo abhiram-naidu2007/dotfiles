@@ -1,14 +1,15 @@
 #!/usr/bin/python3 -I
 """niri end to end, out of sight: the real config.kdl (startup lines removed, so nothing reaches
 the live desktop's services) in a nested niri on its own Xvfb, its own runtime dir and D-Bus.
-Checks: the config parses, loka's Wayland backend draws its layers and answers, niri-fill
+Checks: the config parses, loka draws its layers and answers, niri-fill
 tiles 1 window to 100 % and 2 to halves, fullscreen and close work.
-Run: make e2e (or python3 -I tests/desktop/niri_e2e.py)
+Run: make e2e (or python3 -I tests/desktop/niri_e2e.py). LOKA_BIN=path tests another loka build.
 """
 import glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
-REAL_CFG = os.path.join(HOME, "dotfiles", "niri", ".config", "niri", "config.kdl")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REAL_CFG = os.path.join(REPO, "home", "niri", ".config", "niri", "config.kdl")
 
 
 def sh(*a, **kw):
@@ -77,6 +78,10 @@ def main():
             raise AssertionError("Xvfb did not start")
         env = dict(os.environ, DISPLAY=xvfb_disp, XDG_RUNTIME_DIR=tmp, XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=tmp, XDG_CACHE_HOME=os.path.join(tmp, "cache"))
         os.makedirs(env["XDG_CACHE_HOME"], exist_ok=True)
+        # run from inside the live niri session: the nested niri must open a window on Xvfb, never
+        # talk to the live compositor
+        for k in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "NIRI_SOCKET", "SWAYSOCK", "I3SOCK"):
+            env.pop(k, None)
 
         niri_log = open(os.path.join(tmp, "niri.log"), "w")
         niri = subprocess.Popen(["niri", "-c", cfg], env=env, stdout=niri_log, stderr=subprocess.STDOUT)
@@ -99,21 +104,21 @@ def main():
         x11_disp = until(xws_disp, "xwayland-satellite DISPLAY", timeout=10)
         print(f"ok    niri nested started ({wl_disp}, xwayland {x11_disp})", flush=True)
 
-        # Start niri-fill and loka (Wayland backend)
+        # Start niri-fill and loka
         nfill = os.path.join(HOME, ".local", "bin", "niri-fill")
-        loka = os.path.join(HOME, ".local", "bin", "loka")
+        loka = os.environ.get("LOKA_BIN") or os.path.join(HOME, ".local", "bin", "loka")
         if os.access(nfill, os.X_OK):
             procs.append(subprocess.Popen([nfill], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         if os.access(loka, os.X_OK):
-            procs.append(subprocess.Popen([loka], env=dict(env, LOKA_BACKEND="wayland"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            procs.append(subprocess.Popen([loka], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
             layers = until(lambda: (lambda ls: ls if any(x.get("namespace") == "loka" for x in ls or []) else None)(niri_msg(env, "layers")), "loka layer surfaces", timeout=10)
             ns = sorted({x.get("namespace") for x in layers})
             assert "loka" in ns and "loka-island" in ns, f"missing loka layers: {ns}"
             for msg in ("controls", "close"):
-                rc = sh(loka, "msg", msg, env=dict(env, LOKA_BACKEND="wayland")).returncode
+                rc = sh(loka, "msg", msg, env=env).returncode
                 assert rc == 0, f"loka msg {msg} failed: {rc}"
                 time.sleep(0.2)
-            print(f"ok    loka Wayland backend + IPC ({', '.join(ns)})", flush=True)
+            print(f"ok    loka layers + IPC ({', '.join(ns)})", flush=True)
 
         # Launch windows through xwayland-satellite and verify niri-fill 100% -> 50%/50% tiling
         wenv = dict(env, DISPLAY=x11_disp)
@@ -134,6 +139,10 @@ def main():
     except Exception as e:
         failed = 1
         print(f"FAIL  {e}", flush=True)
+        try:
+            print("      niri log: " + "\n      ".join([l for l in open(os.path.join(tmp, "niri.log")).read().splitlines() if "ERROR" in l or "panicked" in l or "Error" in l][-6:]), flush=True)
+        except OSError:
+            pass
     finally:
         # niri's own children first (xwayland-satellite): stopped after niri, they lose their
         # compositor, panic and log that to the user's journal as an error

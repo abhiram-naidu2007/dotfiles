@@ -55,7 +55,7 @@
   #kv((
     ([#cmd("t")], [Open or attach a `tmux` session per project (`sesh` + `zoxide`)]),
     ([#cmd("cheat words")], [Search every keybind and command (same list as #k("Super+/"))]),
-    ([#cmd("cheat -d sheet")], [Read a full doc sheet (`git`, `keyboard`, `nvim`, `bash`, `i3`)]),
+    ([#cmd("cheat -d sheet")], [Read a full doc sheet (`git`, `keyboard`, `nvim`, `bash`)]),
     ([#cmd("ls") / #cmd("ll") / #cmd("lt")], [`eza` — icons, git status column, and tree view]),
     ([#cmd("cat file")], [`bat` — syntax-highlighted pager using terminal palette]),
     ([#cmd("pdf file.pdf")], [Open PDF in `zathura`]),
@@ -63,8 +63,8 @@
   ))
 ]
 
-#card(title: "Config & Reloading", tag: "~/dotfiles/bash", accent: accent)[
-  - *Tracked config:* `~/dotfiles/bash/.bashrc` (linked to `~/.bashrc`) and `~/.blerc`, `~/.inputrc`.
+#card(title: "Config & Reloading", tag: "~/dotfiles/home/bash", accent: accent)[
+  - *Tracked config:* `~/dotfiles/home/bash/.bashrc` (linked to `~/.bashrc`) and `~/.blerc`, `~/.inputrc`.
   - *Machine-local overrides:* `~/.bashrc.local` (conda, cargo, private hosts — not in git).
   - *Live theme:* Colours follow `rice`; every open shell picks up palette changes at its next prompt.
   - *Reload:* #cmd("exec bash")

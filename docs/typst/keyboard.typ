@@ -16,7 +16,7 @@
   The modifier decides how far #k("h") #k("j") #k("k") #k("l") reaches:
   #v(3pt)
   #kv((
-    ([#k("Super")], [Move focus between windows (`Shift` moves window, `Ctrl` switches workspace) — *i3*]),
+    ([#k("Super")], [Move focus between windows (`Shift` moves window, `Ctrl` switches workspace) — *niri*]),
     ([#k("Alt")], [Move between Neovim splits and tmux panes as one grid — *tmux + nvim*]),
     ([#k("Right Alt")], [Move the text cursor (arrow keys) — *every program (keyd)*]),
   ))
@@ -27,7 +27,7 @@
 ]
 
 #card(title: "Caps Lock & Right Alt Layer", tag: "keyd", accent: accent)[
-  Config: `~/dotfiles/keyd/default.conf` → `/etc/keyd/default.conf`.
+  Config: `~/dotfiles/system/keyd/default.conf` → `/etc/keyd/default.conf`.
   #v(3pt)
   #kv((
     ([#k("Caps Lock")], [Tap = #k("Esc"), Hold = #k("Ctrl") (corner `Ctrl` still works)]),
@@ -44,29 +44,28 @@
   #v(3pt)
   - Combine with #k("Shift") or #k("Ctrl") to select or jump by word.
   - *Stuck keyboard:* #k("Bksp+Esc+Enter") stops `keyd`.
-  - *Apply edits:* #cmd("sudo install -m644 ~/dotfiles/keyd/default.conf /etc/keyd/default.conf && sudo systemctl restart keyd")
+  - *Apply edits:* #cmd("sudo install -m644 ~/dotfiles/system/keyd/default.conf /etc/keyd/default.conf && sudo systemctl restart keyd")
 ]
 
 #colbreak()
 
-#card(title: "Desktop Keys That Changed", tag: "i3", accent: accent)[
+#card(title: "Desktop Keys", tag: "niri", accent: accent)[
   #kv((
     ([#k("Super+B")], [Focus Thorium or open it (`Alt+B` new win, `Shift+B` profile)]),
     ([#k("Super+Tab")], [Previous workspace (`Shift+Tab` brings window)]),
     ([#k("Super+W")], [Window switcher (was `Super+Tab`)]),
     ([#k("Super+A S D F G")], [Workspaces 1–5 from the home row (`Caps` held: take window along)]),
-    ([#k("Super+T")], [Cycle layout: tabbed → split → stacked]),
+    ([#k("Super+T")], [Column as tabs, or split again]),
     ([#k("Super+Shift+F") / #k("O")], [Fullscreen / PDFs (`Super+PrtSc` capture menu)]),
     ([#k("Super+Alt+H J K L")], [Resize directly, no resize mode]),
-    ([#k("Super+[") / #k("]")], [Select parent container / back inside]),
-    ([#k("Super+Ctrl+H") / #k("L")], [Previous / next workspace (`+Shift` moves to monitor)]),
-    ([#k("Super+Shift+G")], [Jump to urgent window]),
-    ([#k("Super+;") / #k("Shift+;")], [Show scratchpad / park window (`Super+Space` = launcher)]),
+    ([#k("Super+[") / #k("]")], [Stack the window into the column on its left / right]),
+    ([#k("Super+Ctrl+H") / #k("L")], [Workspace up / down (`Super+Ctrl+K` overview)]),
+    ([#k("Super+Space")], [Launcher]),
     ([#k("Super+N")], [Notifications]),
-    ([#k("Super+Shift+T") then key], [Look: `t` worlds, `n` next, `a` art, `l` live, `s` scene, `w` showcase, `c` cat, `k` kaomoji]),
+    ([#k("Super+Shift+T") then key], [Look: `t` worlds, `n` next, `a` art, `w` showcase, `k` kaomoji]),
     ([#k("Super+P") then key], [Displays: `m` mirror, `e` extend, `o` monitor, `l` laptop, `p` menu]),
     ([#k("Super+Shift+Esc")], [Lock screen]),
-    ([#k("Super+R") / #k("Super+'")], [Hints in the browser (else keyboard pointer) / a letter on every window]),
+    ([#k("Super+R") / #k("Super+'")], [Hints in the browser / every window in a list]),
     ([#k("Super+Shift+P") / #k("Super+Ctrl+P")], [Colour picker / power profile]),
     ([#k("Super+Alt+F") / #k("Super+.")], [Focus 25 min / emoji, symbols, snippets]),
   ))
@@ -95,7 +94,7 @@
   + #cmd("cd part-of-name") jumps anywhere visited; #cmd("cd -") goes back.
   + One tmux session per project (#cmd("t")), Neovim in one pane, shell in another, #k("Alt+h/l") between them.
   + #k("Super+A S D F G") jump workspaces on the home row; #k("Super+B"), #k("Super+Z"), #k("Super+M") raise apps; #k("Super+Tab") flips workspaces; #k("Super+W") finds any window.
-  + Anything done twice a day without a key: add it to `keys.tsv` or `i3/config`.
+  + Anything done twice a day without a key: add it to `keys.tsv` or the niri config.
 ]
 
 ] // end Page 1 columns

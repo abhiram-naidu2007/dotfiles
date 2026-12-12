@@ -1,0 +1,120 @@
+#!/usr/bin/python3 -I
+"""glyph: one picker for emoji, symbols, kaomoji and your text snippets (Super+.).
+
+  glyph              pick in rofi; Enter types it where you were, Shift+Enter only copies it
+  glyph --list       print every row (kind, text, name) and exit
+
+Snippets: ~/.config/glyph/snippets.tsv, one "keyword<TAB>text" per line. In the text,
+{date} {time} {datetime} {weekday} {clipboard} are filled in when you pick it, \\n is a new line.
+What you pick most recently comes first. The emoji list comes from Python's own Unicode
+tables, so it needs no download and follows the system's Unicode version.
+"""
+import datetime
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+HOME = Path.home()
+DESK = str(HOME / ".local/bin/desk")   # clipboard and typing
+SNIPPETS = HOME / ".config/glyph/snippets.tsv"
+RECENT = HOME / ".local/state/glyph/recent"
+CACHE = HOME / ".cache/glyph" / f"unicode-{unicodedata.unidata_version}.tsv"
+
+EMOJI = [(0x1F300, 0x1F5FF), (0x1F600, 0x1F64F), (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF),
+         (0x1FA70, 0x1FAFF), (0x2600, 0x26FF), (0x2700, 0x27BF)]
+SYMBOLS = [(0x2190, 0x21FF, "arrow"), (0x2200, 0x22FF, "math"), (0x2300, 0x23FF, "technical"),
+           (0x0391, 0x03C9, "greek"), (0x20A0, 0x20C0, "currency"), (0x2070, 0x209C, "script"),
+           (0x2150, 0x218B, "number"), (0x2500, 0x257F, "box"), (0x2580, 0x259F, "block"),
+           (0x25A0, 0x25FF, "shape"), (0x2010, 0x205E, "punctuation"), (0x00A1, 0x00BF, "latin")]
+KAOMOJI = ["(=^･ω･^=)", "ヽ(=^ω^=)ノ", "(◕‿◕)", "(｡♥‿♥｡)", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "(╯°□°)╯︵ ┻━┻",
+           "┬─┬ノ( º _ ºノ)", "¯\\_(ツ)_/¯", "(•̀ᴗ•́)و", "(っ˘ω˘ς)", "(づ｡◕‿‿◕｡)づ", "( •_•)>⌐■-■",
+           "(⌐■_■)", "(≧◡≦)", "(´；ω；`)", "(¬‿¬)", "(ಠ_ಠ)", "ʕ•ᴥ•ʔ", "(ᵔᴥᵔ)", "( ˘▽˘)っ♨"]
+DEFAULT_SNIPPETS = "date\t{date}\ntime\t{time}\nnow\t{datetime}\nshrug\t¯\\_(ツ)_/¯\n"
+
+
+def unicode_rows():
+    if CACHE.exists():
+        return [tuple(line.split("\t", 2)) for line in CACHE.read_text().splitlines()]
+    rows = []
+    for lo, hi in EMOJI:
+        for cp in range(lo, hi + 1):
+            name = unicodedata.name(chr(cp), "")
+            if name and unicodedata.category(chr(cp)) == "So":
+                rows.append(("emoji", chr(cp), name.lower()))
+    for lo, hi, kind in SYMBOLS:
+        for cp in range(lo, hi + 1):
+            name = unicodedata.name(chr(cp), "")
+            if name and not unicodedata.category(chr(cp)).startswith(("C", "Z")):
+                rows.append((kind, chr(cp), name.lower()))
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text("\n".join("\t".join(r) for r in rows) + "\n")
+    return rows
+
+
+def snippet_rows():
+    if not SNIPPETS.exists():
+        SNIPPETS.parent.mkdir(parents=True, exist_ok=True)
+        SNIPPETS.write_text(DEFAULT_SNIPPETS)
+    rows = []
+    for line in SNIPPETS.read_text().splitlines():
+        if "\t" in line and not line.startswith("#"):
+            key, text = line.split("\t", 1)
+            rows.append(("snippet", text, key))
+    return rows
+
+
+def fill(text):
+    now = datetime.datetime.now()
+    clip = ""
+    if "{clipboard}" in text:
+        clip = subprocess.run([DESK, "paste"], capture_output=True, text=True).stdout
+    return (text.replace("{date}", now.strftime("%Y-%m-%d")).replace("{time}", now.strftime("%H:%M"))
+            .replace("{datetime}", now.strftime("%Y-%m-%d %H:%M")).replace("{weekday}", now.strftime("%A"))
+            .replace("{clipboard}", clip).replace("\\n", "\n"))
+
+
+def all_rows():
+    rows = snippet_rows() + [("kaomoji", k, "kaomoji face") for k in KAOMOJI] + unicode_rows()
+    recent = RECENT.read_text().splitlines() if RECENT.exists() else []
+    rank = {t: i for i, t in enumerate(recent)}
+    return sorted(rows, key=lambda r: rank.get(r[1], len(rank) + 1))   # stable: recent first
+
+
+def remember(text):
+    recent = RECENT.read_text().splitlines() if RECENT.exists() else []
+    recent = [text] + [t for t in recent if t != text][:59]
+    RECENT.parent.mkdir(parents=True, exist_ok=True)
+    RECENT.write_text("\n".join(recent) + "\n")
+
+
+def main():
+    rows = all_rows()
+    if "--list" in sys.argv:
+        for kind, text, name in rows:
+            print(f"{kind}\t{text}\t{name}")
+        return
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")  # noqa: E731
+    shown = "\n".join(f"{esc(text) if kind != 'snippet' else '✎'} {esc(name if kind != 'snippet' else name + '  →  ' + text[:40])} <span alpha='50%'>{kind}</span>"
+                      for kind, text, name in rows)
+    r = subprocess.run(["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i", "-p", "glyph",
+                        "-mesg", "Enter types it here · Shift+Enter copies only · snippets: ~/.config/glyph/snippets.tsv",
+                        "-kb-custom-1", "Shift+Return", "-kb-accept-alt", "",
+                        "-theme-str", 'window {width: 46em;} listview {lines: 12;} element-icon {enabled: false;} '
+                                      'element-text {font: "Inter, Noto Color Emoji 12";}'],
+                       input=shown, capture_output=True, text=True)
+    if r.returncode not in (0, 10) or not r.stdout.strip():
+        return
+    kind, text, _ = rows[int(r.stdout.strip())]
+    remember(text)
+    out = fill(text) if kind == "snippet" else text
+    subprocess.run([DESK, "copy"], input=out, text=True)
+    if r.returncode == 0:
+        # rofi has gone; give the window under it a moment to take the keyboard back
+        subprocess.run([DESK, "type", out])
+    else:
+        subprocess.run(["notify-send", "-a", "glyph", "-t", "1500", "-h", "string:sound-name:outcome-success", out[:60], "copied"])
+
+
+if __name__ == "__main__":
+    main()

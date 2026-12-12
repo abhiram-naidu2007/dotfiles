@@ -1,0 +1,16 @@
+# niri's own unit (resources/niri.service, v26.04) with one change: it does not pull in
+# xdg-desktop-autostart.target. That target starts every /etc/xdg/autostart entry, and here
+# those are X11 programs (xiccd, nvidia-settings, update-notifier, applets) this desktop does
+# not want. In this session only what config.kdl spawns runs.
+# This file shadows /etc/systemd/user/niri.service (user units win); niri-session starts it.
+[Unit]
+Description=A scrollable-tiling Wayland compositor
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+
+[Service]
+Slice=session.slice
+Type=notify
+ExecStart=/usr/local/bin/niri --session
