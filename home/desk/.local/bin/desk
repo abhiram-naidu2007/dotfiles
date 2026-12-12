@@ -89,7 +89,8 @@ case "${1:-}" in
     else niri msg action focus-workspace "$(niri_ws last)"; fi ;;
   ""|-h|--help|help) usage ;;
   *)
-    [ -x "$LIB/$1.sh" ] || usage
+    # a plain name only: never a path out of the folder
+    [[ $1 =~ ^[a-z][a-z0-9-]*$ ]] && [ -x "$LIB/$1.sh" ] || usage
     name=$1; shift
     exec "$LIB/$name.sh" "$@" ;;
 esac
