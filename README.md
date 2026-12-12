@@ -4,101 +4,86 @@
 
 # dotfiles
 
-**My laptop. It's faster than yours and it knows it.**
+The setup on my laptop: Ubuntu 26.04 with the niri window manager, plus the programs I wrote around it.
 
 </div>
 
-This is everything I run on my laptop: Ubuntu 26.04, niri on Wayland, and an unreasonable number of things I wrote myself because the existing ones were slow, ugly, or both.
+I wanted my desktop to feel as smooth as a Mac without giving up the speed of a bare Linux setup. Most of what's here started as a small fix for something that annoyed me, and grew from there. It's built for my machine and my habits, so I wouldn't install all of it blind. Take whatever is useful.
 
-Linux out of the box gives you a choice: fast and ugly, or pretty and slow. I refused to pick. This repo is what happens when you're stubborn about that for long enough.
+## What's in it
 
-Don't install all of it blindly. It's set up for *me*. Steal the parts you like. That's what they're for.
+niri arranges windows in columns that scroll sideways, with workspaces stacked above and below. A single window fills the screen, and opening a second one splits it in half. I haven't resized a window by hand in months.
 
-## What's in here
+loka is the bar at the top, written in Rust. The same program also runs the notification popups, the control centre, the tray, the clipboard history and a small "dynamic island" in the middle that shows the time, music and recordings. It uses about 30 MB of memory and close to no CPU when nothing is happening.
 
-**niri** puts windows in columns that scroll sideways, like an endless strip of paper. Workspaces stack up and down. One window fills the screen, two split it. You never drag a window corner again, and you won't miss it.
+Settings (Super+I) covers Wi-Fi, Bluetooth, sound, displays, keyboard and trackpad. It checks every change with `niri validate` before applying it, so a mistake can't break the session.
 
-**loka** is the shell, written in Rust: the bar, a dynamic island (yes, like the iPhone), the control centre, notifications, the tray and the clipboard history. One program, about 30 MB of RAM, and it sits under 1% CPU doing nothing, which is exactly what it should do.
+evry finds files by name as you type. It searches my whole disk, about 865,000 files, in roughly 10 ms per query, and it doesn't keep anything running in the background.
 
-**Settings** (Super+I) is an actual settings app with Wi-Fi, Bluetooth, sound, displays, keyboard, trackpad and friends. Every change is checked before it's applied, so a typo can't take the desktop down with it.
+[lekha](https://github.com/abhiram-naidu2007/lekha) is my notes app for typing and handwriting. It lives in its own repository; the installer builds it.
 
-**evry** finds any file on the disk as you type. About 865,000 files, about 10 ms per search, and no background indexer chewing on your battery.
+The look comes in four "worlds" that recolour every program at once. Signal is graphite with one red accent and is the default. Velvet is indigo, gold and rose with Telugu lettering. Prism takes its colours from your wallpaper. Noir is black and white. There's also a cream "paper" mode for reading at night.
 
-**[lekha](https://github.com/abhiram-naidu2007/lekha)** is my notes app: typing, handwriting, writing on PDFs, and turning handwriting into text in a few milliseconds. It has its own repo; the installer builds it.
+There's a small set of sounds too, all in one musical key, where each sound means one thing: a rising sound for yes or on, a falling one for no or off. Do Not Disturb silences notifications but still lets you hear your own actions.
 
-**Worlds** are four complete looks that repaint every program at once:
-
-| | |
-|---|---|
-| **Signal** | graphite and one red accent. Quiet, exact, the default |
-| **Velvet** | deep indigo, gold and rose, with Telugu letterforms |
-| **Prism** | steals its colours from whatever wallpaper you drop in |
-| **Noir** | black, white, sharp corners and one seal-red accent |
-
-Plus a cream **paper** mood for reading at night without burning your eyes.
-
-**Sounds** are a tiny set, all in one musical key, and every sound means exactly one thing. Rising means yes, falling means no. Things happening *to* you call out, things *you* did answer back. Do Not Disturb mutes the first kind and never the second, because you should still hear yourself click.
-
-Neovim, ghostty, bash, tmux, rofi and zathura all match, obviously.
-
-## House rules
-
-- **Nothing freezes.** When memory runs out, the biggest job gets killed, not the desktop.
-- **"Fast" is a number.** Shell memory, search time, boot time and whether the NVIDIA card stayed asleep all get measured (`deskbench`). Vibes don't count.
-- **Nothing unpinned.** Every download is checked against a hash, a commit or a version. Mismatch, and the install stops.
-- **Tests never touch the real desktop.** They run in hidden displays with their own everything. I've broken enough things live, thanks.
-- **Secrets stay secret.** Wi-Fi passwords never go through a command line, the clipboard history ignores password managers, and every commit gets scanned for keys before it's allowed to exist.
+Neovim, ghostty, bash, tmux, rofi and zathura are set up to match.
 
 ## Install
 
 ```sh
 git clone https://github.com/abhiram-naidu2007/dotfiles ~/dotfiles && cd ~/dotfiles
-./install.sh --dry-run all   # look before you leap
+./install.sh --dry-run all   # shows what would happen without changing anything
 ./install.sh all
 ```
 
-Log out and pick **Niri** at the login screen. Run the installer again whenever you like; it doesn't mind. Anything of yours that's in the way is backed up to `~/.local/state/dotfiles/backup/` first. The top of `install.sh` lists every step if you only want one, like `./install.sh theme`.
+Then log out and choose Niri on the login screen. The installer is safe to run again. If one of your own files is in the way, it gets moved to `~/.local/state/dotfiles/backup/` first. Downloads are pinned to a hash, commit or version, and the install stops if one doesn't match. The comment at the top of `install.sh` lists the individual steps, such as `./install.sh theme`.
 
-## Keys worth knowing
+## Keys
 
-Super is the Windows key (it has better things to do now). **Super+/** shows them all.
+Super is the Windows key, and Super+/ shows every shortcut.
 
-| Key | Does |
+| Key | What it does |
 |---|---|
-| Super+Space | Launcher: apps, files, web, calculator and windows (Ctrl+Tab to switch) |
-| Super+O | Find any file |
-| Super+A S D F G | Workspaces 1 to 5, right under your fingers |
-| Super+X · N · I | Control centre · notifications · Settings |
-| Super+C · Super+. | Clipboard history · emoji and symbols |
-| Super+Shift+N · Super+Alt+N | Notes · a quick note from anywhere |
-| PrtSc · Super+Shift+S | Screenshot everything · just an area |
+| Super+Space | Launcher for apps, files, the web, a calculator and open windows |
+| Super+O | Find a file |
+| Super+A, S, D, F, G | Workspaces 1 to 5 |
+| Super+X, N, I | Control centre, notifications, Settings |
+| Super+C, Super+. | Clipboard history, emoji and symbols |
+| Super+Shift+N, Super+Alt+N | Notes, or a quick note from anywhere |
+| PrtSc, Super+Shift+S | Screenshot of the screen, or of an area |
 | Super+Esc | Power menu |
 
-Caps Lock is Esc when you tap it and Ctrl when you hold it, as nature intended. Holding Right Alt turns `h j k l` into arrow keys everywhere. On the trackpad, three fingers move between windows and workspaces, four open the overview, and swipes follow your fingers like on a Mac.
+Caps Lock works as Esc when tapped and Ctrl when held. Holding Right Alt turns `h j k l` into arrow keys in every program. On the trackpad, three fingers move between windows and workspaces and four fingers open the overview.
 
 ## Changing the look
 
 ```sh
-rice world velvet          # signal, velvet, prism or noir
-rice mode paper            # paper to read, night for normal
-rice wall ~/Pictures/x.png # Prism recolours everything to match
+rice world velvet            # signal, velvet, prism or noir
+rice mode paper              # paper for reading, night for normal
+rice wall ~/Pictures/x.png   # set a wallpaper; Prism recolours to match it
 ```
 
-Every open window changes at once. The colours come from `src/theme/templates/`. Edit those, never the generated files, or `rice` will overwrite your work and feel nothing.
+Open windows update straight away. The colours are generated from `src/theme/templates/`, so change those rather than the generated files, which get overwritten.
 
-## When something feels off
+## When something breaks
 
 ```sh
-dots doctor   # what's broken, what crashed, which builds are older than their source
-make check    # every linter plus the secret scan (also runs before each commit)
-make e2e      # real key presses in a hidden Neovim and a hidden niri
+dots doctor   # failing checks, crashed services, builds older than their source
+make check    # linters and a secret scan; this also runs before every commit
+make e2e      # presses real keys in a hidden Neovim and a hidden niri
 ```
 
-## Where things live
+The tests run on their own hidden displays, so they never touch the desktop you're using.
+
+## A few rules I stick to
+
+If memory runs out, the biggest program gets stopped instead of the whole desktop freezing. Wi-Fi passwords are never passed on a command line, and the clipboard history skips anything copied from a password manager. Files I don't trust are opened inside `jail`, which only lets a program see the files you name and gives it no network. And "fast" has to be a measured number: `deskbench` reports memory, CPU wake-ups and whether the NVIDIA card stayed asleep.
+
+## Layout
 
 ```
-home/     config, linked into ~
-src/      programs I wrote: loka, evry, theme, mathwall, ...
+home/     config files, linked into ~
+src/      the programs: loka, evry, theme, mathwall and others
 system/   the few files that go under /etc
 assets/   wallpapers, one folder per world
 docs/     printable cheat sheets for the keyboard, Neovim, git and bash
@@ -107,4 +92,4 @@ tests/    the hidden Neovim and niri tests
 
 ## Thanks
 
-Some scripts in `src/loka/scripts/` started life in Panacea (MIT, see `src/loka/LICENSE-panacea`). The trackpad feel follows niri's gestures and Apple's *Designing Fluid Interfaces* talk.
+Some scripts in `src/loka/scripts/` started in Panacea (MIT licence, see `src/loka/LICENSE-panacea`). The trackpad swipes follow niri's gestures and Apple's talk *Designing Fluid Interfaces*.
