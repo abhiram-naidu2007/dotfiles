@@ -1111,7 +1111,8 @@ impl App {
                     let has_default = n.actions.iter().any(|(k, _)| k == "default");
                     self.isl.show(island::Toast {
                         glyph: if n.critical { "\u{f0026}".into() } else { "\u{f009a}".into() },
-                        label: String::new(),
+                        // the app's name above the title, as on a Mac
+                        label: if n.app.is_empty() || n.app.eq_ignore_ascii_case(&n.summary) { String::new() } else { n.app.clone() },
                         title: n.summary.clone(),
                         body: n.body.clone(),
                         ring: None,

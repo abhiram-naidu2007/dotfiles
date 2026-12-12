@@ -8,14 +8,14 @@ accel() {
     local f="${XDG_RUNTIME_DIR:-$HOME/.cache/run}/osd-repeat-$1" now last n
     [ -d "${f%/*}" ] || (umask 077; mkdir -p "${f%/*}")
     now=$(date +%s%3N)
-    read -r last n < "$f" 2>/dev/null || { last=0; n=0; }
+    { read -r last n < "$f"; } 2>/dev/null || { last=0; n=0; }
     if [ $((now - last)) -lt 280 ]; then n=$((n + 1)); else n=0; fi
     echo "$now $n" > "$f"
     if [ "$n" -ge 10 ]; then STEP=20; elif [ "$n" -ge 4 ]; then STEP=10; fi
 }
 notify() { # tag icon title value text
     [ "$1" = bri ] && "$HOME/.local/bin/loka" msg brightness "$4" >/dev/null 2>&1
-    # without loka (the niri session, for now): a notification with a bar, replacing the last one
+    # without loka (it could not start): a notification with a bar, replacing the last one
     if ! pgrep -xu "$EUID" loka >/dev/null; then
         local idf="${XDG_RUNTIME_DIR:-$HOME/.cache/run}/osd-id" id
         id=$(cat "$idf" 2>/dev/null)

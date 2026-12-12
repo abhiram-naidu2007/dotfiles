@@ -4,7 +4,9 @@ font-family = JetBrainsMono Nerd Font
 font-feature = -calt
 # the auto-hinter for every font, so FreeType stem darkening (environment.d) reaches it
 freetype-load-flags = hinting,force-autohint,light
-font-size = 12
+# 11 pt is 14.7 px on Linux (Ghostty counts 96 dpi here, 72 on a Mac): on this 144 ppi panel that is
+# the physical size of Ghostty's default 13 pt on a Mac
+font-size = 11
 adjust-cell-height = 8%
 window-padding-x = 6
 window-padding-y = 4

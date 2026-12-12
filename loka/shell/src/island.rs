@@ -21,6 +21,40 @@ const PILL_H: f32 = 28.0;            // the bar's height: the clock sits in the 
 const FLARE: f32 = 12.0;
 const PAD: f32 = 18.0;
 const HOT_W: f32 = 160.0;
+/// Where a toast's text starts (after the round glyph) and the height of one line of it.
+const TOAST_TEXT_X: f32 = 54.0;
+const TOAST_ROW: f32 = 19.0;
+use crate::bar::PT;
+
+/// Room kept on the right of a toast for its button or ring.
+fn toast_right(to: &Toast) -> f32 {
+    if to.action.is_some() { 96.0 } else if to.ring.is_some() { 44.0 } else { 0.0 }
+}
+
+/// `text` broken at spaces into at most `max` lines of `width`; the last line keeps the rest
+/// (draw_elided ends it with an ellipsis if it is still too long).
+fn wrap(fonts: &mut Fonts, text: &str, st: &crate::text::TextStyle, width: f32, max: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    for (i, wd) in words.iter().enumerate() {
+        let next = if cur.is_empty() { (*wd).to_owned() } else { format!("{cur} {wd}") };
+        if cur.is_empty() || fonts.measure(&next, st) <= width {
+            cur = next;
+        } else {
+            lines.push(std::mem::take(&mut cur));
+            if lines.len() == max - 1 {
+                cur = words[i..].join(" ");
+                break;
+            }
+            cur = (*wd).to_owned();
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
 
 #[derive(Clone, Debug)]
 pub struct Toast {
@@ -309,9 +343,15 @@ impl Island {
             return (300.0, PILL_H);
         }
         if let Some(to) = &self.toast {
-            let n = to.title.chars().count().max(to.body.chars().count()).max(to.label.chars().count()).min(56) as f32;
-            let extra = if to.action.is_some() { 96.0 } else if to.ring.is_some() { 48.0 } else { 0.0 };
-            return ((n * 7.6 + 96.0 + extra).clamp(240.0, 500.0), 56.0);
+            // sized from the text before it is shaped: an average advance per character
+            let adv = if self.theme.world.text.contains("Mono") { 8.8 } else { 7.4 };
+            let body_n = to.body.chars().count() as f32;
+            let n = to.title.chars().count().max(to.label.chars().count()) as f32;
+            let extra = toast_right(to);
+            let w = (n.max(body_n.min(60.0)) * adv + TOAST_TEXT_X + 14.0 + extra).clamp(260.0, 520.0);
+            let lines = if to.body.is_empty() { 0.0 } else { (body_n * adv / (w - TOAST_TEXT_X - 14.0 - extra)).ceil().clamp(1.0, 2.0) };
+            let rows = lines + 1.0 + if to.label.is_empty() { 0.0 } else { 1.0 };
+            return (w, (rows * TOAST_ROW + 22.0).max(56.0));
         }
         (dot::width(&self.clock, 14.0) + 36.0 + if self.playing() { DOT_W } else { 0.0 }, PILL_H)
     }
@@ -641,7 +681,7 @@ impl Island {
                 canvas::fill_round(pm, tx, cy - 3.0, (tw * v.clamp(0.0, 1.0)).max(6.0), 6.0, 3.0, if muted { p.muted } else { p.fg }, Transform::identity());
             }
             let t = if muted { "MUTE".to_owned() } else { format!("{}%", (v * 100.0).round() as i32) };
-            let ts = crate::text::TextStyle::new("OpenMono", 12.0, 500).tnum(true);
+            let ts = crate::text::TextStyle::new("OpenMono", 12.0 * PT, 500).tnum(true);
             let tw2 = fonts.measure(&t, &ts);
             fonts.draw(pm, &t, &ts, x + w - 16.0 - tw2, cy, p.muted, None);
             return;
@@ -653,8 +693,11 @@ impl Island {
             let mut p = p;
             p.fg = p.fg.alpha(a);
             p.muted = p.muted.alpha(a);
-            let ts = crate::text::TextStyle::new("OpenMono", 13.0, 700);
-            let bs = crate::text::TextStyle::new("OpenMono", 11.5, 400);
+            // a Mac banner's type: 13 pt semibold title, 13 pt body, 11 pt app name above
+            let face = self.theme.world.text;
+            let ts = crate::text::TextStyle::new(face, 13.0 * PT, 600);
+            let bs = crate::text::TextStyle::new(face, 13.0 * PT, 400);
+            let ls = crate::text::TextStyle::new(face, 11.0 * PT, 500);
             let st = crate::text::TextStyle::new(crate::ui::ICON, 16.0, 400);
             canvas::fill_round(pm, x + 12.0, cy - 16.0, 32.0, 32.0, 16.0, p.fg.alpha(0.10), Transform::identity());
             let gw = fonts.measure(&to.glyph, &st);
@@ -667,14 +710,20 @@ impl Island {
                 canvas::fill_round(pm, x + 38.0 - nw / 2.0, cy + 6.0, nw, 13.0, 6.5, p.fg, Transform::identity());
                 fonts.draw(pm, &s, &ns, x + 38.0 - nw / 2.0 + 4.0, cy + 12.5, p.bg, None);
             }
-            let right_w = if to.action.is_some() { 96.0 } else if to.ring.is_some() { 44.0 } else { 0.0 };
-            let tw = w - 66.0 - right_w - 14.0;
+            let tw = w - TOAST_TEXT_X - 14.0 - toast_right(to);
+            let body = wrap(fonts, &to.body.replace('\n', " "), &bs, tw, 2);
+            let mut rows: Vec<(&str, &crate::text::TextStyle, canvas::Rgba)> = Vec::new();
             if !to.label.is_empty() {
-                fonts.draw_elided(pm, &to.label, &bs, x + 54.0, cy - 9.0, p.muted, tw);
-                fonts.draw_elided(pm, &to.title, &ts, x + 54.0, cy + 8.0, p.fg, tw);
-            } else {
-                fonts.draw_elided(pm, &to.title, &ts, x + 54.0, cy - 8.0, p.fg, tw);
-                fonts.draw_elided(pm, &to.body.replace('\n', " "), &bs, x + 54.0, cy + 9.0, p.muted, tw);
+                rows.push((&to.label, &ls, p.muted));
+            }
+            rows.push((&to.title, &ts, p.fg));
+            for l in &body {
+                rows.push((l, &bs, p.fg.alpha(0.82)));
+            }
+            let mut ry = cy - rows.len() as f32 * TOAST_ROW / 2.0 + TOAST_ROW / 2.0;
+            for (text, style, col) in rows {
+                fonts.draw_elided(pm, text, style, x + TOAST_TEXT_X, ry, col, tw);
+                ry += TOAST_ROW;
             }
             if let Some((_, label)) = &to.action {
                 let bx = x + w - 16.0 - 86.0;
@@ -691,7 +740,7 @@ impl Island {
             let a = ((w - 300.0) / 120.0).clamp(0.0, 1.0);
             let big = 24.0;
             dot::draw_ratio(pm, &self.clock, big, 0.1, (x + 24.0).round(), (cy - 18.0).round(), p.fg.alpha(a));
-            let ds = crate::text::TextStyle::new("OpenMono", 12.0, 400);
+            let ds = crate::text::TextStyle::new("OpenMono", 12.0 * PT, 400);
             fonts.draw(pm, &self.date, &ds, x + 24.0, cy + 17.0, p.muted.alpha(a), None);
             if let Some(md) = &self.media {
                 let mut right = x + w - 20.0;
@@ -702,8 +751,8 @@ impl Island {
                     right = ax - 12.0;
                 }
                 let cw = 200.0f32.min(right - x - 150.0).max(40.0);
-                let ts = crate::text::TextStyle::new("OpenMono", 12.5, 600);
-                let as_ = crate::text::TextStyle::new("OpenMono", 11.0, 400);
+                let ts = crate::text::TextStyle::new("OpenMono", 12.5 * PT, 600);
+                let as_ = crate::text::TextStyle::new("OpenMono", 11.0 * PT, 400);
                 let tw = fonts.measure(&md.title, &ts).min(cw);
                 fonts.draw_elided(pm, &md.title, &ts, right - tw, cy - 13.0, p.fg.alpha(a), cw);
                 let (sub, c) = if md.line.is_empty() { (&md.artist, p.muted) } else { (&md.line, p.fg.alpha(0.78)) };
@@ -888,8 +937,11 @@ impl Island {
         self.content_h = keep.1;
         self.hits = keep.2;
         self.content_dirty = true;
-        let st = crate::text::TextStyle::new("OpenMono", 13.0, 700);
-        let _ = fonts.measure("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", &st);
+        // the toast faces, so the first notification draws without a stall
+        for w in [600, 400] {
+            let st = crate::text::TextStyle::new(self.theme.world.text, 13.0 * PT, w);
+            let _ = fonts.measure("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", &st);
+        }
     }
 
     fn focusable(&self) -> Vec<&Hit> {

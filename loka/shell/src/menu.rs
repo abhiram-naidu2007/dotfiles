@@ -5,7 +5,7 @@ use crate::text::{Fonts, TextStyle};
 use crate::theme::Island;
 use crate::tray::MenuItem;
 
-pub const W: f32 = 270.0;
+pub const W: f32 = 300.0;
 const ROW: f32 = 34.0;
 const SEP: f32 = 11.0;
 const PAD: f32 = 7.0;
@@ -46,8 +46,8 @@ impl Menu {
         canvas::fill_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, 14.0, th.bg, Transform::identity());
         canvas::stroke_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, 14.0, 1.0, th.fg.alpha(0.14), Transform::identity());
         self.hits.clear();
-        let st = TextStyle::new("OpenMono", 12.5, 500);
-        let gs = TextStyle::new("OpenMono", 13.0, 400);
+        let st = TextStyle::new("OpenMono", 13.0 * crate::bar::PT, 500);
+        let gs = TextStyle::new("OpenMono", 13.0 * crate::bar::PT, 400);
         let mut y = PAD;
         if self.stack.len() > 1 {
             let hot = self.hover == Some(usize::MAX);

@@ -98,7 +98,8 @@ impl World {
             text_weight: if g { 500 } else if p || n { 700 } else { 600 },
             tracking: if g { 1.4 } else if p { 0.4 } else if n { 1.0 } else { 0.0 },
             // one height for every world, so the bar (and the space i3 and niri keep for it) never changes
-            pill_h: 22.0,
+            // the 22 pt working height of a Mac's menu bar items (24 px here, see bar.rs PT)
+            pill_h: 24.0,
             radius: if g { 3.0 } else if p { 2.0 } else if n { 0.0 } else { 11.0 },
             border: if p { 0.0 } else if n { 2.0 } else { 1.0 },
             skew: if p { -0.28 } else { 0.0 },

@@ -107,8 +107,9 @@ pub fn key_of(a: &Act) -> u64 {
 }
 
 impl<'a> Ui<'a> {
+    /// Panel text, sized in Mac points (see bar.rs PT): 13 pt titles are 14.7 px here.
     pub fn txt(&self, size: f32, weight: u16) -> TextStyle {
-        TextStyle::new(self.font, size, weight)
+        TextStyle::new(self.font, size * crate::bar::PT, weight)
     }
 
     pub fn icon_style(size: f32) -> TextStyle {

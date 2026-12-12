@@ -10,8 +10,13 @@ use crate::theme::{Theme, WsStyle};
 
 const ISLAND_HALF: f32 = 110.0;
 // A solid strip 28 px tall (3 + 22 + 3), edge to edge: no wallpaper showing between pills.
-const TOP: f32 = 3.0;
-const BOTTOM: f32 = 3.0;
+const TOP: f32 = 2.0;
+const BOTTOM: f32 = 2.0;
+/// Bar sizes are written in Mac points; this panel has 144 pixels per inch where a Mac's
+/// default "looks like" resolution has 127 points per inch, so a point is 144 / 127 pixels
+/// here. Text and icons then come out the physical size they are in a Mac's menu bar
+/// (13 pt text: 14.7 px), in a bar of the same height (24 pt: 27 px, 28 here).
+pub const PT: f32 = 144.0 / 127.0;
 const EDGE: f32 = 4.0;
 const GAP: f32 = 4.0;
 const ICON_FONT: &str = "JetBrainsMono Nerd Font";
@@ -126,7 +131,7 @@ enum Part {
 impl Part {
     fn width(&self, fonts: &mut Fonts) -> f32 {
         match self {
-            Part::Glyph(g, size, _) => fonts.measure(g, &TextStyle::new(ICON_FONT, *size, 400)),
+            Part::Glyph(g, size, _) => fonts.measure(g, &TextStyle::new(ICON_FONT, *size * PT, 400)),
             Part::Text(t, st, _, min_w) => fonts.measure(t, st).max(*min_w),
             Part::Blocks(..) => 10.0 * 4.0 + 9.0 * 2.0,
             Part::Meter(..) => 62.0,
@@ -139,7 +144,7 @@ impl Part {
         let id = tiny_skia::Transform::identity();
         match self {
             Part::Glyph(g, size, c) => {
-                fonts.draw(pm, g, &TextStyle::new(ICON_FONT, *size, 400), x, cy, *c, None);
+                fonts.draw(pm, g, &TextStyle::new(ICON_FONT, *size * PT, 400), x, cy, *c, None);
             }
             Part::Text(t, st, c, min_w) => {
                 let w = fonts.measure(t, st);
@@ -537,7 +542,7 @@ impl Bar {
 
     fn txt(&self, size: f32, weight: u16) -> TextStyle {
         let w = &self.theme.world;
-        TextStyle::new(w.text, size, weight)
+        TextStyle::new(w.text, size * PT, weight)
             .italic(w.id == crate::theme::WorldId::Prism && weight >= 700)
             .tracking(w.tracking)
     }
@@ -587,7 +592,7 @@ impl Bar {
 
         let g1 = "\u{f041d}";
         let g2 = "\u{f059f}";
-        let gs = TextStyle::new(ICON_FONT, 16.0, 400);
+        let gs = TextStyle::new(ICON_FONT, 16.0 * PT, 400);
         let (w1, w2) = (fonts.measure(g1, &gs), fonts.measure(g2, &gs));
         let lw = 10.0 * 2.0 + w1 + 12.0 + w2 + self.pad_extra();
         self.pill(pm, x, lw, self.col.on, 0.0, false);
@@ -641,11 +646,12 @@ impl Bar {
 
         let shown = self.shown_title();
         if !shown.is_empty() && self.width / 2.0 - ISLAND_HALF - GAP - x > 120.0 {
-            let gst = TextStyle::new(ICON_FONT, 14.0, 400);
+            let gst = TextStyle::new(ICON_FONT, 14.0 * PT, 400);
             let glyph = "\u{f05af}";
-            let icon = if self.class.is_empty() { None } else { icons.for_class(&self.class, 16) };
-            let gw = if icon.is_some() { 16.0 } else { fonts.measure(glyph, &gst) };
-            let tst = TextStyle::new(self.theme.world.text, 13.0, 500).tracking(self.theme.world.tracking);
+            let isz = (16.0 * PT).round() as u32;
+            let icon = if self.class.is_empty() { None } else { icons.for_class(&self.class, isz) };
+            let gw = if icon.is_some() { isz as f32 } else { fonts.measure(glyph, &gst) };
+            let tst = TextStyle::new(self.theme.world.text, 13.0 * PT, 500).tracking(self.theme.world.tracking);
             let cap = (self.width / 2.0 - ISLAND_HALF - GAP - x - 34.0 - gw).min(360.0);
             let tw = fonts.measure(&shown, &tst).min(cap.max(0.0));
             let bw = 13.0 + gw + 8.0 + tw + 13.0;
@@ -653,7 +659,7 @@ impl Bar {
             let tr = canvas::skew_about(wd.skew, TOP + h / 2.0);
             canvas::fill_round(pm, x, TOP, bw, h, wd.radius.min(h / 2.0), self.col.bg.alpha(0.78), tr);
             if let Some(ic) = icon {
-                pm.draw_pixmap((x + 13.0) as i32, (cy - 8.0) as i32, ic.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+                pm.draw_pixmap((x + 13.0) as i32, (cy - isz as f32 / 2.0).round() as i32, ic.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
             } else {
                 fonts.draw(pm, glyph, &gst, x + 13.0, cy, self.col.on2, None);
             }

@@ -3,6 +3,8 @@ Description=loka desktop shell (bar, island, notifications, tray)
 After=dbus.socket
 StartLimitIntervalSec=60
 StartLimitBurst=10
+# a loka that cannot start still leaves notifications working (niri; mako skips itself under X11)
+OnFailure=mako.service
 
 [Service]
 Type=simple
