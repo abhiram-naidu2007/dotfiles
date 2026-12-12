@@ -25,6 +25,12 @@ pub fn draw(page: &str, ui: &mut Ui, m: &Model, now: Instant) {
     }
 }
 
+/// Open the Settings window on a pane (loka/bin/loka-settings).
+fn settings_app(pane: &str) -> Act {
+    let home = std::env::var("HOME").unwrap_or_default();
+    Act::Exec(vec![format!("{home}/.local/bin/loka-settings"), pane.to_owned()])
+}
+
 fn wifi_glyph(enabled: bool, ssid: &str, strength: i32) -> &'static str {
     if !enabled {
         "\u{f092e}"
@@ -270,12 +276,18 @@ fn internet_note(wf: &crate::services::Wifi) -> Option<&'static str> {
 }
 
 /// Ethernet as one line: where the internet comes from, or why it does not.
-fn eth_line(e: &crate::services::Eth) -> (String, bool) {
+fn eth_line(e: &crate::services::Eth, probe: &Option<(bool, String)>) -> (String, bool) {
     if !e.carrier {
         return ("No cable".into(), false);
     }
     if e.sharing {
         return (format!("Sharing out ({}) · no internet from the cable", e.conn), false);
+    }
+    match probe {
+        Some((false, url)) if e.active && !url.is_empty() => return ("Sign-in needed · click to open the login page".into(), false),
+        Some((false, _)) if e.active => return (format!("No internet through the cable · {}", e.ip), false),
+        Some((true, _)) if e.active && !e.default => return (format!("Connected · {} · Wi-Fi is used first", e.ip), true),
+        _ => {}
     }
     if e.default {
         return (format!("Connected · {}", e.ip), true);
@@ -346,8 +358,12 @@ fn wifi(ui: &mut Ui, m: &Model) {
         ui.y = cy + ch + 8.0;
     }
     if let Some(e) = m.wifi.as_ref().and_then(|wf| wf.eth.as_ref()) {
-        let (sub, on) = eth_line(e);
-        ui.row("\u{f0200}", "Ethernet", &sub, if on { "\u{f012c}" } else { "" }, on, Act::Exec(vec!["nm-connection-editor".into()]));
+        let (sub, on) = eth_line(e, &m.net_x.eth_probe);
+        let act = match &m.net_x.eth_probe {
+            Some((false, url)) if !url.is_empty() => Act::Exec(vec!["xdg-open".into(), url.clone()]),
+            _ => settings_app("network"),
+        };
+        ui.row("\u{f0200}", "Ethernet", &sub, if on { "\u{f012c}" } else { "" }, on, act);
     }
     if let Some((on, ip)) = &m.net_x.vpn {
         let sub = if *on { format!("Connected · {ip}") } else { "Off".into() };
@@ -358,7 +374,7 @@ fn wifi(ui: &mut Ui, m: &Model) {
     let bw = (w - 20.0) / 3.0;
     ui.button(x, y, bw, 34.0, "\u{f001d}", "Airplane", !enabled && m.bt.as_ref().map(|b| !b.powered).unwrap_or(true), Act::Cmd("airplane".into()));
     ui.button(x + bw + 10.0, y, bw, 34.0, "\u{f0415}", "Hidden…", false, Act::Exec(vec!["nm-connection-editor".into(), "--create".into(), "--type=802-11-wireless".into()]));
-    ui.button(x + 2.0 * (bw + 10.0), y, bw, 34.0, "\u{f0493}", "Settings…", false, Act::Exec(vec!["nm-connection-editor".into()]));
+    ui.button(x + 2.0 * (bw + 10.0), y, bw, 34.0, "\u{f0493}", "Settings…", false, settings_app("wifi"));
     ui.y = y + 44.0;
     if let Some(ssid) = &m.pw_for {
         let y = ui.y;
@@ -434,12 +450,12 @@ fn bt(ui: &mut Ui, m: &Model) {
     let bw = (w - 20.0) / 3.0;
     ui.button(x, y, bw, 34.0, "\u{f0552}", "Send files…", false, Act::Exec(vec!["blueman-sendto".into()]));
     ui.button(x + bw + 10.0, y, bw, 34.0, "\u{f00af}", "Adapter…", false, Act::Exec(vec!["blueman-adapters".into()]));
-    ui.button(x + 2.0 * (bw + 10.0), y, bw, 34.0, "\u{f0493}", "Settings…", false, Act::Exec(vec!["blueman-manager".into()]));
+    ui.button(x + 2.0 * (bw + 10.0), y, bw, 34.0, "\u{f0493}", "Settings…", false, settings_app("bluetooth"));
     ui.y = y + 44.0;
 }
 
 fn audio(ui: &mut Ui, m: &Model) {
-    ui.header("Sound", Some(("\u{f0493}", Act::Exec(vec!["pavucontrol".into()]))));
+    ui.header("Sound", Some(("\u{f0493}", settings_app("sound"))));
     ui.label("Output");
     let v = m.vol.unwrap_or(crate::services::Volume { level: 0.0, muted: false });
     ui.slider(vol_glyph(v.level, v.muted), Act::MuteOut, v.level, 1.0, Slider::Volume, &if v.muted { "Muted".into() } else { format!("{}%", (v.level * 100.0).round() as i32) });
@@ -800,11 +816,10 @@ fn record(ui: &mut Ui, m: &Model) {
 }
 
 fn settings(ui: &mut Ui, m: &Model) {
-    ui.header("Settings", None);
+    ui.header("Settings", Some(("\u{f0493}", settings_app("appearance"))));
     let (x, w) = (ui.x, ui.w);
     ui.label("World");
     let y = ui.y;
-    let bw = (w - 40.0) / 5.0;
     let bw4 = (w - 30.0) / 4.0;
     let worlds = [("signal", "Signal"), ("velvet", "Velvet"), ("prism", "Prism"), ("noir", "Noir")];
     for (i, (id, name)) in worlds.into_iter().enumerate() {
@@ -819,26 +834,15 @@ fn settings(ui: &mut Ui, m: &Model) {
     ui.button(x + bw2 + 10.0, y, bw2, 36.0, "\u{f040a}", "Live on/off", false, Act::Exec(vec!["rice".into(), "live".into(), "toggle".into()]));
     ui.button(x + 2.0 * (bw2 + 10.0), y, bw2, 36.0, "\u{f03d8}", "Night / paper", false, Act::Exec(vec!["rice".into(), "mode".into(), "next".into()]));
     ui.y = y + 46.0;
-    ui.label("Apps");
+    ui.label("More in Settings");
     let y = ui.y;
-    let home = std::env::var("HOME").unwrap_or_default();
-    let displays = if m.niri {
-        vec![format!("{home}/.config/i3/scripts/display.sh"), "menu".to_owned()]
-    } else {
-        vec!["arandr".to_owned()]
-    };
-    let keys = if m.niri {
-        format!("{home}/dotfiles/niri/.config/niri/config.kdl")
-    } else {
-        format!("{home}/dotfiles/i3/.config/i3/config")
-    };
-    for (i, (g, l, argv)) in [
-        ("\u{f0379}", "Displays", displays),
-        ("\u{f057e}", "Sound", vec!["pavucontrol".to_owned()]),
-        ("\u{f05a9}", "Network", vec!["nm-connection-editor".to_owned()]),
-        ("\u{f030c}", "Keys", vec!["ghostty".to_owned(), "-e".to_owned(), "nvim".to_owned(), keys.clone()]),
+    for (i, (g, l, pane)) in [
+        ("\u{f0379}", "Displays", "displays"),
+        ("\u{f030c}", "Keyboard", "keyboard"),
+        ("\u{f0aab}", "Trackpad", "trackpad"),
+        ("\u{f0493}", "All…", "about"),
     ].into_iter().enumerate() {
-        ui.button(x + i as f32 * (bw + 10.0), y, bw, 36.0, g, l, false, Act::Exec(argv));
+        ui.button(x + i as f32 * (bw4 + 10.0), y, bw4, 36.0, g, l, false, settings_app(pane));
     }
     ui.y = y + 46.0;
     ui.label("Terminal");

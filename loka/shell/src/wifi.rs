@@ -242,6 +242,25 @@ pub fn join_code(ssid: &str, pass: &str) -> Vec<Vec<bool>> {
     colors.chunks(w).map(|row| row.iter().map(|c| *c == qrcode::Color::Dark).collect()).collect()
 }
 
+/// Does the internet get through the cable, and if not, does its router send us to a login page?
+/// curl binds to the interface (SO_BINDTODEVICE, no root needed), so Wi-Fi cannot answer for it.
+fn eth_probe() -> Option<(bool, String)> {
+    let routes = run("ip", &["-4", "route", "show", "default"])?;
+    let (iface, gw) = routes.lines().find_map(|l| {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        let dev = w.iter().position(|x| *x == "dev").and_then(|i| w.get(i + 1))?;
+        let via = w.iter().position(|x| *x == "via").and_then(|i| w.get(i + 1))?;
+        let wired = !std::path::Path::new(&format!("/sys/class/net/{dev}/wireless")).exists() && (dev.starts_with("en") || dev.starts_with("eth"));
+        wired.then(|| (dev.to_string(), via.to_string()))
+    })?;
+    let ok = run("curl", &["-s", "-m", "3", "--interface", &iface, "-o", "/dev/null", "http://1.1.1.1/"]).is_some();
+    if ok {
+        return Some((true, String::new()));
+    }
+    let url = run("curl", &["-s", "-m", "3", "--interface", &iface, "-o", "/dev/null", "-w", "%{redirect_url}", &format!("http://{gw}/")]).unwrap_or_default();
+    Some((false, if url.starts_with("http") { url } else { String::new() }))
+}
+
 /// Hotspot and Tailscale state for the Network page.
 pub fn extra() -> crate::model::NetExtra {
     let bin = hotspot_bin();
@@ -254,6 +273,7 @@ pub fn extra() -> crate::model::NetExtra {
             x.hs_qr = join_code(&x.hs_name, &x.hs_pass);
         }
     }
+    x.eth_probe = eth_probe();
     x.vpn = run("tailscale", &["status", "--json"]).and_then(|j| {
         let v: serde_json::Value = serde_json::from_str(&j).ok()?;
         let running = v.get("BackendState")?.as_str()? == "Running";

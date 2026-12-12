@@ -875,6 +875,27 @@ impl App {
         }
     }
 
+    fn config_reload(&mut self) {
+        let new = crate::config::Config::load();
+        let old = std::mem::replace(&mut self.m.cfg, new.clone());
+        if old.clock24 != new.clock24 || old.seconds != new.seconds {
+            self.tick_clock();
+        }
+        if old.dnd != new.dnd {
+            self.m.dnd = new.dnd;
+            self.sync_quiet();
+        }
+        if (old.night_light, old.night_from, old.night_to, old.night_k) != (new.night_light, new.night_from, new.night_to, new.night_k) {
+            self.night_light();
+        }
+        if old.term_opacity != new.term_opacity {
+            let d = home().join(".config/ghostty");
+            let _ = std::fs::create_dir_all(&d);
+            let _ = std::fs::write(d.join("opacity"), format!("background-opacity = {:.2}\n", new.term_opacity as f32 / 100.0));
+            spawn(&["pkill", "-USR2", "-x", "ghostty"]);
+        }
+    }
+
     fn ipc(&mut self, line: &str, now: Instant) {
         let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
         let page = match cmd {
@@ -932,6 +953,8 @@ impl App {
                 rice(&["world", WORLDS[(cur + 1) % WORLDS.len()]]);
             }
             "sounds" => crate::sound::reload(),
+            // the Settings app wrote ~/.config/loka/shell.json: take it in and apply what changed
+            "config" => self.config_reload(),
             "launched" => self.launch_until = Some(now + Duration::from_secs(12)),
             "shotCopied" => {
                 let name = std::path::Path::new(arg).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

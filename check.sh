@@ -83,7 +83,8 @@ check_niri() {
     while IFS= read -r p; do
         p=${p/#\~/$HOME}
         provided "$p" || { echo "niri config points at a missing file: $p"; missing=1; }
-    done < <(grep -oE '[~]/[A-Za-z0-9_./-]+' niri/.config/niri/config.kdl | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
+    # comments and optional includes (files Settings writes later) may name files not made yet
+    done < <(grep -vE '^\s*//|optional=true' niri/.config/niri/config.kdl | grep -oE '[~]/[A-Za-z0-9_./-]+' | grep -vE '^~/(\.cache|Pictures)/' | sort -u)
     return $missing
 }
 

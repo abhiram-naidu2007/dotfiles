@@ -31,6 +31,10 @@ input {
     workspace-auto-back-and-forth
 }
 
+// Settings > Displays writes ~/.config/niri/display.kdl. niri uses the first block that names an
+// output, so it is included before this one; without the file this block holds.
+include optional=true "~/.config/niri/display.kdl"
+
 output "eDP-1" {
     // no refresh rate given: niri takes the panel's highest (144 Hz)
     mode "1920x1080"
@@ -69,6 +73,11 @@ layout {
 
 // Colours generated from the wallpaper by theme/apply.py; optional, so a fresh install still starts.
 include optional=true "~/.cache/theme/niri.kdl"
+
+// Settings > Keyboard and Trackpad write ~/.config/niri/input.kdl. Included last: its keyboard
+// values override the ones above, and its touchpad and mouse sections replace them whole
+// (niri does not merge pointing-device sections). Without the file the input block above holds.
+include optional=true "~/.config/niri/input.kdl"
 
 // Mission Control: Super+Ctrl+Up, the top-left hot corner, or four fingers up.
 overview {
@@ -145,7 +154,8 @@ spawn-sh-at-startup "p=${NIRI_SOCKET%.sock}; [ \"${p##*.}\" = \"$(systemctl --us
 // a lone window fills the screen, a second one splits it in halves, as under i3 (niri-fill --help)
 spawn-sh-at-startup "~/.local/bin/niri-fill"
 // Lock after 10 minutes, screen off a second later, and always before sleep (xss-lock under i3)
-spawn-sh-at-startup "swayidle -w timeout 600 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill' timeout 601 'niri msg action power-off-monitors' before-sleep 'swaylock -f -e -F -c 15192a -i ~/.cache/theme/lock.png -s fill'"
+// lock and screen-off times come from Settings > Lock Screen (~/.config/loka/idle.env)
+spawn-at-startup "loka-idle"
 
 // ---- windows
 
@@ -164,6 +174,14 @@ window-rule {
 }
 
 // Floating, as in the i3 config.
+// Settings: a window of its own size in the middle, like System Settings
+window-rule {
+    match app-id=r#"^dev\.loka\.Settings$"#
+    open-floating true
+    default-column-width { fixed 1000; }
+    default-window-height { fixed 700; }
+}
+
 window-rule {
     match app-id=r#"^ql$"#
     match app-id=r#"(?i)pavucontrol"#
@@ -234,7 +252,8 @@ binds {
     Mod+Z hotkey-overlay-title="WhatsApp" { spawn "loka-zapfast"; }
     Mod+Shift+Z { spawn "zapfast" "quit"; }
     Mod+E { spawn "exo-open" "--launch" "FileManager"; }
-    Mod+I hotkey-overlay-title="Settings" { spawn-sh "~/.config/i3/scripts/settings.sh"; }
+    Mod+I hotkey-overlay-title="Settings" { spawn "loka-settings"; }
+    Mod+Comma { spawn "loka-settings"; }
     Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
     Mod+Y hotkey-overlay-title="Calendar" { spawn "loka-key" "calendar"; }

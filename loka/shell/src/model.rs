@@ -105,6 +105,8 @@ pub struct NetExtra {
     pub vpn: Option<(bool, String)>,
     /// a toggle is under way
     pub busy: bool,
+    /// the cable, when it carries a route: (internet gets through, the login page its router sends us to)
+    pub eth_probe: Option<(bool, String)>,
 }
 
 #[derive(Default)]
