@@ -58,11 +58,13 @@ check_zig() {
     [ -n "$zig" ] || { echo "zig not installed (install.sh build)"; return 1; }
     (cd src/lekha && "$zig" fmt --check build.zig src && nice "$zig" build test && nice "$zig" build) || return 1
     # editing behaviour, headless (EGL surfaceless): no window, no screen
-    local t rc
-    t=$(mktemp -d)
-    LEKHA_DIR=$t src/lekha/zig-out/bin/lekha --render "$t/out.png" --script src/lekha/tests/editing.lks 2>&1 | grep -v '^MESA'
-    rc=${PIPESTATUS[0]}
-    rm -rf "$t"
+    local t rc=0 f
+    for f in src/lekha/tests/*.lks; do
+        t=$(mktemp -d)
+        LEKHA_DIR=$t src/lekha/zig-out/bin/lekha --render "$t/out.png" --script "$f" 2>&1 | grep -v '^MESA'
+        [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "failed: $f"; rc=1; }
+        rm -rf "$t"
+    done
     return "$rc"
 }
 
