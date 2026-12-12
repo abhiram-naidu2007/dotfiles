@@ -52,6 +52,20 @@ check_rust() {
     cargo test --quiet --release --manifest-path src/loka/shell/Cargo.toml >/dev/null || return 1
 }
 
+check_zig() {
+    local zig
+    zig=$(command -v zig || ls "$HOME"/.local/opt/zig-x86_64-linux-*/zig 2>/dev/null | tail -1)
+    [ -n "$zig" ] || { echo "zig not installed (install.sh build)"; return 1; }
+    (cd src/lekha && "$zig" fmt --check build.zig src && nice "$zig" build test && nice "$zig" build) || return 1
+    # editing behaviour, headless (EGL surfaceless): no window, no screen
+    local t rc
+    t=$(mktemp -d)
+    LEKHA_DIR=$t src/lekha/zig-out/bin/lekha --render "$t/out.png" --script src/lekha/tests/editing.lks 2>&1 | grep -v '^MESA'
+    rc=${PIPESTATUS[0]}
+    rm -rf "$t"
+    return "$rc"
+}
+
 check_c() {
     gcc -fsyntax-only -Wall -Wextra -Werror src/mathwall/mathwall.c
 }
@@ -155,6 +169,7 @@ touched '\.sh$|/bin/|/lib/|/scripts/|install\.sh' && stage shell check_sh
 touched '\.py$|/bin/' && stage python check_py
 touched '^src/(loka/shell|evry)/.*\.(rs|toml)$' && stage rust check_rust
 touched '\.c$' && stage c check_c
+touched '^src/lekha/' && stage zig check_zig
 touched '^home/niri/' && stage niri check_niri
 touched '^home/systemd/' && stage systemd check_systemd
 touched '^home/nvim/.*\.lua$' && stage lua check_lua

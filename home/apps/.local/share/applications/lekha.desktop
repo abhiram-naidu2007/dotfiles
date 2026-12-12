@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Notes
+Comment=Notes with text, handwriting and drawings on one page
+Exec=desk raise lekha lekha
+TryExec=lekha
+Icon=accessories-notes
+Terminal=false
+Categories=Office;
+Keywords=notes;notebook;handwriting;ink;pen;sketch;checklist;todo;lekha;
+StartupNotify=true
+StartupWMClass=lekha

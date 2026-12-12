@@ -2,7 +2,7 @@
 # Idempotent setup. Usage: ./install.sh [--dry-run] <step...>
 #   packages  apt + uv packages                          (sudo)
 #   link      back up clashing files, then stow every package in home/ into ~
-#   build     compile evry (file search + rofi tabs), mathwall (math art scenes), limusic (rice.so), loka; Neovim plugins
+#   build     compile evry (file search + rofi tabs), mathwall (math art scenes), limusic (rice.so), loka, lekha (Notes); Neovim plugins
 #   extras    Pokémon terminal sprites, a first set of mathematical wallpapers
 #   theme     generate colours from the current wallpaper
 #   user      default apps, the evry index timer, power profiles (no sudo)
@@ -25,6 +25,7 @@ APT_PKGS=(rofi starship stow fonts-inter
           zathura zathura-pdf-poppler zathura-djvu zathura-cb poppler-utils
           fzf bat eza zoxide chafa qalc jq golang-go
           rofi-dev libglib2.0-dev libcairo2-dev libx11-dev libxext-dev libgl-dev build-essential lazygit
+          libfreetype-dev libharfbuzz-dev libfontconfig-dev libicu-dev libpng-dev libgles-dev
           python3-numpy python3-pil python3-cairo python3-venv
           fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji)
 # Not in apt: JetBrainsMono Nerd Font (bar and menu icons), OpenMono + OpenMono Nerd (~/.local/share/fonts/openmono, github.com/anomalyco/openmono), Paper Mono (~/.local/share/fonts/papermono, github.com/paper-design/paper-mono), ghostty, thorium, limusic AppImage, cargo (rustup.rs, for evry and loka),
@@ -34,6 +35,8 @@ DRY=0
 # To update one, change the version and its hash or commit together.
 NVIM_VERSION=0.12.7
 NVIM_SHA256=bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+ZIG_VERSION=0.17.1   # builds lekha (Notes)
+ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
 BLESH_COMMIT=152942758f567e51fd17bdc7b3783d27b3c476aa    # 0.4.0-devel4, sourced by every bash
 SPRITES_COMMIT=5802ff67520be2ff6117a0abc78a08501f6252ad  # printed straight to the terminal
 NIRI_COMMIT=8ed0da44d974c32c6877d2f4630c314da0717ecb      # niri v26.04
@@ -98,6 +101,16 @@ build() {
     run mv "$HOME/.local/opt/nvim-linux-x86_64" "$HOME/.local/opt/nvim-$NVIM_VERSION"
     run ln -sfn "$HOME/.local/opt/nvim-$NVIM_VERSION/bin/nvim" "$HOME/.local/bin/nvim"
   fi
+  local zig="$HOME/.local/opt/zig-x86_64-linux-$ZIG_VERSION/zig"
+  if [ ! -x "$zig" ]; then
+    local txz; txz="$(mktemp)"
+    run mkdir -p "$HOME/.local/opt"
+    fetch "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz" "$ZIG_SHA256" "$txz"
+    run tar -xJf "$txz" -C "$HOME/.local/opt"
+    run rm -f "$txz"
+  fi
+  # lekha (Notes): ~/.local/bin/lekha, built for this CPU
+  (cd "$DOT/src/lekha" && run nice "$zig" build -Doptimize=ReleaseFast --prefix "$HOME/.local")
   run env RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}" make -C "$DOT/src/evry" install      # ~/.local/bin/evry, ~/.local/lib/rofi/{files,calc}.so
   run make -C "$DOT/src/mathwall" install  # ~/.local/bin/mathwall (math art scenes as stills)
   run make -C "$DOT/src/limusic" install   # ~/.local/lib/limusic-rice/rice.so (limusic in the desktop colours)

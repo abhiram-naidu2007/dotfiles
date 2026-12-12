@@ -255,6 +255,7 @@ binds {
     Mod+Comma { spawn "loka-settings"; }
     Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
+    Mod+Shift+N hotkey-overlay-title="Notes" { spawn-sh "desk raise lekha lekha"; }
     Mod+Y hotkey-overlay-title="Calendar" { spawn "loka-key" "calendar"; }
     Mod+Shift+D hotkey-overlay-title="Do not disturb" { spawn "loka-key" "dnd"; }
     Mod+C hotkey-overlay-title="Clipboard history" { spawn "loka-key" "clipboard"; }
