@@ -10,6 +10,7 @@
 #   memory    zram swap, swap tuning, thrashing protection: no more frozen desktop   (sudo)
 #   wayland   niri (Wayland) as a second session at login, built from pinned sources  (sudo)
 #   tune      boot 5 s faster, fewer idle wakeups, no crash reports sent to Ubuntu   (sudo)
+#   network   internet from the cable first, Personal Hotspot beside Wi-Fi, Tailscale on/off from loka  (sudo)
 #   all       packages link build extras theme user system memory
 set -euo pipefail
 DOT="$(cd "$(dirname "$0")" && pwd)"
@@ -268,7 +269,7 @@ wayland() {
 }
 
 [ "${1:-}" = "--dry-run" ] && { DRY=1; shift; }
-[ $# -eq 0 ] && { sed -n '2,13p' "$0"; exit 1; }
+[ $# -eq 0 ] && { sed -n '2,14p' "$0"; exit 1; }
 # Measured 2026-12-11: every boot waited 5.7 s for the network only because cups-browsed (looking
 # for network printers; none are set up) wants network-online.target; ModemManager ran with no modem.
 # Undo: sudo systemctl enable --now cups-browsed ModemManager NetworkManager-wait-online
@@ -283,9 +284,39 @@ tune() {
   run sudo systemctl disable --now apport-autoreport.path apport-autoreport.timer whoopsie.path
 }
 
+# Network, measured 2026-12-12: the only ethernet profile shared this laptop's internet OUT over
+# the cable (ipv4.method shared), so a cable into a wall socket gave no internet and the laptop
+# answered other machines' address requests there. And no hotspot could run beside Wi-Fi.
+#   1. "Wired": an ordinary DHCP profile, tried first; a profile that shares (a cable straight to
+#      a Raspberry Pi) only comes up when nothing on the cable hands out an address (12 s).
+#   2. ap0, a second interface on the Wi-Fi card, for the Personal Hotspot (hotspot, loka).
+#   3. Tailscale: this user as its operator, so loka's switch can turn it on and off.
+# Undo: nmcli connection delete Wired; sudo rm /etc/udev/rules.d/70-wifi-ap.rules
+#       /etc/NetworkManager/conf.d/80-hotspot-ap0.conf; sudo iw dev ap0 del; sudo tailscale set --operator=
+network() {
+  local wl eth
+  wl=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi" && $1!="ap0" {print $1; exit}')
+  eth=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="ethernet" {print $1; exit}')
+  if [ -n "$eth" ] && ! nmcli -t -f NAME connection show | grep -qx Wired; then
+    run nmcli connection add type ethernet ifname "$eth" con-name Wired \
+      connection.autoconnect yes connection.autoconnect-priority 20 connection.autoconnect-retries 1 \
+      ipv4.method auto ipv4.dhcp-timeout 12 ipv4.may-fail no ipv6.method auto ipv6.may-fail yes
+  fi
+  if [ -n "$wl" ]; then
+    run sudo install -Dm644 "$DOT/network/70-wifi-ap.rules" /etc/udev/rules.d/70-wifi-ap.rules
+    run sudo install -Dm644 "$DOT/network/80-hotspot-ap0.conf" /etc/NetworkManager/conf.d/80-hotspot-ap0.conf
+    run sudo nmcli general reload conf
+    [ -e /sys/class/net/ap0 ] || run sudo iw dev "$wl" interface add ap0 type __ap
+  fi
+  if command -v tailscale >/dev/null; then run sudo tailscale set --operator="$USER"; fi
+  # the cable: use it now if it gives internet (the sharing profile steps aside)
+  if [ -n "$eth" ] && [ "$DRY" != 1 ]; then nmcli --wait 20 connection up Wired >/dev/null 2>&1 || echo "Wired: no address on the cable; the sharing profile stays"; fi
+  [ "$DRY" = 1 ] || hotspot status
+}
+
 for step in "$@"; do
   case "$step" in
-    packages|link|build|extras|theme|user|system|memory|wayland|tune) "$step" ;;
+    packages|link|build|extras|theme|user|system|memory|wayland|tune|network) "$step" ;;
     all) packages; link; build; extras; theme; user; system; memory ;;
     *) echo "unknown step: $step"; exit 1 ;;
   esac

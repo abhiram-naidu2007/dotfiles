@@ -221,3 +221,76 @@ mod tests {
         assert_eq!(row(2), ("cafe", "open", 40, false, false));
     }
 }
+
+fn run(cmd: &str, args: &[&str]) -> Option<String> {
+    let o = Command::new(cmd).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+}
+
+fn hotspot_bin() -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    format!("{home}/.local/bin/hotspot")
+}
+
+/// A Wi-Fi join code (the format phone cameras read) as rows of dark modules.
+pub fn join_code(ssid: &str, pass: &str) -> Vec<Vec<bool>> {
+    let esc = |s: &str| s.chars().flat_map(|c| if "\\;,:\"".contains(c) { vec!['\\', c] } else { vec![c] }).collect::<String>();
+    let text = format!("WIFI:T:WPA;S:{};P:{};;", esc(ssid), esc(pass));
+    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else { return Vec::new() };
+    let w = code.width();
+    let colors = code.to_colors();
+    colors.chunks(w).map(|row| row.iter().map(|c| *c == qrcode::Color::Dark).collect()).collect()
+}
+
+/// Hotspot and Tailscale state for the Network page.
+pub fn extra() -> crate::model::NetExtra {
+    let bin = hotspot_bin();
+    let hotspot = run(&bin, &["status"]).unwrap_or_default();
+    let mut x = crate::model::NetExtra { hotspot, ..Default::default() };
+    if x.hotspot.starts_with("on ") {
+        x.hs_name = run(&bin, &["name"]).unwrap_or_default();
+        x.hs_pass = run(&bin, &["password"]).unwrap_or_default();
+        if !x.hs_pass.is_empty() {
+            x.hs_qr = join_code(&x.hs_name, &x.hs_pass);
+        }
+    }
+    x.vpn = run("tailscale", &["status", "--json"]).and_then(|j| {
+        let v: serde_json::Value = serde_json::from_str(&j).ok()?;
+        let running = v.get("BackendState")?.as_str()? == "Running";
+        let ip = v.pointer("/Self/TailscaleIPs/0").and_then(|i| i.as_str()).unwrap_or("").to_owned();
+        Some((running, ip))
+    }).or_else(|| Command::new("tailscale").arg("version").output().ok().map(|_| (false, String::new())));
+    x
+}
+
+/// Turn the hotspot on or off; Err carries what to tell the user.
+pub fn hotspot_toggle() -> Result<(), String> {
+    let o = Command::new(hotspot_bin()).arg("toggle").env("HOTSPOT_QUIET", "1").stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    if o.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&o.stderr).trim().trim_start_matches("hotspot: ").to_owned()) }
+}
+
+/// Tailscale up or down. It needs this user set as its operator once (./install.sh network).
+pub fn vpn_set(on: bool) -> Result<(), String> {
+    let o = Command::new("tailscale").arg(if on { "up" } else { "down" }).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    if o.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&o.stderr);
+    if err.contains("denied") || err.contains("operator") {
+        Err("Tailscale needs ./install.sh network once (it makes you its operator)".into())
+    } else {
+        Err(err.lines().next().unwrap_or("tailscale failed").to_owned())
+    }
+}
+
+#[cfg(test)]
+mod join_code_tests {
+    #[test]
+    fn join_code_is_square() {
+        let q = super::join_code("abhiman's laptop", "abc;def");
+        assert!(q.len() >= 21);
+        assert!(q.iter().all(|r| r.len() == q.len()));
+        // finder pattern in the top-left corner
+        assert!(q[0][0] && q[0][6] && q[6][0] && !q[1][1]);
+    }
+}

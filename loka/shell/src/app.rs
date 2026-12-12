@@ -171,7 +171,10 @@ impl App {
     fn open(&mut self, page: &'static str, now: Instant) {
         self.m.power_arm.clear();
         match page {
-            "wifi" => self.wifi_scan(),
+            "wifi" => {
+                self.wifi_scan();
+                self.net_refresh(false);
+            }
             "audio" | "main" => self.m.bright = services::brightness(),
             "clip" => {
                 self.m.clip_query.clear();
@@ -384,6 +387,13 @@ impl App {
         });
     }
 
+    /// Hotspot and VPN state for the Network page, read off the main thread.
+    fn net_refresh(&mut self, busy: bool) {
+        self.m.net_x.busy = busy;
+        let w = self.waker();
+        std::thread::spawn(move || w.send(services::Msg::NetExtra(wifi::extra())));
+    }
+
     fn wifi_connect(&mut self, ssid: String, pw: Option<String>) {
         self.m.wifi_busy = true;
         let w = self.waker();
@@ -483,7 +493,36 @@ impl App {
                 spawn(&["nmcli", "radio", "wifi", if on { "off" } else { "on" }]);
                 crate::sound::toggle(!on);
             }
-            Act::WifiScan => self.wifi_scan(),
+            Act::WifiScan => {
+                self.wifi_scan();
+                self.net_refresh(false);
+            }
+            Act::Hotspot => {
+                if !self.m.net_x.busy {
+                    self.m.net_x.busy = true;
+                    let w = self.waker();
+                    std::thread::spawn(move || {
+                        if let Err(e) = wifi::hotspot_toggle() {
+                            w.send(services::Msg::NetNote(e));
+                        }
+                        w.send(services::Msg::NetExtra(wifi::extra()));
+                    });
+                }
+            }
+            Act::Vpn => {
+                let on = !self.m.net_x.vpn.as_ref().is_some_and(|v| v.0);
+                if !self.m.net_x.busy {
+                    self.m.net_x.busy = true;
+                    crate::sound::toggle(on);
+                    let w = self.waker();
+                    std::thread::spawn(move || {
+                        if let Err(e) = wifi::vpn_set(on) {
+                            w.send(services::Msg::NetNote(e));
+                        }
+                        w.send(services::Msg::NetExtra(wifi::extra()));
+                    });
+                }
+            }
             Act::WifiPick(ssid) => {
                 let net = self.m.nets.iter().find(|n| n.ssid == ssid).cloned();
                 match net {
@@ -1024,6 +1063,20 @@ impl App {
                 self.bar.apply(Msg::Tray(t));
             }
             Msg::TrayMenu(k, p, items) => self.open_menu(k, p, items),
+            Msg::NetExtra(x) => {
+                // the hotspot came on or went off: say it with the on and off sounds (the
+                // script's notification is quiet about it under loka)
+                let was = self.m.net_x.hotspot.starts_with("on ");
+                let now_on = x.hotspot.starts_with("on ");
+                if was != now_on && !self.m.net_x.hotspot.is_empty() {
+                    crate::sound::toggle(now_on);
+                }
+                self.m.net_x = x;
+            }
+            Msg::NetNote(e) => {
+                self.m.net_x.busy = false;
+                self.isl.show_toast("Network", &e, 5, now);
+            }
             Msg::Nets(n) => {
                 self.m.nets = n;
                 self.m.wifi_busy = false;

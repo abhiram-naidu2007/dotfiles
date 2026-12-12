@@ -8,6 +8,8 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock", "s
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash"] }
 fontdb = { version = "0.23.0", features = ["memmap", "fs"] }
 png = "0.18.1"
+# the hotspot's join code (already in the local cargo cache: built offline)
+qrcode = { version = "0.14.1", default-features = false }
 pulseaudio = "0.3"
 resvg = { version = "0.50.0", default-features = false }
 rustix = { version = "1.1.6", features = ["event", "time", "fs", "mm"] }

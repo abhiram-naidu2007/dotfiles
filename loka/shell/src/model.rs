@@ -91,6 +91,22 @@ impl Rec {
     }
 }
 
+/// What the Network page shows beyond NetworkManager's own state: read from the hotspot and
+/// tailscale commands when the page opens and after a toggle.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NetExtra {
+    /// `hotspot status`: off | on SSID CLIENTS IFACE | unavailable REASON
+    pub hotspot: String,
+    /// the network's name and password while it is on, and its join code (QR modules, row by row)
+    pub hs_name: String,
+    pub hs_pass: String,
+    pub hs_qr: Vec<Vec<bool>>,
+    /// Tailscale: None when it is not installed; (running, this machine's 100.x address)
+    pub vpn: Option<(bool, String)>,
+    /// a toggle is under way
+    pub busy: bool,
+}
+
 #[derive(Default)]
 pub struct Model {
     pub clock: String,
@@ -102,6 +118,7 @@ pub struct Model {
     pub battery: Option<Battery>,
     pub wifi: Option<Wifi>,
     pub nets: Vec<Net>,
+    pub net_x: NetExtra,
     pub wifi_busy: bool,
     pub pw_for: Option<String>,
     pub pw_text: String,

@@ -1,0 +1,4 @@
+# A second interface, ap0, on the Wi-Fi card: the Personal Hotspot runs on it beside the normal
+# Wi-Fi connection (the Intel card allows one access point next to one client, on one channel).
+# Installed by ./install.sh network. NetworkManager leaves ap0 alone until `hotspot on`.
+ACTION=="add", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", KERNEL=="wl*", RUN+="/usr/sbin/iw dev %k interface add ap0 type __ap"

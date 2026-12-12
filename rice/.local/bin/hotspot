@@ -1,0 +1,134 @@
+#!/bin/bash
+# hotspot on|off|toggle|status|qr|name NAME|password
+#   Personal Hotspot: share this laptop's internet over Wi-Fi, like a Mac's Internet Sharing.
+#
+#   on        start it. If the internet comes over Wi-Fi, the hotspot runs beside that
+#             connection on a second interface (ap0, made at boot by ./install.sh network) and
+#             on the same channel, which is all the Intel card allows; without ap0 it only
+#             starts when the internet comes another way (cable, phone over USB), because
+#             it would take over the one Wi-Fi interface.
+#   off       stop it                toggle   on <-> off
+#   status    one line: off | on SSID CLIENTS IFACE | unavailable REASON
+#   qr        the join code as text blocks (nmcli), for loka and terminals
+#   name NAME the network's name (default: "<user>'s laptop")
+#   password  print the password
+#
+# WPA2 (AES), 2.4 or 5 GHz to match the uplink's channel, addresses from NetworkManager's own
+# DHCP (10.42.x.0/24) with NAT. The password is made once and kept by NetworkManager.
+set -uo pipefail
+CON=Hotspot
+AP=ap0
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/rice"
+
+# HOTSPOT_QUIET=1: the caller (loka) shows what happened itself
+say() { [ -n "${HOTSPOT_QUIET:-}" ] || notify-send -a Hotspot -i network-wireless-hotspot "$@" 2>/dev/null; }
+nm() { nmcli "$@" 2>/dev/null; }
+
+wifi_dev() { nm -t -f DEVICE,TYPE device | awk -F: '$2=="wifi" && $1!="'"$AP"'" {print $1; exit}'; }
+uplink() { ip route show default 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="dev") {print $(i+1); exit}}'; }
+have_ap() { [ -e "${HOTSPOT_SYS:-/sys/class/net}/$AP" ]; }   # HOTSPOT_SYS: for tests
+active_dev() { nm -t -f NAME,DEVICE connection show --active | awk -F: -v c="$CON" '$1==c {print $2; exit}'; }
+
+ssid() {
+  local n; n=$(cat "$STATE/hotspot-name" 2>/dev/null)
+  [ -n "$n" ] && echo "$n" || echo "$(id -un)'s laptop"
+}
+
+# devices that took an address from the hotspot's DHCP and still answer
+clients() {
+  local dev=$1
+  ip neigh show dev "$dev" 2>/dev/null | grep -cE 'REACHABLE|STALE|DELAY|PROBE'
+}
+
+# channel and band of the Wi-Fi uplink, so a hotspot beside it can share the radio
+channel_of() {
+  local dev=$1 f
+  f=$(iw dev "$dev" link 2>/dev/null | awk '/freq:/ {print int($2); exit}')
+  [ -n "$f" ] || return 1
+  if [ "$f" -lt 3000 ]; then echo "bg $(( (f - 2407) / 5 ))"; else echo "a $(( (f - 5000) / 5 ))"; fi
+}
+
+# the profile, made the first time: a random 12-character password without look-alikes
+ensure_profile() {
+  local dev=$1 pw
+  if nm connection show "$CON" >/dev/null; then
+    nm connection modify "$CON" connection.interface-name "$dev" 802-11-wireless.ssid "$(ssid)" >/dev/null
+    return
+  fi
+  pw=$(LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789' </dev/urandom | head -c 12)
+  nm connection add type wifi ifname "$dev" con-name "$CON" autoconnect no ssid "$(ssid)" \
+    802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.cloned-mac-address stable \
+    ipv4.method shared ipv6.method ignore \
+    wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
+    wifi-sec.psk "$pw" >/dev/null
+}
+
+# where the hotspot can run now, or why not
+plan() {
+  local wl up
+  wl=$(wifi_dev)
+  [ -n "$wl" ] || { echo "unavailable no Wi-Fi card"; return; }
+  [ "$(nm radio wifi)" = enabled ] || { echo "unavailable Wi-Fi is off"; return; }
+  up=$(uplink)
+  [ -n "$up" ] || { echo "unavailable no internet to share"; return; }
+  if [ "$up" = "$wl" ]; then
+    have_ap && { echo "beside $AP $wl"; return; }
+    echo "unavailable internet is on Wi-Fi: run ./install.sh network once to share it"
+    return
+  fi
+  echo "alone $wl"
+}
+
+status() {
+  local dev
+  dev=$(active_dev)
+  if [ -n "$dev" ]; then echo "on $(ssid) $(clients "$dev") $dev"; return; fi
+  local p; p=$(plan)
+  case $p in unavailable*) echo "$p" ;; *) echo off ;; esac
+}
+
+on() {
+  [ -n "$(active_dev)" ] && return 0
+  local p kind dev wl ch
+  p=$(plan)
+  read -r kind dev wl <<<"$p"
+  case $kind in
+    unavailable) say -h string:sound-name:dialog-warning "Hotspot unavailable" "${p#unavailable }"; echo "hotspot: ${p#unavailable }" >&2; return 1 ;;
+  esac
+  ensure_profile "$dev" || { say -h string:sound-name:dialog-warning "Hotspot" "could not create the profile"; return 1; }
+  if [ "$kind" = beside ] && ch=$(channel_of "$wl"); then
+    nm connection modify "$CON" 802-11-wireless.band "${ch% *}" 802-11-wireless.channel "${ch#* }" >/dev/null
+  else
+    nm connection modify "$CON" 802-11-wireless.band bg 802-11-wireless.channel 0 >/dev/null
+  fi
+  # ap0 is left alone by NetworkManager until now (and must not join a network as a client)
+  [ "$dev" = "$AP" ] && nm device set "$AP" managed yes autoconnect no >/dev/null
+  if nmcli --wait 25 connection up "$CON" ifname "$dev" >/dev/null 2>&1; then
+    say -h string:sound-name:device-added "Hotspot on" "$(ssid) · loka's Network page shows the join code"
+  else
+    [ "$dev" = "$AP" ] && nm device set "$AP" managed no >/dev/null
+    say -h string:sound-name:dialog-warning "Hotspot did not start" "the Wi-Fi card refused the access point; try again after a reconnect"
+    return 1
+  fi
+}
+
+off() {
+  local dev; dev=$(active_dev)
+  [ -n "$dev" ] || return 0
+  nm connection down "$CON" >/dev/null
+  [ "$dev" = "$AP" ] && nm device set "$AP" managed no >/dev/null
+  say -h string:sound-name:device-removed "Hotspot off" ""
+}
+
+case "${1:-status}" in
+  on) on ;;
+  off) off ;;
+  toggle) if [ -n "$(active_dev)" ]; then off; else on; fi ;;
+  status) status ;;
+  qr) dev=$(active_dev); [ -n "$dev" ] || exit 1; nm device wifi show-password ifname "$dev" ;;
+  password) nm -s -g 802-11-wireless-security.psk connection show "$CON" ;;
+  name) shift; [ -n "${1:-}" ] || { ssid; exit 0; }; mkdir -p "$STATE"; printf '%s\n' "$*" > "$STATE/hotspot-name"
+        nm connection show "$CON" >/dev/null && nm connection modify "$CON" 802-11-wireless.ssid "$*" ;;
+  -h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "hotspot: on|off|toggle|status|qr|name NAME|password" >&2; exit 1 ;;
+esac

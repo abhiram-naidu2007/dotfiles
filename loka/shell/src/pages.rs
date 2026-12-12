@@ -260,12 +260,100 @@ fn main(ui: &mut Ui, m: &Model, now: Instant) {
     }
 }
 
+/// What a Mac's network menu says about the connection: where the internet comes from.
+fn internet_note(wf: &crate::services::Wifi) -> Option<&'static str> {
+    match wf.internet {
+        2 => Some("Sign-in page: open a browser to log in to this network"),
+        3 | 1 if !wf.ssid.is_empty() || wf.wired => Some("Connected, but no internet"),
+        _ => None,
+    }
+}
+
+/// Ethernet as one line: where the internet comes from, or why it does not.
+fn eth_line(e: &crate::services::Eth) -> (String, bool) {
+    if !e.carrier {
+        return ("No cable".into(), false);
+    }
+    if e.sharing {
+        return (format!("Sharing this laptop's internet to the cable ({}) · not a way in", e.conn), false);
+    }
+    if e.default {
+        return (format!("Connected · {}", e.ip), true);
+    }
+    if e.active {
+        return (format!("Cable in, no internet · {}", if e.ip.is_empty() { "no address".into() } else { e.ip.clone() }), false);
+    }
+    ("Cable in, setting up…".into(), false)
+}
+
+fn hotspot_line(x: &crate::model::NetExtra) -> (String, bool) {
+    let s = x.hotspot.as_str();
+    if let Some(rest) = s.strip_prefix("on ") {
+        // "on SSID CLIENTS IFACE": the name may hold spaces, the last two words do not
+        let mut parts: Vec<&str> = rest.rsplitn(3, ' ').collect();
+        parts.reverse();
+        let n: i32 = parts.get(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+        let who = match n { 0 => "no one joined yet".to_owned(), 1 => "1 device".to_owned(), n => format!("{n} devices") };
+        return (format!("On · {} · {who}", parts.first().copied().unwrap_or("")), true);
+    }
+    if let Some(why) = s.strip_prefix("unavailable ") {
+        return (why.to_owned(), false);
+    }
+    (if x.busy { "Working…".into() } else { "Off · share this laptop's internet over Wi-Fi".into() }, false)
+}
+
 fn wifi(ui: &mut Ui, m: &Model) {
-    ui.header("Wi-Fi networks", Some(("\u{f0450}", Act::WifiScan)));
+    ui.header("Network", Some(("\u{f0450}", Act::WifiScan)));
     let th = ui.th;
     let (x, w) = (ui.x, ui.w);
     let enabled = m.wifi.as_ref().map(|w| w.enabled).unwrap_or(false);
-    ui.toggle("Wi-Fi", "\u{f05a9}", enabled, Act::WifiToggle);
+    let wsub = match &m.wifi {
+        Some(wf) if !wf.ssid.is_empty() => {
+            let mut s = format!("{} · {}", wf.ssid, if wf.ip.is_empty() { "getting an address…".into() } else { format!("{} · router {}", wf.ip, wf.router) });
+            if let Some(n) = internet_note(wf) { s = format!("{} · {n}", wf.ssid); }
+            s
+        }
+        Some(wf) if wf.enabled => "Not connected".into(),
+        _ => String::new(),
+    };
+    ui.toggle_sub("Wi-Fi", &wsub, "\u{f05a9}", enabled, Act::WifiToggle);
+    let hs = hotspot_line(&m.net_x);
+    ui.toggle_sub("Personal Hotspot", &hs.0, "\u{f0003}", hs.1, Act::Hotspot);
+    if hs.1 && !m.net_x.hs_qr.is_empty() {
+        // the join code: a phone's camera reads it and joins without typing
+        let q = &m.net_x.hs_qr;
+        let cell = (132.0 / q.len() as f32).floor().max(2.0);
+        let side = cell * q.len() as f32;
+        let (cy, ch) = (ui.y, side + 24.0);
+        ui.card(x, cy, w, ch, false, false);
+        let (qx, qy) = (x + 12.0, cy + 12.0);
+        ui.rect(qx - 6.0, qy - 6.0, side + 12.0, side + 12.0, 6.0, crate::canvas::Rgba::new(1.0, 1.0, 1.0, 1.0));
+        for (r, row) in q.iter().enumerate() {
+            for (c, dark) in row.iter().enumerate() {
+                if *dark {
+                    ui.rect(qx + c as f32 * cell, qy + r as f32 * cell, cell, cell, 0.0, crate::canvas::Rgba::new(0.0, 0.0, 0.0, 1.0));
+                }
+            }
+        }
+        let tx = qx + side + 22.0;
+        let ts = ui.txt(ui.size - 3.0, 700);
+        let ss = ui.txt(ui.size - 5.0, 400);
+        let tw = x + w - tx - 12.0;
+        ui.text_max("Scan to join", &ts, tx, cy + 26.0, th.fg, tw);
+        ui.text_max("Point a phone's camera at the code.", &ss, tx, cy + 48.0, th.muted, tw);
+        ui.text_max(&m.net_x.hs_name, &ts, tx, cy + 80.0, th.fg, tw);
+        ui.text_max(&format!("Password  {}", m.net_x.hs_pass), &ss, tx, cy + 102.0, th.muted, tw);
+        ui.y = cy + ch + 8.0;
+    }
+    if let Some(e) = m.wifi.as_ref().and_then(|wf| wf.eth.as_ref()) {
+        let (sub, on) = eth_line(e);
+        ui.row("\u{f0200}", "Ethernet", &sub, if on { "\u{f012c}" } else { "" }, on, Act::Exec(vec!["nm-connection-editor".into()]));
+    }
+    if let Some((on, ip)) = &m.net_x.vpn {
+        let sub = if *on { format!("Connected · {ip}") } else { "Off".into() };
+        ui.toggle_sub("Tailscale VPN", &sub, "\u{f0582}", *on, Act::Vpn);
+    }
+    ui.space(2.0);
     let y = ui.y;
     let bw = (w - 20.0) / 3.0;
     ui.button(x, y, bw, 34.0, "\u{f001d}", "Airplane", !enabled && m.bt.as_ref().map(|b| !b.powered).unwrap_or(true), Act::Cmd("airplane".into()));

@@ -16,11 +16,36 @@ pub struct Battery {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wifi {
-    /// A cable is plugged in and connected; the bar shows the wired icon then.
+    /// The internet comes over a cable; the bar shows the wired icon then.
     pub wired: bool,
     pub enabled: bool,
     pub ssid: String,
     pub strength: i32,
+    /// Wi-Fi's address and router, as a Mac shows them with Option held.
+    pub ip: String,
+    pub router: String,
+    /// The first ethernet port, if there is one.
+    pub eth: Option<Eth>,
+    /// Personal Hotspot is on (NetworkManager's connection named "Hotspot" is up).
+    pub hotspot: bool,
+    /// NetworkManager's connectivity: 4 full, 3 limited, 2 behind a login page, 1 none, 0 unknown.
+    pub internet: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Eth {
+    /// A cable is in.
+    pub carrier: bool,
+    /// The port is set up (its connection is active).
+    pub active: bool,
+    /// The default route goes through it: this is where the internet comes from.
+    pub default: bool,
+    /// The connection shares this laptop's internet out over the cable (ipv4.method shared):
+    /// the laptop is the router for whatever is plugged in.
+    pub sharing: bool,
+    pub ip: String,
+    /// The connection's name.
+    pub conn: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -47,6 +72,9 @@ pub enum Msg {
     TrayMenu(String, String, Vec<crate::tray::MenuItem>),
     BtDevs(Vec<crate::model::BtDev>),
     Nets(Vec<crate::model::Net>),
+    NetExtra(crate::model::NetExtra),
+    /// something on the Network page did not work: what to tell the user
+    NetNote(String),
     WifiDone(bool, String),
     Media(Option<crate::model::Media>),
     Art(String, String),
@@ -178,34 +206,86 @@ fn changes(sender: &str) -> zbus::Result<zbus::blocking::MessageIterator> {
     zbus::blocking::MessageIterator::for_match_rule(rule, conn, Some(64))
 }
 
+const NM: &str = "org.freedesktop.NetworkManager";
+
+/// First IPv4 address and the gateway of an Ip4Config object ("" when there is none).
+fn ip4(conn: &Connection, path: &zbus::zvariant::OwnedObjectPath) -> (String, String) {
+    if path.as_str() == "/" {
+        return (String::new(), String::new());
+    }
+    let Ok(c) = plain(conn, NM, path.as_str(), "org.freedesktop.NetworkManager.IP4Config") else { return (String::new(), String::new()) };
+    let data: Vec<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> = c.get_property("AddressData").unwrap_or_default();
+    let ip = data.first().and_then(|m| ov_str(m.get("address"))).unwrap_or_default();
+    let gw: String = c.get_property("Gateway").unwrap_or_default();
+    (ip, gw)
+}
+
+/// (name, carries the default route, ipv4.method is shared) of an active connection.
+fn active_conn(conn: &Connection, path: &zbus::zvariant::OwnedObjectPath) -> Option<(String, bool, bool)> {
+    if path.as_str() == "/" {
+        return None;
+    }
+    let ac = plain(conn, NM, path.as_str(), "org.freedesktop.NetworkManager.Connection.Active").ok()?;
+    let id: String = ac.get_property("Id").unwrap_or_default();
+    let default: bool = ac.get_property("Default").unwrap_or(false);
+    let settings: zbus::zvariant::OwnedObjectPath = ac.get_property("Connection").ok()?;
+    let sc = plain(conn, NM, settings.as_str(), "org.freedesktop.NetworkManager.Settings.Connection").ok()?;
+    let all: std::collections::HashMap<String, std::collections::HashMap<String, zbus::zvariant::OwnedValue>> = sc.call("GetSettings", &()).unwrap_or_default();
+    let shared = all.get("ipv4").and_then(|m| ov_str(m.get("method"))).is_some_and(|m| m == "shared");
+    Some((id, default, shared))
+}
+
 fn wifi_read(conn: &Connection) -> zbus::Result<Wifi> {
-    let nm = plain(conn, "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager")?;
+    let nm = plain(conn, NM, "/org/freedesktop/NetworkManager", NM)?;
     let enabled: bool = nm.get_property("WirelessEnabled").unwrap_or(false);
+    let internet: u32 = nm.get_property("Connectivity").unwrap_or(0);
     let devices: Vec<zbus::zvariant::OwnedObjectPath> = nm.call("GetDevices", &()).unwrap_or_default();
-    // ethernet (type 1) in state 100 = activated
-    let mut wired = false;
-    for d in &devices {
-        let dev = plain(conn, "org.freedesktop.NetworkManager", d.as_str(), "org.freedesktop.NetworkManager.Device")?;
-        if dev.get_property::<u32>("DeviceType").unwrap_or(0) == 1 && dev.get_property::<u32>("State").unwrap_or(0) == 100 {
-            wired = true;
-        }
-    }
+    let mut out = Wifi { wired: false, enabled, ssid: String::new(), strength: 0, ip: String::new(), router: String::new(), eth: None, hotspot: false, internet };
     for d in devices {
-        let dev = plain(conn, "org.freedesktop.NetworkManager", d.as_str(), "org.freedesktop.NetworkManager.Device")?;
-        if dev.get_property::<u32>("DeviceType").unwrap_or(0) != 2 {
-            continue;
+        let dev = plain(conn, NM, d.as_str(), "org.freedesktop.NetworkManager.Device")?;
+        let kind = dev.get_property::<u32>("DeviceType").unwrap_or(0);
+        let state = dev.get_property::<u32>("State").unwrap_or(0);
+        let ac: zbus::zvariant::OwnedObjectPath = dev.get_property("ActiveConnection").unwrap_or_else(|_| zbus::zvariant::OwnedObjectPath::try_from("/").unwrap());
+        let active = active_conn(conn, &ac);
+        match kind {
+            // ethernet: the first port only
+            1 if out.eth.is_none() => {
+                let carrier = plain(conn, NM, d.as_str(), "org.freedesktop.NetworkManager.Device.Wired")
+                    .ok()
+                    .and_then(|w| w.get_property::<bool>("Carrier").ok())
+                    .unwrap_or(false);
+                let cfg: zbus::zvariant::OwnedObjectPath = dev.get_property("Ip4Config").unwrap_or_else(|_| zbus::zvariant::OwnedObjectPath::try_from("/").unwrap());
+                let (ip, _) = ip4(conn, &cfg);
+                let (name, default, sharing) = active.clone().unwrap_or_default();
+                out.wired = state == 100 && default;
+                out.eth = Some(Eth { carrier, active: state == 100, default: state == 100 && default, sharing, ip, conn: name });
+            }
+            2 => {
+                if active.as_ref().is_some_and(|a| a.0 == "Hotspot") {
+                    out.hotspot = true;
+                    continue;
+                }
+                // the first Wi-Fi device that is joined to a network (ap0 sits idle beside wlo1)
+                if !out.ssid.is_empty() {
+                    continue;
+                }
+                let wl = plain(conn, NM, d.as_str(), "org.freedesktop.NetworkManager.Device.Wireless")?;
+                let ap: zbus::zvariant::OwnedObjectPath = wl.get_property("ActiveAccessPoint")?;
+                if ap.as_str() == "/" {
+                    continue;
+                }
+                let app = plain(conn, NM, ap.as_str(), "org.freedesktop.NetworkManager.AccessPoint")?;
+                let ssid: Vec<u8> = app.get_property("Ssid").unwrap_or_default();
+                let strength: u8 = app.get_property("Strength").unwrap_or(0);
+                out.ssid = String::from_utf8_lossy(&ssid).into_owned();
+                out.strength = strength as i32;
+                let cfg: zbus::zvariant::OwnedObjectPath = dev.get_property("Ip4Config").unwrap_or_else(|_| zbus::zvariant::OwnedObjectPath::try_from("/").unwrap());
+                (out.ip, out.router) = ip4(conn, &cfg);
+            }
+            _ => {}
         }
-        let wl = plain(conn, "org.freedesktop.NetworkManager", d.as_str(), "org.freedesktop.NetworkManager.Device.Wireless")?;
-        let ap: zbus::zvariant::OwnedObjectPath = wl.get_property("ActiveAccessPoint")?;
-        if ap.as_str() == "/" {
-            return Ok(Wifi { wired, enabled, ssid: String::new(), strength: 0 });
-        }
-        let app = plain(conn, "org.freedesktop.NetworkManager", ap.as_str(), "org.freedesktop.NetworkManager.AccessPoint")?;
-        let ssid: Vec<u8> = app.get_property("Ssid").unwrap_or_default();
-        let strength: u8 = app.get_property("Strength").unwrap_or(0);
-        return Ok(Wifi { wired, enabled, ssid: String::from_utf8_lossy(&ssid).into_owned(), strength: strength as i32 });
     }
-    Ok(Wifi { wired, enabled, ssid: String::new(), strength: 0 })
+    Ok(out)
 }
 
 fn wifi(w: &Waker) -> zbus::Result<()> {

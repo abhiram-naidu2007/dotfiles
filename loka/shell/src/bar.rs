@@ -442,8 +442,16 @@ impl Bar {
         if let Some(wf) = &self.wifi {
             let g = if wf.wired { "\u{f0200}" } else if !wf.enabled { "\u{f092e}" } else if wf.ssid.is_empty() { "\u{f092b}" }
                 else if wf.strength > 66 { "\u{f0928}" } else if wf.strength > 33 { "\u{f0925}" } else { "\u{f091f}" };
-            let gc = if !wf.wired && (!wf.enabled || wf.ssid.is_empty()) { c.crit } else { c.text1 };
-            out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 8.0, parts: vec![Part::Glyph(g, 15.0, gc)], hits: vec![(Hit::Wifi, None)] });
+            // joined but no way out (no internet, or a sign-in page): the warning colour, as a
+            // Mac marks its Wi-Fi icon
+            let offline = (wf.wired || !wf.ssid.is_empty()) && matches!(wf.internet, 1..=3);
+            let gc = if !wf.wired && (!wf.enabled || wf.ssid.is_empty()) { c.crit } else if offline { c.warn } else { c.text1 };
+            let mut parts = vec![Part::Glyph(g, 15.0, gc)];
+            if wf.hotspot {
+                // Personal Hotspot on: its icon beside the connection's
+                parts.push(Part::Glyph("\u{f0003}", 15.0, c.on));
+            }
+            out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 8.0, parts, hits: vec![(Hit::Wifi, None)] });
         }
         if let Some(b) = &self.bt {
             let conn = !b.connected.is_empty();

@@ -40,6 +40,8 @@ pub enum Act {
     NotifClear,
     Dnd,
     GameMode,
+    Hotspot,
+    Vpn,
     ClipPin(u32),
     NightLight,
     CalShift(i32),
@@ -312,7 +314,12 @@ impl<'a> Ui<'a> {
     }
 
     pub fn toggle(&mut self, label: &str, glyph: &str, on: bool, act: Act) {
-        let h = 40.0;
+        self.toggle_sub(label, "", glyph, on, act);
+    }
+
+    /// A switch row with a second line under the label (state, a reason it cannot turn on).
+    pub fn toggle_sub(&mut self, label: &str, sub: &str, glyph: &str, on: bool, act: Act) {
+        let h = if sub.is_empty() { 40.0 } else { 50.0 };
         let (x, y, w) = (self.x, self.y, self.w);
         let hot = self.hit(IRect::new(x as i32, y as i32, w as i32, h as i32), act);
         self.card(x, y, w, h, false, hot);
@@ -320,7 +327,13 @@ impl<'a> Ui<'a> {
         let cy = y + h / 2.0;
         self.glyph(glyph, 15.0, x + 12.0, cy, th.fg);
         let st = self.txt(self.size - 3.0, 500);
-        self.text(label, &st, x + 40.0, cy, th.fg);
+        if sub.is_empty() {
+            self.text(label, &st, x + 40.0, cy, th.fg);
+        } else {
+            self.text(label, &st, x + 40.0, cy - 8.0, th.fg);
+            let ss = self.txt(self.size - 5.0, 400);
+            self.text_max(sub, &ss, x + 40.0, cy + 10.0, th.muted, w - 108.0);
+        }
         let sx = x + w - 52.0;
         self.rect(sx, cy - 11.0, 40.0, 22.0, 11.0, if on { th.on } else { th.fg.alpha(0.16) });
         let kx = if on { sx + 20.0 } else { sx + 2.0 };
