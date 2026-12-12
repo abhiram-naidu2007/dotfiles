@@ -21,8 +21,32 @@ STACK = {
     "niri": ["niri", "xwayland-satell", "Xwayland", "swaybg", "swayidle", "loka"],
 }
 LOG = Path.home() / ".local/state/deskbench.tsv"
-BAT = Path("/sys/class/power_supply/BAT0")
-DGPU = Path("/sys/bus/pci/devices/0000:01:00.0")
+
+
+def find_battery():
+    """The first power supply that is a battery (BAT0, BAT1, CMB0 ...)."""
+    for d in sorted(Path("/sys/class/power_supply").glob("*")):
+        try:
+            if (d / "type").read_text().strip() == "Battery":
+                return d
+        except OSError:
+            pass
+    return Path("/sys/class/power_supply/BAT0")
+
+
+def find_dgpu():
+    """The display controller the firmware did not start on: the discrete GPU of a laptop."""
+    for d in sorted(Path("/sys/bus/pci/devices").glob("*")):
+        try:
+            if (d / "class").read_text().startswith("0x03") and (d / "boot_vga").read_text().strip() == "0":
+                return d
+        except OSError:
+            pass
+    return None
+
+
+BAT = find_battery()
+DGPU = find_dgpu()
 HZ = os.sysconf("SC_CLK_TCK")
 
 
@@ -151,12 +175,12 @@ def main():
     deepest = sum(v for k, v in deep.items() if k not in ("POLL", "C1", "C1E", "C1_ACPI"))
     watts = sum(w) / len(w) if w else None
     try:
-        nv = (DGPU / "power_state").read_text().strip()
+        nv = (DGPU / "power_state").read_text().strip() if DGPU else "none"
     except OSError:
         nv = "?"
     print(f"\n  interrupts/s {wake:,.0f}   context switches/s {(c1 - c0) / el:,.0f}   avg CPU clock {mhz():.0f} MHz")
     print("  idle states (% of time): " + "  ".join(f"{k} {v:.0f}" for k, v in sorted(deep.items()) if v >= 0.5))
-    print(f"  battery draw: {f'{watts:.2f} W' if watts is not None else 'on AC (unplug for watts)'}   NVIDIA: {nv}")
+    print(f"  battery draw: {f'{watts:.2f} W' if watts is not None else 'on AC (unplug for watts)'}   discrete GPU: {nv}")
 
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with LOG.open("a") as f:

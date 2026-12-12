@@ -98,22 +98,13 @@ MOODS = {
 }
 PAPER_HUES = (85, 255, 35)   # cream paper, blue-black ink, sepia
 
-# Loka worlds: the hues come from the world's own colours (the same hex values as
-# ~/dotfiles/src/loka/shell/src/theme.rs; Signal's base is tinted on purpose), not from the wallpaper. tint is the chroma of the
-# base layers, accent_c scales the chroma of the first accent (Signal is monochrome).
-WORLDS = {
-    # Signal: graphite and one red signal
-    "signal": dict(base="#1a1d24", accent="#eceff4", accent2="#d71921", tint=0.006, accent_c=0.15),
-    # Velvet: deep indigo, gold and rose
-    "velvet": dict(base="#0e1440", accent="#e8b04a", accent2="#f28fb0", tint=0.040, accent_c=1.05),
-    # Prism: the wallpaper's own hues
-    "prism":  dict(base="#0a0b10", accent="#e23a42", accent2="#5aa7e6", tint=0.016, accent_c=1.0, from_wall=True),
-    # Noir: ink on black, no tint, a white accent and the red of a seal stamp
-    "noir":   dict(base="#000000", accent="#f2f2f2", accent2="#c8102e", tint=0.0, accent_c=0.0),
-}
+# Loka worlds: the hues come from the world's own colours, not from the wallpaper. One file,
+# worlds.json, holds them for every program (loka reads the same file when it is built); Signal's
+# base is tinted on purpose. tint is the chroma of the base layers, accent_c scales the chroma of
+# the first accent (Signal is monochrome), from_wall takes the hues from the wallpaper (Prism).
+WORLDS = json.loads((HERE / "worlds.json").read_text())
 # the names before December 2026; toon, fluent and verse were folded into prism
-OLD_WORLDS = {"meridian": "signal", "katha": "velvet", "sakuga": "prism", "sumi": "noir",
-              "toon": "prism", "fluent": "prism", "verse": "prism"}
+OLD_WORLDS = {old: name for name, w in WORLDS.items() for old in w.get("old", [])}
 
 
 def world_hues(name):

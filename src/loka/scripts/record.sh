@@ -1,4 +1,8 @@
 #!/bin/bash
+# record.sh: the screen recorder. loka's REC button and `desk capture rec` (Super+Ctrl+R, the
+# capture menu) both drive this one, so a recording started by either is stopped by either.
+#   record.sh start FPS DIR SYS MIC [MIC_DEV [OUTPUT|area]]   -> prints the file
+#   record.sh pause | stop | status
 # without a runtime dir, a private folder in ~/.cache, never /tmp (pid files there decide what is killed)
 RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"
 STATE_DIR="$RUN/loka"
@@ -9,17 +13,8 @@ STATE="$STATE_DIR/record.state"
 # one with the same arguments (ARGS), stop joins them (ffmpeg). Stopping it with SIGSTOP would keep
 # the paused time in the video as a frozen frame.
 read_state() {
-    PID=""; STARTED=""; PAUSED_AT=""; PAUSED_TOTAL=0; FILE=""; MODULES=""; ARGS=(); SEGS=(); LEGACY=""
-    if [ ! -f "$STATE" ]; then
-        local rp="$RUN/rice-rec.pid" rf="$RUN/rice-rec.path"
-        [ -s "$rp" ] || return 1
-        PID=$(<"$rp")
-        kill -0 "$PID" 2>/dev/null || return 1
-        FILE=$(cat "$rf" 2>/dev/null)
-        STARTED=$(( $(date +%s) - $(ps -o etimes= -p "$PID" | tr -d ' ') ))
-        LEGACY=1
-        return 0
-    fi
+    PID=""; STARTED=""; PAUSED_AT=""; PAUSED_TOTAL=0; FILE=""; MODULES=""; ARGS=(); SEGS=()
+    [ -f "$STATE" ] || return 1
     . "$STATE"
     [ -n "$PAUSED_AT" ] || { [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; }
 }
@@ -148,11 +143,20 @@ case "$1" in
         fi
         wl_geo=(-r "$FPS")
         if [ "$OUTPUT" = area ]; then
-            sel=$(slurp 2>/dev/null) || { unload_modules "$MODULES"; exit 1; }
-            wl_geo=(-g "$sel")
-            sleep 0.15
+            # drag a rectangle (Esc or right click cancels); the frame is 2 px in the accent colour
+            accent=$(. "$HOME/.cache/theme/colors.sh" 2>/dev/null; printf %s "${accent:-#a2bcfe}")
+            read -r x y w h < <(slurp -w 2 -c "${accent}ff" -b '#00000030' -f '%x %y %w %h' 2>/dev/null)
+            [ -n "$h" ] || { unload_modules "$MODULES"; exit 1; }
+            w=$(( w / 2 * 2 )); h=$(( h / 2 * 2 ))         # H.264 needs even sizes
+            if [ "$w" -lt 160 ] || [ "$h" -lt 120 ]; then  # a stray click on the bar or a tiny drag
+                unload_modules "$MODULES"
+                notify-send -a Recording -t 3500 -i dialog-warning -h string:sound-name:outcome-failure "Recording not started" "area ${w}x${h} is too small: drag a rectangle"
+                exit 1
+            fi
+            wl_geo+=(-g "$x,$y ${w}x${h}")
+            sleep 0.15                                     # let the selection frame leave the screen
         elif [ -n "$OUTPUT" ]; then
-            wl_geo=(-o "$OUTPUT")
+            wl_geo+=(-o "$OUTPUT")
         fi
         wl_audio=()
         [ -n "$AUDIO_DEV" ] && wl_audio=(--audio="$AUDIO_DEV")
@@ -162,7 +166,8 @@ case "$1" in
         fi
         if [ "$started" = 0 ]; then
             rm -f "${SEGS[0]}"
-            ARGS=("${wl_geo[@]}" "${wl_audio[@]}" -c libx264)
+            # no VAAPI encoder: x264 at its fastest preset, about a core at 1080p30
+            ARGS=("${wl_geo[@]}" "${wl_audio[@]}" -c libx264 -p preset=ultrafast -p crf=22)
             attempt "${SEGS[0]}" && started=1
         fi
 
@@ -184,7 +189,6 @@ case "$1" in
 
     pause)
         read_state || { echo "idle" >&2; exit 1; }
-        [ -z "$LEGACY" ] || { echo "this recording was started by capture.sh and cannot pause" >&2; exit 1; }
         if [ -n "$PAUSED_AT" ]; then          # resume: a new segment with the same settings
             seg="${FILE%.mp4}.part${#SEGS[@]}.mp4"
             attempt "$seg" || { tail -2 "$STATE_DIR/record.log" >&2; exit 1; }
@@ -204,11 +208,7 @@ case "$1" in
         stop_ffmpeg "$PID"
         unload_modules "$MODULES"
         rm -f "$STATE"
-        if [ -n "$LEGACY" ]; then
-            rm -f "$RUN/rice-rec.pid" "$RUN/rice-rec.path"
-        else
-            join_segments
-        fi
+        join_segments
         finalize "$FILE"
         echo "$FILE"
         ;;

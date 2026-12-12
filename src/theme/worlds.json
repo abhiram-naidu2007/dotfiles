@@ -1,0 +1,30 @@
+{
+  "signal": {
+    "title": "Signal",
+    "about": "graphite and one red signal",
+    "old": ["meridian"],
+    "base": "#1a1d24", "accent": "#eceff4", "accent2": "#d71921", "tint": 0.006, "accent_c": 0.15,
+    "island": {"bg": "#000000", "fg": "#eceff4", "on": "#eceff4", "crit": "#d71921"}
+  },
+  "velvet": {
+    "title": "Velvet",
+    "about": "deep indigo, gold and rose",
+    "old": ["katha"],
+    "base": "#0e1440", "accent": "#e8b04a", "accent2": "#f28fb0", "tint": 0.040, "accent_c": 1.05,
+    "island": {"bg": "#0e1440", "fg": "#f6ebd3", "on": "#e8b04a", "crit": "#e2553f"}
+  },
+  "prism": {
+    "title": "Prism",
+    "about": "the wallpaper's own hues",
+    "old": ["sakuga", "toon", "fluent", "verse"],
+    "base": "#0a0b10", "accent": "#e23a42", "accent2": "#5aa7e6", "tint": 0.016, "accent_c": 1.0, "from_wall": true,
+    "island": {"bg": "#0a0b10", "fg": "#f4f6fa", "on": "#e23a42", "crit": "#ff4d57"}
+  },
+  "noir": {
+    "title": "Noir",
+    "about": "ink on black, no tint, a white accent and the red of a seal stamp",
+    "old": ["sumi"],
+    "base": "#000000", "accent": "#f2f2f2", "accent2": "#c8102e", "tint": 0.0, "accent_c": 0.0,
+    "island": {"bg": "#000000", "fg": "#f2f2f2", "on": "#ffffff", "crit": "#c8102e"}
+  }
+}

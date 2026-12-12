@@ -243,22 +243,27 @@ pub fn join_code(ssid: &str, pass: &str) -> Vec<Vec<bool>> {
 }
 
 /// Does the internet get through the cable, and if not, does its router send us to a login page?
-/// curl binds to the interface (SO_BINDTODEVICE, no root needed), so Wi-Fi cannot answer for it.
+/// `desk net probe IFACE` decides (the same check as Settings and the Wi-Fi sign-in prompt), bound
+/// to the cable's interface so Wi-Fi cannot answer for it. None: no cable with a default route.
 fn eth_probe() -> Option<(bool, String)> {
     let routes = run("ip", &["-4", "route", "show", "default"])?;
-    let (iface, gw) = routes.lines().find_map(|l| {
+    let iface = routes.lines().find_map(|l| {
         let w: Vec<&str> = l.split_whitespace().collect();
         let dev = w.iter().position(|x| *x == "dev").and_then(|i| w.get(i + 1))?;
-        let via = w.iter().position(|x| *x == "via").and_then(|i| w.get(i + 1))?;
         let wired = !std::path::Path::new(&format!("/sys/class/net/{dev}/wireless")).exists() && (dev.starts_with("en") || dev.starts_with("eth"));
-        wired.then(|| (dev.to_string(), via.to_string()))
+        wired.then(|| dev.to_string())
     })?;
-    let ok = run("curl", &["-s", "-m", "3", "--interface", &iface, "-o", "/dev/null", "http://1.1.1.1/"]).is_some();
-    if ok {
-        return Some((true, String::new()));
+    let desk = format!("{}/.local/bin/desk", std::env::var("HOME").unwrap_or_default());
+    Some(net_answer(&run(&desk, &["net", "probe", &iface]).unwrap_or_default()))
+}
+
+/// `online` | `portal [URL]` | `offline` -> (internet, sign-in page)
+fn net_answer(line: &str) -> (bool, String) {
+    match line.trim().split_once(' ').unwrap_or((line.trim(), "")) {
+        ("online", _) => (true, String::new()),
+        ("portal", url) if url.starts_with("http://") || url.starts_with("https://") => (false, url.to_owned()),
+        _ => (false, String::new()),
     }
-    let url = run("curl", &["-s", "-m", "3", "--interface", &iface, "-o", "/dev/null", "-w", "%{redirect_url}", &format!("http://{gw}/")]).unwrap_or_default();
-    Some((false, if url.starts_with("http") { url } else { String::new() }))
 }
 
 /// Hotspot and Tailscale state for the Network page.
@@ -312,5 +317,19 @@ mod join_code_tests {
         assert!(q.iter().all(|r| r.len() == q.len()));
         // finder pattern in the top-left corner
         assert!(q[0][0] && q[0][6] && q[6][0] && !q[1][1]);
+    }
+}
+
+#[cfg(test)]
+mod net_tests {
+    use super::net_answer;
+
+    #[test]
+    fn net_answers() {
+        assert_eq!(net_answer("online\n"), (true, String::new()));
+        assert_eq!(net_answer("portal http://10.0.0.1/login"), (false, "http://10.0.0.1/login".into()));
+        assert_eq!(net_answer("portal file:///etc/passwd"), (false, String::new()));
+        assert_eq!(net_answer("portal"), (false, String::new()));
+        assert_eq!(net_answer(""), (false, String::new()));
     }
 }

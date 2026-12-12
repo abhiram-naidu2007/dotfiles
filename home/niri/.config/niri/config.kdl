@@ -35,8 +35,7 @@ input {
 include optional=true "~/.config/niri/display.kdl"
 
 output "eDP-1" {
-    // no refresh rate given: niri takes the panel's highest (144 Hz)
-    mode "1920x1080"
+    // no mode given: niri takes the panel's preferred one (here 1920x1080 at 144 Hz)
     scale 1
     // variable refresh only for windows that ask for it (games, video: see the window rules)
     variable-refresh-rate on-demand=true
@@ -132,13 +131,12 @@ environment {
     FREETYPE_PROPERTIES "cff:no-stem-darkening=0 autofitter:no-stem-darkening=0"
 }
 
-// Battery: draw with the Intel GPU so the RTX 3050 stays in D3cold (off, 0 W). niri already
-// picks the boot GPU (Intel); this pins it. The by-path name stays the same across boots.
-// For an external monitor on the HDMI port (wired to the NVIDIA card) that lags, render on
-// "/dev/dri/by-path/pci-0000:01:00.0-render" instead while docked, at the cost of battery.
-debug {
-    render-drm-device "/dev/dri/by-path/pci-0000:00:02.0-render"
-}
+// Battery: draw with the integrated GPU so a discrete one stays in D3cold (off, 0 W). niri
+// already picks the boot GPU; gpu.kdl pins it by its by-path name, which stays the same across
+// boots. `install.sh link` writes it for this machine (render-drm-device in a debug block). For
+// an external monitor wired to the discrete card that lags, put that card's
+// /dev/dri/by-path/pci-…-render there instead while docked, at the cost of battery.
+include optional=true "~/.config/niri/gpu.kdl"
 
 spawn-sh-at-startup "swaybg -m fill -i \"$(cat ~/.cache/rice/shown)\""
 spawn-sh-at-startup "desk display auto"

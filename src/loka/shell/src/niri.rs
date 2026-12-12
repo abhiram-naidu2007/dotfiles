@@ -328,6 +328,19 @@ pub enum Action {
     Quit,
 }
 
+/// Pixels per inch of the built-in screen (else the first), in niri's logical pixels: its width
+/// over the size the screen reports (EDID). Those are whole millimetres, so the answer is only
+/// good to about 1 %: rounded to a multiple of 4 (a 340 mm wide 1920 px panel: 144).
+pub fn panel_ppi(path: &str) -> Option<f32> {
+    let v = request(path, &json!("Outputs")).ok()?;
+    let map = v["Ok"]["Outputs"].as_object()?;
+    let mut names: Vec<&String> = map.keys().collect();
+    names.sort_by_key(|n| (!n.starts_with("eDP"), n.as_str()));
+    let o = &map[*names.first()?];
+    let (px, mm) = (o["logical"]["width"].as_f64()?, o["physical_size"][0].as_f64()?);
+    (mm > 50.0).then(|| ((px / (mm / 25.4) / 4.0).round() * 4.0) as f32)
+}
+
 /// One request on its own connection; niri's reply.
 fn request(path: &str, req: &Value) -> std::io::Result<Value> {
     let mut s = UnixStream::connect(path)?;

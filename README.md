@@ -225,7 +225,7 @@ Printable versions: `make -C docs/typst` writes PDFs to `docs/pdf/` (needs `typs
 dotfiles
 ├── home/          stow packages, linked into ~ by install.sh link
 │   ├── niri/        the compositor config and its systemd unit
-│   ├── desk/        desk, loka-settings, loka-idle, loka-key ... and ~/.local/lib/desk/*.sh
+│   ├── desk/        desk, loka-settings (~/.local/lib/loka_settings), loka-idle, loka-key ... and ~/.local/lib/desk/*.sh
 │   ├── rice/        rice, rice-sound, dots, power, plumb, glyph, ql, jail, hotspot, cheat, keys.tsv, math scenes
 │   ├── systemd/     loka, power and the evry index timer as user services
 │   └── apps bash fastfetch flow fontconfig ghostty gtk nvim rofi tmux zathura

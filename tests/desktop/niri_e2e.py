@@ -149,6 +149,34 @@ def main():
         assert sh("niri", "msg", "action", "close-window", env=env).returncode == 0
         until(lambda: len(niri_msg(env, "windows") or []) == 1, "close-window removes window", timeout=5)
         print("ok    niri fullscreen + close-window", flush=True)
+
+        # The one recorder (loka's REC button and Super+Ctrl+R): record, pause, resume, stop, and
+        # the parts come back as one video. Its state and the video stay in this test's folders.
+        # A nested niri cannot hand frames to wf-recorder (no output size, older dmabuf), so a
+        # stand-in films a test pattern with ffmpeg until it gets SIGINT, as wf-recorder does.
+        rec = os.path.join(REPO, "src", "loka", "scripts", "record.sh")
+        vids = os.path.join(tmp, "videos")
+        fake = os.path.join(tmp, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "wf-recorder"), "w") as fh:
+            fh.write('#!/bin/bash\nwhile [ $# -gt 0 ]; do [ "$1" = -f ] && f=$2; shift; done\n'
+                     'exec ffmpeg -v error -re -f lavfi -i testsrc=size=320x240:rate=30 -c:v libx264 -preset ultrafast -y "$f"\n')
+        os.chmod(os.path.join(fake, "wf-recorder"), 0o755)
+        renv = dict(env, PATH=fake + os.pathsep + env.get("PATH", ""))
+        r = sh(rec, "start", "30", vids, "0", "0", "none", "", env=renv)
+        assert r.returncode == 0, f"record.sh start: {r.stderr.strip()[-300:]}"
+        time.sleep(1.5)
+        assert sh(rec, "status", env=renv).stdout.startswith("rec|"), "not recording"
+        assert sh(rec, "pause", env=renv).returncode == 0
+        assert sh(rec, "status", env=renv).stdout.startswith("paused|"), "not paused"
+        assert sh(rec, "pause", env=renv).returncode == 0
+        time.sleep(1.2)
+        f = sh(rec, "stop", env=renv).stdout.strip().splitlines()[-1]
+        dur = float(sh("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f).stdout.strip() or 0)
+        assert 1.8 <= dur <= 6, f"recording is {dur:.1f} s long (2.7 s were filmed)"
+        assert not glob.glob(os.path.join(vids, "*.part*")), "parts left behind"
+        assert sh(rec, "status", env=renv).stdout.strip() == "idle"
+        print(f"ok    recorder: record, pause, resume, stop -> one {dur:.1f} s video", flush=True)
     except Exception as e:
         failed = 1
         print(f"FAIL  {e}", flush=True)

@@ -5,6 +5,13 @@ use crate::anim::Ease;
 use crate::canvas::Rgba;
 use crate::config::home;
 
+/// The worlds' colours and old names: src/theme/worlds.json, the one file the theme writer
+/// (apply.py), rice and Settings read too. Built in, so loka needs no file at run time.
+fn worlds() -> &'static serde_json::Value {
+    static W: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    W.get_or_init(|| serde_json::from_str(include_str!("../../../theme/worlds.json")).unwrap_or_default())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldId {
     /// Graphite and one red signal: near-monochrome, mono type, quick and exact. The default.
@@ -22,13 +29,16 @@ impl WorldId {
 
     /// A world by its name. The names before December 2026 still work: the three worlds that
     /// were dropped (toon, fluent, verse) take their colours from the wallpaper now, as Prism.
+    /// A world by name, or by a name it had before (worlds.json lists them); Signal otherwise.
     pub fn parse(name: &str) -> Self {
-        match name.trim() {
-            "velvet" | "katha" => WorldId::Velvet,
-            "prism" | "sakuga" | "toon" | "fluent" | "verse" => WorldId::Prism,
-            "noir" | "sumi" => WorldId::Noir,
-            _ => WorldId::Signal,
-        }
+        let name = name.trim();
+        let found = |n: &str| Self::ALL.into_iter().find(|w| w.name() == n);
+        found(name)
+            .or_else(|| {
+                let w = worlds().as_object()?;
+                w.iter().find(|(_, v)| v["old"].as_array().is_some_and(|o| o.iter().any(|x| x == name))).and_then(|(k, _)| found(k))
+            })
+            .unwrap_or(WorldId::Signal)
     }
 
     /// The folder and file name: ~/dotfiles/assets/wallpaper/NAME, ~/.cache/rice/world.
@@ -98,7 +108,7 @@ impl World {
             text_weight: if g { 500 } else if p || n { 700 } else { 600 },
             tracking: if g { 1.4 } else if p { 0.4 } else if n { 1.0 } else { 0.0 },
             // one height for every world, so the bar (and the space niri keeps for it) never changes
-            // the 22 pt working height of a Mac's menu bar items (24 px here, see bar.rs PT)
+            // the 22 pt working height of a Mac's menu bar items (24 px here, see bar.rs pt)
             pill_h: 24.0,
             radius: if g { 3.0 } else if p { 2.0 } else if n { 0.0 } else { 11.0 },
             border: if p { 0.0 } else if n { 2.0 } else { 1.0 },
@@ -208,13 +218,9 @@ impl Island {
     }
 
     pub fn from(t: &Theme) -> Self {
-        let h = |s: &str| Rgba::hex(s).unwrap_or(Rgba::new(1.0, 1.0, 1.0, 1.0));
-        let (mut bg, mut fg, mut on, mut crit) = match t.world.id {
-            WorldId::Signal => (h("#000000"), h("#eceff4"), h("#eceff4"), h("#d71921")),
-            WorldId::Prism => (h("#0a0b10"), h("#f4f6fa"), h("#e23a42"), h("#ff4d57")),
-            WorldId::Velvet => (h("#0e1440"), h("#f6ebd3"), h("#e8b04a"), h("#e2553f")),
-            WorldId::Noir => (h("#000000"), h("#f2f2f2"), h("#ffffff"), h("#c8102e")),
-        };
+        let own = &worlds()[t.world.id.name()]["island"];
+        let h = |k: &str| own[k].as_str().and_then(Rgba::hex).unwrap_or(Rgba::new(1.0, 1.0, 1.0, 1.0));
+        let (mut bg, mut fg, mut on, mut crit) = (h("bg"), h("fg"), h("on"), h("crit"));
         let p = &t.pal;
         if p.raw("accent").is_some() {
             if p.raw("mode") == Some("paper") {
@@ -234,5 +240,31 @@ impl Island {
 
     pub fn fg_on(&self, c: Rgba) -> Rgba {
         if c.luma() > 0.6 { self.bg } else { Rgba::new(1.0, 1.0, 1.0, 1.0) }
+    }
+}
+
+#[cfg(test)]
+mod world_file {
+    use super::*;
+
+    #[test]
+    fn worlds_json_matches_the_worlds() {
+        let w = worlds().as_object().expect("worlds.json is an object");
+        let mut names: Vec<&str> = WorldId::ALL.iter().map(|w| w.name()).collect();
+        names.sort_unstable();
+        assert_eq!(w.keys().map(String::as_str).collect::<Vec<_>>(), names);   // serde_json keeps keys sorted
+        for (k, v) in w {
+            for c in ["bg", "fg", "on", "crit"] {
+                assert!(v["island"][c].as_str().and_then(Rgba::hex).is_some(), "{k}: island.{c}");
+            }
+        }
+    }
+
+    #[test]
+    fn old_names_still_parse() {
+        assert_eq!(WorldId::parse("katha"), WorldId::Velvet);
+        assert_eq!(WorldId::parse("verse"), WorldId::Prism);
+        assert_eq!(WorldId::parse(" noir\n"), WorldId::Noir);
+        assert_eq!(WorldId::parse("unknown"), WorldId::Signal);
     }
 }

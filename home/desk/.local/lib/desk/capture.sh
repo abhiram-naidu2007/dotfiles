@@ -5,15 +5,13 @@
 #   desk capture rec stop                  stop it (also: click the red REC pill on the bar)
 #   desk capture rec toggle                stop if recording, else select an area and start
 #   desk capture menu                      all of the above as tiles
-# grim, slurp and wf-recorder. Area: drag a rectangle; Esc or right click cancels.
+# grim and slurp; recordings go through loka's record.sh (wf-recorder). Area: drag a rectangle;
+# Esc or right click cancels.
 . "$HOME/.cache/theme/colors.sh" 2>/dev/null
-RUN="${XDG_RUNTIME_DIR:-$HOME/.cache/run}"   # never /tmp: the pid file decides what is stopped
-[ -d "$RUN" ] || (umask 077; mkdir -p "$RUN")
-PIDFILE="$RUN/rice-rec.pid"
 DESK="$HOME/.local/bin/desk"
+REC="$HOME/dotfiles/src/loka/scripts/record.sh"
 # the screen in front, for grim and wf-recorder (empty: all of them / the first one)
 output() { niri msg -j focused-output 2>/dev/null | jq -r '.name // empty'; }
-OUTFILE="$RUN/rice-rec.path"
 
 # x y w h of a dragged rectangle; the frame is 2 px in the accent colour
 select_area() {
@@ -40,65 +38,28 @@ shot() {
   notify-send -a capture -t 3500 -i "$f" -h string:sound-name:screen-capture "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
 }
 
-recording() { [ -s "$PIDFILE" ] && kill -0 "$(<"$PIDFILE")" 2>/dev/null; }
+# Recording is loka's recorder (record.sh), so the bar's REC pill, pause and stop work on it too.
+recording() { [ "$("$REC" status 2>/dev/null)" != idle ]; }
 
 rec_stop() {
   recording || return 0
-  local pid f
-  pid=$(<"$PIDFILE"); f=$(cat "$OUTFILE" 2>/dev/null)
-  kill -INT "$pid"                                       # wf-recorder finishes the file on SIGINT
-  for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
-  rm -f "$PIDFILE" "$OUTFILE"
+  local f
+  f=$("$REC" stop 2>/dev/null | tail -1)
+  [ -n "$f" ] || return 0
   printf %s "$f" | "$DESK" copy
   notify-send -a capture -t 5000 -i video-x-generic -h boolean:suppress-sound:true "Recording saved" "${f/#$HOME/\~}  ($(du -h "$f" 2>/dev/null | cut -f1))
 path is on the clipboard"
 }
 
+# rec_start area|screen [sound]: sound = what the speakers play
 rec_start() {
-  local geom x=0 y=0 w h f sink
   recording && { rec_stop; return; }
-  if [ "$1" = area ]; then
-    geom=$(select_area) || exit 0
-    read -r x y w h <<< "$geom"
-    [ -n "$w" ] && [ "$w" -gt 16 ] || exit 0
-    sleep 0.15
-  else
-    w=9999 h=9999                                        # the whole screen: wf-recorder takes its size
-  fi
-  w=$(( w / 2 * 2 )); h=$(( h / 2 * 2 ))                 # H.264 needs even sizes
-  if [ "$2" = sound ]; then
-    sink=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk -F'"' '/node.name/ {print $2; exit}')
-  fi
-  if [ "$w" -lt 160 ] || [ "$h" -lt 120 ]; then          # a stray click on the bar or a tiny drag
-    notify-send -a capture -t 3500 -i dialog-warning -h string:sound-name:outcome-failure "Recording not started" "area ${w}x${h} is too small: drag a rectangle"
-    exit 0
-  fi
-  mkdir -p "$HOME/Videos"
-  f="$HOME/Videos/rec-$(date +%F_%H-%M-%S).mp4"
-  # Hardware path (Intel/AMD VAAPI): the frame is uploaded as it is and converted and encoded on
-  # the GPU, about 17% of one core at 1080p30. Converting on the CPU costs a whole core, so
-  # x264 is only the fallback for machines without a VAAPI encoder.
-  local node gpu=
-  for node in /dev/dri/renderD*; do
-    case "$(basename "$(readlink -f "/sys/class/drm/${node##*/}/device/driver")")" in i915|xe|amdgpu|radeon) gpu=$node; break ;; esac
-  done
-  # wf-recorder: the compositor hands over frames (screencopy); VAAPI encodes on the Intel GPU
-  local wf=(wf-recorder -y -r 30 -f "$f") o
-  if [ "$1" = area ]; then wf+=(-g "${x},${y} ${w}x${h}"); else o=$(output); [ -n "$o" ] && wf+=(-o "$o"); fi
-  [ -n "$sink" ] && wf+=(--audio="$sink.monitor")
-  if [ -n "$gpu" ]; then
-    setsid "${wf[@]}" -c h264_vaapi -d "$gpu" >/dev/null 2>&1 < /dev/null &
-    echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
-    sleep 0.7
-  fi
-  if ! recording; then
-    rm -f "$f"
-    setsid "${wf[@]}" -c libx264 -p preset=ultrafast -p crf=22 >/dev/null 2>&1 < /dev/null &
-    echo $! > "$PIDFILE"; echo "$f" > "$OUTFILE"
-    sleep 0.5
-  fi
-  if recording; then notify-send -a capture -t 2500 -i media-record -h boolean:suppress-sound:true "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
-  else rm -f "$PIDFILE" "$OUTFILE"; notify-send -a capture -u critical -h string:sound-name:outcome-failure "Recording did not start" "wf-recorder exited"; fi
+  local where sys=0
+  [ "$1" = area ] && where=area || where=$(output)
+  [ "$2" = sound ] && sys=1
+  # record.sh says itself when it cannot start (too small, no encoder); Esc just returns
+  "$REC" start 30 "$HOME/Videos" "$sys" 0 "" "$where" >/dev/null 2>&1 || exit 0
+  notify-send -a capture -t 2500 -i media-record -h boolean:suppress-sound:true "Recording" "click REC on the bar, or Super+Ctrl+R, to stop"
 }
 
 menu() {

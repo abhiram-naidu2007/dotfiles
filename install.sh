@@ -76,6 +76,23 @@ packages() {
   command -v wal >/dev/null || run uv tool install 'pywal16==3.8.15'
 }
 
+# ~/.config/niri/gpu.kdl: niri draws on the GPU the firmware started on (the integrated one),
+# named by its PCI path, so the discrete card can stay off. Written only when it changes.
+gpu_kdl() {
+  local n f="$HOME/.config/niri/gpu.kdl" path='' want
+  for n in /sys/class/drm/renderD*; do
+    [ "$(cat "$n/device/boot_vga" 2>/dev/null)" = 1 ] || continue
+    path="/dev/dri/by-path/pci-$(basename "$(readlink -f "$n/device")")-render"
+    [ -e "$path" ] && break
+    path=''
+  done
+  [ -n "$path" ] || return 0
+  want=$(printf '// written by install.sh link: render on the boot GPU\ndebug {\n    render-drm-device "%s"\n}' "$path")
+  [ "$(cat "$f" 2>/dev/null)" = "$want" ] && return 0
+  run mkdir -p "${f%/*}"
+  if [ "$DRY" = 1 ]; then echo "[dry-run] write $f ($path)"; else printf '%s\n' "$want" > "$f.tmp" && mv "$f.tmp" "$f"; fi
+}
+
 link() {
   local backup pkg f rel target
   backup="$BACKUP/$(date +%F)"
@@ -90,7 +107,8 @@ link() {
     done < <(find "$DOT/home/$pkg" -type f)
   done
   run stow --no-folding -d "$DOT/home" -t "$HOME" -R "${STOW_PKGS[@]}"
-  run git -C "$DOT" config core.hooksPath .githooks
+  gpu_kdl
+  [ "$(git -C "$DOT" config core.hooksPath)" = .githooks ] || run git -C "$DOT" config core.hooksPath .githooks
 }
 
 build() {

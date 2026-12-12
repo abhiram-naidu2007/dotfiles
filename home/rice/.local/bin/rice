@@ -41,7 +41,9 @@ PICTURES="$HOME/Pictures/wallpapers"
 WALLS=("$DOT/assets/wallpaper" "$PICTURES")
 SCENE_DIR="$DATA/mathwall/scenes"
 MODES=(night paper)
-WORLDS=(signal velvet prism noir)
+# the worlds, from the one file every program reads (src/theme/worlds.json)
+mapfile -t WORLDS < <(jq -r 'keys_unsorted[]' "$DOT/src/theme/worlds.json" 2>/dev/null)
+[ ${#WORLDS[@]} -gt 0 ] || WORLDS=(signal velvet prism noir)
 # the names before December 2026 (toon, fluent and verse were folded into prism)
 old_world() { case $1 in meridian) echo signal ;; katha) echo velvet ;; sakuga|toon|fluent|verse) echo prism ;; sumi) echo noir ;; *) echo "$1" ;; esac; }
 LOKA_WALLS="$DOT/assets/wallpaper"
@@ -295,6 +297,7 @@ paper_wall() {
   local src=$1 out
   src=$(fitted "$src")
   . "$HOME/.cache/theme/colors.sh"
+  # shellcheck disable=SC2154  # fg and bg come from the palette file
   out="$CACHE/paper-$(printf '%s' "$src$(stat -c %Y "$src")$fg$bg" | md5sum | cut -c1-12).png"
   if [ ! -s "$out" ]; then
     magick "$src" -colorspace Gray -auto-level -sigmoidal-contrast 3x45% \

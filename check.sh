@@ -35,7 +35,8 @@ files_with_shebang() {
 
 check_sh() {
     mapfile -t f < <(files_with_shebang '^#!.*(ba|da)?sh( |$)')
-    shellcheck -S warning -e SC1090,SC1091,SC2154,SC2254 "${f[@]}"
+    # SC2154 (a variable never assigned) stays on: the few that come from the palette file say so
+    shellcheck -S warning -e SC1090,SC1091,SC2254 "${f[@]}"
 }
 
 check_py() {
@@ -45,11 +46,16 @@ check_py() {
 }
 
 check_rust() {
-    local m
+    local m prof=(--release)
+    # A commit checks in the debug profile: incremental, seconds instead of a fat-LTO release
+    # build. make check (and dots doctor) still check the release build that is installed.
+    [ "$mode" = staged ] && prof=()
+    # the flags install.sh and make e2e build with, so they all share one build cache
+    export RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}"
     for m in src/loka/shell src/evry; do
-        cargo clippy --quiet --release --manifest-path "$m/Cargo.toml" -- -D warnings || return 1
+        cargo clippy --quiet "${prof[@]}" --manifest-path "$m/Cargo.toml" -- -D warnings || return 1
     done
-    cargo test --quiet --release --manifest-path src/loka/shell/Cargo.toml >/dev/null || return 1
+    cargo test --quiet "${prof[@]}" --manifest-path src/loka/shell/Cargo.toml >/dev/null || return 1
 }
 
 check_zig() {
@@ -140,7 +146,6 @@ check_install() {
     tmp=$(mktemp -d)
     HOME=$tmp ./install.sh link >/dev/null || { rm -rf "$tmp"; return 1; }
     broken=$(find "$tmp" -xtype l)
-    git config core.hooksPath .githooks
     rm -rf "$tmp"
     [ -z "$broken" ] || { echo "broken links: $broken"; return 1; }
 }
@@ -169,7 +174,7 @@ check_secrets() {
 
 touched '\.sh$|/bin/|/lib/|/scripts/|install\.sh' && stage shell check_sh
 touched '\.py$|/bin/' && stage python check_py
-touched '^src/(loka/shell|evry)/.*\.(rs|toml)$' && stage rust check_rust
+touched '^src/(loka/shell|evry)/.*\.(rs|toml)$|^src/theme/worlds\.json$' && stage rust check_rust
 touched '\.c$' && stage c check_c
 touched '^src/lekha/' && stage zig check_zig
 touched '^home/niri/' && stage niri check_niri
