@@ -147,7 +147,17 @@ pub fn clear(pm: &mut Pixmap, r: IRect) {
     }
 }
 
+/// Glyph coverage as drawn: a gentle curve (coverage^(1/1.3)) that fills the partly covered
+/// edge pixels of thin stems, so 11 to 13 px text on a 144 ppi panel keeps the weight it has
+/// on a Mac (CoreText smooths text heavier than a plain coverage mask). Full and empty pixels
+/// are unchanged, so edges stay as sharp.
+fn text_coverage() -> &'static [u8; 256] {
+    static LUT: std::sync::OnceLock<[u8; 256]> = std::sync::OnceLock::new();
+    LUT.get_or_init(|| std::array::from_fn(|i| (255.0 * (i as f32 / 255.0).powf(1.0 / 1.3) + 0.5) as u8))
+}
+
 pub fn blend_mask(pm: &mut Pixmap, x0: i32, y0: i32, w: i32, h: i32, mask: &[u8], c: Rgba) {
+    let lut = text_coverage();
     let pw = pm.width() as i32;
     let ph = pm.height() as i32;
     let (cr, cg, cb, ca) = (c.r * 255.0, c.g * 255.0, c.b * 255.0, c.a);
@@ -162,16 +172,16 @@ pub fn blend_mask(pm: &mut Pixmap, x0: i32, y0: i32, w: i32, h: i32, mask: &[u8]
             if x < 0 || x >= pw {
                 continue;
             }
-            let m = mask[(j * w + i) as usize] as f32 / 255.0 * ca;
+            let m = lut[mask[(j * w + i) as usize] as usize] as f32 / 255.0 * ca;
             if m <= 0.0 {
                 continue;
             }
             let o = ((y * pw + x) * 4) as usize;
             let inv = 1.0 - m;
-            data[o] = (cr * m + data[o] as f32 * inv) as u8;
-            data[o + 1] = (cg * m + data[o + 1] as f32 * inv) as u8;
-            data[o + 2] = (cb * m + data[o + 2] as f32 * inv) as u8;
-            data[o + 3] = (255.0 * m + data[o + 3] as f32 * inv) as u8;
+            data[o] = (cr * m + data[o] as f32 * inv + 0.5) as u8;
+            data[o + 1] = (cg * m + data[o + 1] as f32 * inv + 0.5) as u8;
+            data[o + 2] = (cb * m + data[o + 2] as f32 * inv + 0.5) as u8;
+            data[o + 3] = (255.0 * m + data[o + 3] as f32 * inv + 0.5) as u8;
         }
     }
 }

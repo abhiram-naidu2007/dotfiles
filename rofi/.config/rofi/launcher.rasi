@@ -33,7 +33,7 @@ textbox-caption {
     border-radius: 0 0 12px 12px;
     background-image: @veil;
     text-color: @fg;
-    font: "Inter 10";
+    font: "Inter 10.5";
     markup: true;
     content: "(=^･ω･^=)";
 }

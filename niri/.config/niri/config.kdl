@@ -119,6 +119,9 @@ environment {
     ELECTRON_OZONE_PLATFORM_HINT "auto"
     // Java apps (Ghidra, JetBrains) show blank windows under xwayland-satellite without this
     _JAVA_AWT_WM_NONREPARENTING "1"
+    // FreeType stem darkening, as in ~/.config/environment.d/50-fonts.conf; set here as well so
+    // apps niri starts get it after a config reload, without logging out
+    FREETYPE_PROPERTIES "cff:no-stem-darkening=0 autofitter:no-stem-darkening=0"
 }
 
 // Battery: draw with the Intel GPU so the RTX 3050 stays in D3cold (off, 0 W). niri already

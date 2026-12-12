@@ -267,7 +267,11 @@ def gsettings_sync(p):
         "color-scheme": "prefer-dark" if p["prefer_dark"] == "1" else "prefer-light",
         "cursor-theme": "catppuccin-mocha-peach-cursors",
         "cursor-size": "24",
-        "font-name": "Inter 10",
+        # 10.5 pt at 96 dpi is 14 px: on this 144 ppi panel Inter's x-height comes out at the
+        # 1.35 mm of a Mac's 13 pt system text. Grayscale, slight hinting: see fonts.conf.
+        "font-name": "Inter 10.5",
+        "font-antialiasing": "grayscale",
+        "font-hinting": "slight",
     }
     if os.environ.get("WAYLAND_DISPLAY"):
         want["icon-theme"] = p["icon_theme"]

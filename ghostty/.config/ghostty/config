@@ -2,6 +2,8 @@
 config-file = colors
 font-family = JetBrainsMono Nerd Font
 font-feature = -calt
+# the auto-hinter for every font, so FreeType stem darkening (environment.d) reaches it
+freetype-load-flags = hinting,force-autohint,light
 font-size = 12
 adjust-cell-height = 8%
 window-padding-x = 6

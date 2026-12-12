@@ -172,3 +172,4 @@ fn shape<'a>(sys: &mut FontSystem, shaped: &'a mut HashMap<TextStyle, HashMap<St
     }
     &by_text[text]
 }
+
