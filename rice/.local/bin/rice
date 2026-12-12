@@ -102,17 +102,31 @@ is_video() { case "${1,,}" in *.mp4|*.webm|*.mkv|*.mov) return 0 ;; esac; return
 world_scene() { local b=${2##*/}; echo "loka-$1-${b%.*}"; }
 world_link() { local f=$2 ext=${2##*.}; mkdir -p "$SCENE_DIR"; ln -sfn "$(readlink -f "$f")" "$SCENE_DIR/$(world_scene "$1" "$f").$ext"; }
 world_thumb() {
-  local f=$1 out src
+  local f=$1 out src lk
   out="$CACHE/thumbs/world-$(printf '%s' "$(readlink -f "$f")" | md5sum | cut -c1-12)-card.png"
   if [ ! -s "$out" ] || [ "$f" -nt "$out" ]; then
     mkdir -p "$CACHE/thumbs"
-    src="$out.src.png"
-    if is_video "$f"; then ffmpeg -nostdin -loglevel quiet -y -ss 1 -i "$f" -frames:v 1 "$src"; else magick "$f" "$src"; fi
-    magick "$src" -resize 766x360^ -gravity center -extent 766x360 \
-      \( -size 766x360 xc:black -fill white -draw "polygon 126,0 766,0 640,360 0,360" \) \
-      -alpha off -compose CopyOpacity -composite \
-      -fill none -stroke 'rgba(255,255,255,0.22)' -strokewidth 2 -draw "polygon 127,1 764,1 639,359 2,359" "$out"
-    rm -f "$src"
+    # One thumbnail at a time, machine-wide: callers that arrive together wait here and then
+    # find it made. Each magick is capped (256 MB of pixels in memory, the rest on disk) and
+    # the process at 1.5 GB, so even a flood of callers cannot fill the memory.
+    exec {lk}>"$CACHE/thumbs/.lock"
+    flock "$lk"
+    if [ ! -s "$out" ] || [ "$f" -nt "$out" ]; then
+      src="$out.$$.src.png"
+      (
+        ulimit -v 1572864
+        export MAGICK_MEMORY_LIMIT=256MiB MAGICK_MAP_LIMIT=512MiB MAGICK_THREAD_LIMIT=2
+        if is_video "$f"; then nice ffmpeg -nostdin -loglevel quiet -y -ss 1 -i "$f" -frames:v 1 "$src"
+        else nice magick "${f}[0]" -resize '1532x720^' "$src"; fi &&
+        nice magick "$src" -resize 766x360^ -gravity center -extent 766x360 \
+          \( -size 766x360 xc:black -fill white -draw "polygon 126,0 766,0 640,360 0,360" \) \
+          -alpha off -compose CopyOpacity -composite \
+          -fill none -stroke 'rgba(255,255,255,0.22)' -strokewidth 2 -draw "polygon 127,1 764,1 639,359 2,359" "PNG32:$out.$$" &&
+        mv -f "$out.$$" "$out"
+      )
+      rm -f "$src" "$out.$$"
+    fi
+    exec {lk}>&-
   fi
   echo "$out"
 }

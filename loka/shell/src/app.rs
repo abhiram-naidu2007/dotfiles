@@ -1,4 +1,5 @@
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec};
@@ -222,17 +223,33 @@ impl App {
         self.m.scene = scene;
         self.m.live = live;
         self.m.mood = mood;
-        let cur = std::fs::read_to_string(home().join(".local/state/rice/wallpaper")).unwrap_or_default().trim().to_owned();
-        let world = self.m.world.clone();
+        // One look-up at a time. A theme change touches several files, each one a wake-up; a
+        // thread per wake-up once ran 93 thumbnail jobs at once and filled the memory. Later
+        // requests only mark the running one to go again, reading the state afresh.
+        static BUSY: AtomicBool = AtomicBool::new(false);
+        static AGAIN: AtomicBool = AtomicBool::new(false);
+        AGAIN.store(true, Ordering::SeqCst);
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let w = self.waker();
         std::thread::spawn(move || {
-            let out = run_out(&[&home().join(".local/bin/rice").to_string_lossy(), "world-walls", &world]);
-            let state = std::fs::read_to_string(home().join(format!(".local/state/rice/world-{world}"))).unwrap_or_default().trim().to_owned();
-            let want = if state.is_empty() { cur } else { state };
-            let row = out.lines().map(|l| l.split('|').collect::<Vec<_>>()).find(|p| p.len() >= 3 && p[0] == want);
-            if let Some(p) = row {
-                let name = std::path::Path::new(p[0]).file_stem().map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default();
-                w.send(services::Msg::Wall(name, p[1] == "video", p[2].to_owned()));
+            while AGAIN.swap(false, Ordering::SeqCst) {
+                let world = std::fs::read_to_string(theme::world_path()).unwrap_or_default().trim().to_owned();
+                let cur = std::fs::read_to_string(home().join(".local/state/rice/wallpaper")).unwrap_or_default().trim().to_owned();
+                let out = run_out(&[&home().join(".local/bin/rice").to_string_lossy(), "world-walls", &world]);
+                let state = std::fs::read_to_string(home().join(format!(".local/state/rice/world-{world}"))).unwrap_or_default().trim().to_owned();
+                let want = if state.is_empty() { cur } else { state };
+                let row = out.lines().map(|l| l.split('|').collect::<Vec<_>>()).find(|p| p.len() >= 3 && p[0] == want);
+                if let Some(p) = row {
+                    let name = std::path::Path::new(p[0]).file_stem().map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default();
+                    w.send(services::Msg::Wall(name, p[1] == "video", p[2].to_owned()));
+                }
+                BUSY.store(false, Ordering::SeqCst);
+                // a request that came in after the check above but before BUSY cleared
+                if !AGAIN.load(Ordering::SeqCst) || BUSY.swap(true, Ordering::SeqCst) {
+                    break;
+                }
             }
         });
     }
