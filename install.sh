@@ -287,7 +287,7 @@ tune() {
 # Network, measured 2026-12-12: the only ethernet profile shared this laptop's internet OUT over
 # the cable (ipv4.method shared), so a cable into a wall socket gave no internet and the laptop
 # answered other machines' address requests there. And no hotspot could run beside Wi-Fi.
-#   1. "Wired": an ordinary DHCP profile, tried first; a profile that shares (a cable straight to
+#   1. "Wired": an ordinary DHCP profile, behind Wi-Fi for the internet; a profile that shares (a cable straight to
 #      a Raspberry Pi) only comes up when nothing on the cable hands out an address (12 s).
 #   2. ap0, a second interface on the Wi-Fi card, for the Personal Hotspot (hotspot, loka).
 #   3. Tailscale: this user as its operator, so loka's switch can turn it on and off.
@@ -300,7 +300,14 @@ network() {
   if [ -n "$eth" ] && ! nmcli -t -f NAME connection show | grep -qx Wired; then
     run nmcli connection add type ethernet ifname "$eth" con-name Wired \
       connection.autoconnect yes connection.autoconnect-priority 20 connection.autoconnect-retries 1 \
-      ipv4.method auto ipv4.dhcp-timeout 12 ipv4.may-fail no ipv6.method auto ipv6.may-fail yes
+      ipv4.method auto ipv4.dhcp-timeout 12 ipv4.may-fail no ipv6.method auto ipv6.may-fail yes \
+      ipv4.route-metric 700 ipv6.route-metric 700
+  fi
+  # Wi-Fi before the cable (Wi-Fi's routes are 600): measured 2026-12-12, the campus wall socket
+  # hands out an address (10.40.x) but passes no IPv4 internet, and NetworkManager's check still
+  # called it full, so a cable in front took IPv4 away. Without Wi-Fi the cable is still used.
+  if nmcli -t -f NAME connection show | grep -qx Wired; then
+    run nmcli connection modify Wired ipv4.route-metric 700 ipv6.route-metric 700
   fi
   if [ -n "$wl" ]; then
     run sudo install -Dm644 "$DOT/network/70-wifi-ap.rules" /etc/udev/rules.d/70-wifi-ap.rules
