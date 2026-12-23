@@ -127,7 +127,7 @@ def main():
             layers = until(lambda: (lambda ls: ls if any(x.get("namespace") == "loka" for x in ls or []) else None)(niri_msg(env, "layers")), "loka layer surfaces", timeout=10)
             ns = sorted({x.get("namespace") for x in layers})
             assert "loka" in ns and "loka-island" in ns, f"missing loka layers: {ns}"
-            for msg in ("controls", "close"):
+            for msg in ("controls", "powermenu", "close"):
                 rc = sh(loka, "msg", msg, env=env).returncode
                 assert rc == 0, f"loka msg {msg} failed: {rc}"
                 time.sleep(0.2)

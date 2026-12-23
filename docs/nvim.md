@@ -1,10 +1,9 @@
 # Neovim: map of this config
 
-Config: `~/dotfiles/home/nvim/.config/nvim` (linked to `~/.config/nvim`). 39 plugins, about 55 ms to start (about 200 ms opening a code file);
-almost everything loads on first use. Old config: `~/.local/state/dotfiles/backup/2026-11-10/nvim`.
+Config: `~/dotfiles/home/nvim/.config/nvim` (linked to `~/.config/nvim`). Almost everything loads on first use.
 
 **Lost?** Press `Space` and wait: a popup lists every key that can follow. `Space f k` searches all keys.
-`Space t l` lists tricks. `:Lazy` shows plugins, `:Mason` language servers, `:checkhealth` problems.
+`F1` lists every Vim command, also while typing: search by what you want (`delete`, `select`, `replace`). `:Lazy` shows plugins, `:Mason` language servers, `:checkhealth` problems.
 
 ## Daily keys (`Space` = leader)
 | Keys | What |
@@ -17,7 +16,7 @@ almost everything loads on first use. Old config: `~/.local/state/dotfiles/backu
 | `Space f r` `f h` `f k` `f s` `f d` `f u` | recent files, help, key maps, symbols, problems, undo history |
 | `Space w` / `Ctrl+S` | write |
 | `Space b d` | close buffer. `Space b o` closes the others |
-| `Space r` | **run this file** (python, rust, c, c++, lua, sh, fish, js). `input.txt` beside it is fed in. In a `.typ` file: live PDF in zathura |
+| `Space r` | **run this file** (python, rust, c, c++, lua, sh, js). `input.txt` beside it is fed in. In a `.typ` file: live PDF in zathura |
 | `Ctrl+/` | terminal (again to hide). `Esc Esc` leaves terminal mode |
 | `Space s v` `s h` `s x` `s e` | split right, split below, close split, equal sizes. `Ctrl+h j k l` or `Alt+h j k l` moves between splits; `Alt` also crosses into tmux panes |
 | `s` + two characters | jump anywhere on screen (flash). `S` selects by syntax node |
@@ -28,7 +27,7 @@ almost everything loads on first use. Old config: `~/.local/state/dotfiles/backu
 | `Space S` | search and replace in all files, live preview (grug-far). In visual mode: the selection |
 | `Space x x` `x X` `x s` `x r` | problems in the project, in this file, symbols outline, definitions and references (trouble). `]q` `[q` walk the open list |
 | `Space c d` | explain the problem on this line. `]d` `[d` next / previous problem |
-| `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g r` undo it, `Space g b` blame |
+| `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g a` stage it, `Space g r` undo it, `Space g b` blame, `Space g v` diffview |
 | `F9` `F5` `F10` `F11` `Shift+F11` `Shift+F5` | debugger, as in VS Code: breakpoint, start / continue, step over, step into, step out, stop. Same on `Space d b` `d c` `d o` `d i` `d O` `d t`. Python uses debugpy; C, C++ and Rust use gdb. In C / C++, `F5` offers "Build and debug this file" (`-g -O0`), "Debug a program" and "Attach" |
 | `Space T t` `T f` `T a` `T l` `T d` | tests (pytest, cargo): nearest, this file, all, last again, debug nearest. `T s` test tree, `T o` output, `]t` `[t` next / previous failed test |
 | `Space u …` | toggles: `w` wrap, `s` spelling, `d` diagnostics, `h` inlay hints, `z` zen, `a` animations |
@@ -36,11 +35,12 @@ almost everything loads on first use. Old config: `~/.local/state/dotfiles/backu
 
 Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` opens it, `Ctrl+E` closes it.
 
-## Tricks (`Space t`)
+## Commands and tricks (`F1`, `Space t`)
 | Keys | What |
 |---|---|
 | `Space t t` | one trick to practise (also on the start screen) |
-| `Space t l` | all tricks, searchable (`lua/rice/tricks.lua`: add your own) |
+| `F1` or `Space t l` | every Vim command and nvim key, searchable by key or by what it does |
+| `Super+/` then `vim` | the same list in rofi; `cheat vim` in a terminal. All three read `~/.local/share/rice/keys.tsv`: add your own there |
 | `Space t k` | this file |
 
 ## Learning plan

@@ -11,8 +11,8 @@ git push                   (new branch: git push -u origin HEAD)
 ```
 In Neovim: `Space g g` lazygit (`space` stage, `c` commit, `P` push, `p` pull, `?` keys), `]h` `[h` walk changes, `Space g a` stage a hunk, `Space g r` undo it, `Space g b` blame.
 
-## Helpers (bash functions)
-`gsync` fetch and rebase on the remote · `gfixup` fixup commit for a picked commit · `gria` rebase from a picked commit with fixups squashed · `gamend` amend, same message · `grecent` branches by date · `ggone` delete branches whose remote is gone (asks).
+## Helpers (bash functions & aliases)
+`gsync` fetch and rebase on the remote · `gfixup` fixup commit for a picked commit · `gria` rebase from a picked commit with fixups squashed · `gamend` (alias) amend, same message · `grecent` branches by date · `ggone` delete branches whose remote is gone (asks).
 
 ## Branches
 | Command | What |

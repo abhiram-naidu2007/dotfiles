@@ -201,7 +201,9 @@ def main():
     open(os.path.join(state, "lazygit", "state.yml"), "w").write("startuppopupversion: 99\n")
     venv = sh("uv", "venv", "-q", os.path.join(work, ".venv"))
     if venv.returncode == 0:
-        sh("uv", "pip", "install", "-q", "--offline", "--python", os.path.join(work, ".venv", "bin", "python"), "pytest")
+        pip = ["uv", "pip", "install", "-q", "--python", os.path.join(work, ".venv", "bin", "python"), "pytest"]
+        if sh(*pip, "--offline").returncode != 0:
+            subprocess.run(pip, capture_output=True, timeout=60)
     open(os.path.join(work, ".gitignore"), "w").write(".venv/\n__pycache__/\n.pytest_cache/\n.nvim.sock\n.gitignore\n")
     for g in (["init", "-q"], ["add", "-A"], ["-c", "user.name=e2e", "-c", "user.email=e2e@localhost", "commit", "-qm", "fixture"]):
         sh("git", *g, cwd=work)

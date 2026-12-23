@@ -16,17 +16,17 @@ niri arranges windows in columns that scroll sideways, with workspaces stacked a
 
 loka is the bar at the top, written in Rust. The same program also runs the notification popups, the control centre, the tray, the clipboard history and a small "dynamic island" in the middle that shows the time, music and recordings. It uses about 30 MB of memory and close to no CPU when nothing is happening.
 
-Settings (Super+I) covers Wi-Fi, Bluetooth, sound, displays, keyboard and trackpad. It checks every change with `niri validate` before applying it, so a mistake can't break the session.
+Settings (Super+,) covers Wi-Fi, Bluetooth, sound (a full mixer, up to 150 %), displays, windows, keyboard, trackpad, default and startup apps, printers and updates. It checks every niri change with `niri validate` before applying it, so a mistake can't break the session.
 
 evry finds files by name as you type. It searches my whole disk, about 865,000 files, in roughly 10 ms per query, and it doesn't keep anything running in the background.
 
 [lekha](https://github.com/abhiram-naidu2007/lekha) is my notes app for typing and handwriting. It lives in its own repository; the installer builds it.
 
-The look comes in four "worlds" that recolour every program at once. Signal is graphite with one red accent and is the default. Velvet is indigo, gold and rose with Telugu lettering. Prism takes its colours from your wallpaper. Noir is black and white. There's also a cream "paper" mode for reading at night.
+The look comes in three Swiss/Braun monochrome "worlds" that recolour every program at once — pure black or deep obsidian charcoal, `2px` window borders that shade from the first accent to the second, `10px` corners, blurred glass behind windows, zero shadows, `Inter` + `JetBrainsMono Nerd Font` only. **Signal** is Braun obsidian charcoal with one surgical red accent (the default). **Noir** is pure OLED black with sharp `0px` corners and Nothing red for errors. **Prism** pulls its accent hues from your wallpaper with the same shapes as Signal. There's also an archival cream **paper** mode for reading.
 
 There's a small set of sounds too, all in one musical key, where each sound means one thing: a rising sound for yes or on, a falling one for no or off. Do Not Disturb silences notifications but still lets you hear your own actions.
 
-Neovim, ghostty, bash, tmux, rofi and zathura are set up to match.
+Neovim, ghostty, bash, fish, tmux, rofi and zathura are set up to match.
 
 ## Install
 
@@ -40,17 +40,24 @@ Then log out and choose Niri on the login screen. The installer is safe to run a
 
 ## Keys
 
-Super is the Windows key, and Super+/ shows every shortcut.
+Super is the Windows key. Super+/ searches every shortcut, and Super+Shift+/ shows them on a picture of the keyboard. That picture is drawn from the real config, so it can't go out of date the way my notes do.
+
+<img src="docs/keyboard.png" alt="Keyboard with every shortcut on its key" width="100%">
+
+The right hand does most of the work: `j` and `k` step through windows and workspaces, `h` and `l` go sideways.
 
 | Key | What it does |
 |---|---|
 | Super+Space | Launcher for apps, files, the web, a calculator and open windows |
 | Super+O | Find a file |
-| Super+A, S, D, F, G | Workspaces 1 to 5 |
-| Super+X, N, I | Control centre, notifications, Settings |
+| Super+1 to 0 | Workspaces (Shift takes the window there with you, Ctrl sends it and you stay) |
+| Super+U, Super+; | Back to the last workspace, drop-down terminal |
+| Super+I, N, Comma | Control centre, notifications, Settings |
 | Super+C, Super+. | Clipboard history, emoji and symbols |
-| Super+Shift+N, Super+Alt+N | Notes, or a quick note from anywhere |
-| PrtSc, Super+Shift+S | Screenshot of the screen, or of an area |
+| Super+Shift+N, Super+Ctrl+N | Notes, or a quick note from anywhere |
+| PrtSc, Super+S | Screenshot of the screen, or of an area |
+| Super+Shift+W | World & wallpaper card picker (`Tab`/`j`/`k` world, `h`/`l` wall, `Enter` apply, `Esc` close) |
+| Super+Shift+T | Toggle Night / Paper mode |
 | Super+Esc | Power menu |
 
 Caps Lock works as Esc when tapped and Ctrl when held. Holding Right Alt turns `h j k l` into arrow keys in every program. On the trackpad, three fingers move between windows and workspaces and four fingers open the overview.
@@ -58,8 +65,8 @@ Caps Lock works as Esc when tapped and Ctrl when held. Holding Right Alt turns `
 ## Changing the look
 
 ```sh
-rice world velvet            # signal, velvet, prism or noir
-rice mode paper              # paper for reading, night for normal
+rice world signal            # or noir, prism
+rice mode paper              # archival cream for reading, night for dark
 rice wall ~/Pictures/x.png   # set a wallpaper; Prism recolours to match it
 ```
 
@@ -77,17 +84,17 @@ The tests run on their own hidden displays, so they never touch the desktop you'
 
 ## A few rules I stick to
 
-If memory runs out, the biggest program gets stopped instead of the whole desktop freezing. Wi-Fi passwords are never passed on a command line, and the clipboard history skips anything copied from a password manager. Files I don't trust are opened inside `jail`, which only lets a program see the files you name and gives it no network. And "fast" has to be a measured number: `deskbench` reports memory, CPU wake-ups and whether the NVIDIA card stayed asleep.
+If memory runs out, the biggest program gets stopped instead of the whole desktop freezing. Wi-Fi passwords are never passed on a command line, and the clipboard history skips anything copied from a password manager. Files I don't trust are opened inside `jail`, which only lets a program see the files you name and gives it no network.
 
 ## Layout
 
 ```
 home/     config files, linked into ~
-src/      the programs: loka, evry, theme, mathwall and others
+src/      the programs: loka, evry, theme, art, limusic, thorium
 system/   the few files that go under /etc
 assets/   wallpapers, one folder per world
-docs/     printable cheat sheets for the keyboard, Neovim, git and bash
-tests/    the hidden Neovim and niri tests
+docs/     markdown cheat sheets for the keyboard, Neovim, git and bash
+tests/    the hidden Neovim, niri and shortcut tests
 ```
 
 ## Thanks
