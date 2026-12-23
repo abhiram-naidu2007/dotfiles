@@ -293,7 +293,23 @@ fn wifi(w: &Waker) -> zbus::Result<()> {
     let events = changes("org.freedesktop.NetworkManager")?;
     let mut last = wifi_read(&conn)?;
     w.send(Msg::Wifi(last.clone()));
-    for _ in events {
+    let mut last_ap = std::time::Instant::now();
+    for msg in events {
+        let Ok(msg) = msg else { continue };
+        let hdr = msg.header();
+        let iface = hdr.interface().map(|i| i.as_str()).unwrap_or("");
+        let member = hdr.member().map(|m| m.as_str()).unwrap_or("");
+        // Skip noisy nearby-AP property updates; poll active strength at most every 3 s.
+        if iface == "org.freedesktop.NetworkManager.AccessPoint"
+            || (member == "PropertiesChanged"
+                && hdr.path().is_some_and(|p| p.as_str().contains("/AccessPoint/")))
+        {
+            let now_t = std::time::Instant::now();
+            if now_t.duration_since(last_ap) < std::time::Duration::from_secs(3) {
+                continue;
+            }
+            last_ap = now_t;
+        }
         let now = wifi_read(&conn)?;
         if now != last {
             last = now.clone();
@@ -369,7 +385,13 @@ fn bluetooth(w: &Waker) -> zbus::Result<()> {
     let (mut last, mut ldevs) = bt_read(&conn).unwrap_or((Bt { powered: false, connected: String::new(), battery: -1 }, Vec::new()));
     w.send(Msg::Bt(last.clone()));
     w.send(Msg::BtDevs(ldevs.clone()));
-    for _ in events {
+    for msg in events {
+        let Ok(msg) = msg else { continue };
+        let hdr = msg.header();
+        let member = hdr.member().map(|m| m.as_str()).unwrap_or("");
+        if !matches!(member, "PropertiesChanged" | "InterfacesAdded" | "InterfacesRemoved") {
+            continue;
+        }
         let (now, devs) = bt_read(&conn)?;
         if now != last {
             last = now.clone();

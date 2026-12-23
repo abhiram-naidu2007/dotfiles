@@ -17,10 +17,7 @@ impl App {
             self.night_light();
         }
         if old.term_opacity != new.term_opacity {
-            let d = home().join(".config/ghostty");
-            let _ = std::fs::create_dir_all(&d);
-            let _ = std::fs::write(d.join("opacity"), format!("background-opacity = {:.2}\n", new.term_opacity as f32 / 100.0));
-            spawn(&["pkill", "-USR2", "-x", "ghostty"]);
+            apply_term_opacity(new.term_opacity);
         }
     }
 
@@ -250,11 +247,12 @@ impl App {
                     self.m.art_dot = None;
                     self.isl.art = None;
                     self.isl.art_dot = None;
+                    self.isl.mark();
                     if !art.is_empty() {
                         let w = self.waker();
                         std::thread::spawn(move || {
-                            let paths: Vec<String> = [("44", "10"), ("72", "14"), ("26", "13")].iter().map(|(s, r)| run_out(&["loka-art", &art, s, r]).trim().to_owned()).collect();
-                            w.send(Msg::Art(art, paths.join("\n")));
+                            let paths = run_out(&["loka-art", &art, "44:10", "72:14", "26:13"]);
+                            w.send(Msg::Art(art, paths));
                         });
                     }
                 }
@@ -379,15 +377,33 @@ impl App {
             eprintln!("loka: key state {state} keysym {ks:#x} page {} grabbed {}", self.isl.page, self.grabbed);
         }
         if self.menu.is_some() {
-            if ks == 0xff1b {
-                self.close_menu();
-            }
+            self.menu_key(ks);
             return;
         }
         if self.walls.open {
             self.walls_key(ks, now);
             return;
         }
+        if self.isl.page == "power" {
+            if state & crate::disp::HELD != 0 {
+                return;
+            }
+            if state & 0x4 == 0
+                && let Some(id) = crate::wl::keysym_char(ks).and_then(crate::pages::power_key)
+            {
+                self.act(Act::Power(id), now);
+                self.isl.mark();
+                return;
+            }
+        }
+        let typing = self.m.pw_for.is_some() || self.isl.page == "clip";
+        let ks = match ks {
+            0x68 if !typing => 0xff51,
+            0x6a if !typing => 0xff54,
+            0x6b if !typing => 0xff52,
+            0x6c if !typing => 0xff53,
+            k => k,
+        };
         match ks {
             0xff1b => {
                 if self.m.pw_for.is_some() {
@@ -420,17 +436,21 @@ impl App {
             }
             0xff55 if self.isl.page == "cal" => self.m.cal_shift -= 1,
             0xff56 if self.isl.page == "cal" => self.m.cal_shift += 1,
-            0xff09 | 0xff54 => self.isl.move_focus(1),
-            0xfe20 | 0xff52 => self.isl.move_focus(-1),
+            0xff09 | 0xfe20 => {
+                self.isl.move_focus(if ks == 0xff09 { 1 } else { -1 });
+                self.isl.show_focus(now);
+            }
+            0xff54 => self.isl.move_dir(0, 1, now),
+            0xff52 => self.isl.move_dir(0, -1, now),
             0xff51 | 0xff53 => {
                 let d = if ks == 0xff53 { 1.0 } else { -1.0 };
                 match self.isl.focused() {
                     Some(h) => match h.act {
                         Act::Slider(sl) => self.slider(sl, 0.05 * d, true),
-                        _ => self.isl.move_focus(d as i32),
+                        _ => self.isl.move_dir(d as i32, 0, now),
                     },
                     None if self.isl.page == "cal" => self.m.cal_shift += d as i32,
-                    None => self.isl.move_focus(d as i32),
+                    None => self.isl.move_dir(d as i32, 0, now),
                 }
             }
             0x20 if self.isl.page != "clip" && self.m.pw_for.is_none() => {

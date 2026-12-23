@@ -82,6 +82,14 @@ struct Surf {
     /// The catcher: clicks on it go to this surface.
     catch_for: Option<u32>,
     viewport: Option<wp_viewport::WpViewport>,
+    gone: bool,
+}
+
+#[derive(Clone, PartialEq)]
+struct Screen {
+    output: wl_output::WlOutput,
+    name: String,
+    size: (u16, u16),
 }
 
 /// The keymap and state of the keyboard, through libxkbcommon loaded at run time.
@@ -229,12 +237,15 @@ struct State {
     by_obj: HashMap<ObjectId, u32>,
     events: VecDeque<Ev>,
     size: (u16, u16),
+    screens: Vec<Screen>,
 
     pointer: Option<wl_pointer::WlPointer>,
     cursor: Option<cursor_dev::WpCursorShapeDeviceV1>,
     under: Option<u32>,
     at: (f64, f64),
     scroll: (f64, f64),
+    scroll_120: (i32, i32),
+    scroll_discrete: (bool, bool),
 
     keyboard: Option<wl_keyboard::WlKeyboard>,
     xkb: Option<Xkb>,
@@ -266,11 +277,19 @@ impl State {
         self.by_obj.get(&s.id()).copied()
     }
 
-    fn output_size(&self) -> Option<(u16, u16)> {
-        let o = self.outputs.outputs().next()?;
-        let info = self.outputs.info(&o)?;
-        let (w, h) = info.logical_size.or_else(|| info.modes.iter().find(|m| m.current).map(|m| m.dimensions))?;
-        (w > 0 && h > 0).then_some((w as u16, h as u16))
+    fn read_screens(&self) -> Vec<Screen> {
+        let mut v: Vec<Screen> = self
+            .outputs
+            .outputs()
+            .filter_map(|output| {
+                let info = self.outputs.info(&output)?;
+                let (w, h) = info.logical_size.or_else(|| info.modes.iter().find(|m| m.current).map(|m| m.dimensions))?;
+                (w > 0 && h > 0).then(|| Screen { output, name: info.name.unwrap_or_default(), size: (w as u16, h as u16) })
+            })
+            .collect();
+        let kept = self.screens.first().map(|s| s.output.clone());
+        v.sort_by_key(|s| (Some(&s.output) != kept.as_ref(), !s.name.starts_with("eDP")));
+        v
     }
 
     /// Where pointer input on `id` goes: clicks on the catcher go to the surface it guards.
@@ -344,7 +363,7 @@ impl State {
             return;
         }
         if let Some(x) = &self.xkb {
-            self.events.push_back(Ev::Key(x.sym(key), self.mods));
+            self.events.push_back(Ev::Key(x.sym(key), self.mods | crate::disp::HELD));
         }
         let every = Duration::from_micros(1_000_000 / self.rate.0 as u64);
         self.repeat = Some((key, (at + every).max(now)));
@@ -431,11 +450,14 @@ impl Display {
             by_obj: HashMap::new(),
             events: VecDeque::new(),
             size: (0, 0),
+            screens: Vec::new(),
             pointer: None,
             cursor: None,
             under: None,
             at: (0.0, 0.0),
             scroll: (0.0, 0.0),
+            scroll_120: (0, 0),
+            scroll_discrete: (false, false),
             keyboard: None,
             xkb: None,
             mods: 0,
@@ -453,7 +475,8 @@ impl Display {
         d.queue.roundtrip(&mut d.st)?;
         d.st.clip_attach(&d.qh);
         d.queue.roundtrip(&mut d.st)?;
-        d.st.size = d.st.output_size().unwrap_or((1920, 1080));
+        d.st.screens = d.st.read_screens();
+        d.st.size = d.st.screens.first().map_or((1920, 1080), |s| s.size);
         // events from the first roundtrips (a selection made before loka started) are not news
         d.st.events.clear();
         Ok(d)
@@ -463,8 +486,16 @@ impl Display {
         self.st.size
     }
 
-    pub fn create_surface(&mut self, x: i16, y: i16, width: u16, height: u16, class: &str) -> Result<u32> {
-        let id = self.make(x as i32, y as i32, width as u32, height as u32, class, None);
+    pub fn screens(&self) -> Vec<(String, u16, u16)> {
+        self.st.screens.iter().map(|s| (s.name.clone(), s.size.0, s.size.1)).collect()
+    }
+
+    pub fn alive(&self, id: u32) -> bool {
+        self.st.surfs.get(&id).is_some_and(|s| !s.gone)
+    }
+
+    pub fn create_surface(&mut self, x: i16, y: i16, width: u16, height: u16, class: &str, screen: Option<&str>) -> Result<u32> {
+        let id = self.make((x as i32, y as i32), (width as u32, height as u32), class, None, screen);
         for _ in 0..4 {
             if self.st.surfs.get(&id).is_none_or(|s| s.configured) {
                 break;
@@ -474,7 +505,7 @@ impl Display {
         Ok(id)
     }
 
-    fn make(&mut self, x: i32, y: i32, w: u32, h: u32, class: &str, catch_for: Option<u32>) -> u32 {
+    fn make(&mut self, (x, y): (i32, i32), (w, h): (u32, u32), class: &str, catch_for: Option<u32>, screen: Option<&str>) -> u32 {
         let st = &mut self.st;
         let wl = st.compositor.create_surface(&self.qh);
         let (layer, anchor, zone) = match class {
@@ -485,7 +516,8 @@ impl Display {
             // island and menus: placed by their margins, over the bar, ignoring its zone
             _ => (Layer::Overlay, Anchor::TOP | Anchor::LEFT, -1),
         };
-        let ls = st.layers.create_layer_surface(&self.qh, wl.clone(), layer, Some(class.to_owned()), None);
+        let out = screen.and_then(|n| st.screens.iter().find(|s| s.name == n)).or(st.screens.first()).map(|s| s.output.clone());
+        let ls = st.layers.create_layer_surface(&self.qh, wl.clone(), layer, Some(class.to_owned()), out.as_ref());
         ls.set_anchor(anchor);
         ls.set_exclusive_zone(zone);
         ls.set_keyboard_interactivity(KeyboardInteractivity::None);
@@ -514,6 +546,7 @@ impl Display {
                 lost: false,
                 catch_for,
                 viewport: None,
+                gone: false,
             },
         );
         id
@@ -682,7 +715,7 @@ impl Display {
             self.ungrab_pointer();
         }
         let (w, h) = self.st.size;
-        let c = self.make(0, 0, w as u32, h as u32, "loka-catcher", Some(id));
+        let c = self.make((0, 0), (w as u32, h as u32), "loka-catcher", Some(id), None);
         self.st.catcher = Some(c);
         true
     }

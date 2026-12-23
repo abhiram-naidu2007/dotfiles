@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use chrono::{Datelike, Local, NaiveDate};
 use tiny_skia::{PixmapPaint, Transform};
 
@@ -15,26 +13,27 @@ mod lists;
 use home::*;
 use net::*;
 use system::*;
+pub use system::power_key;
 use lists::*;
 
-pub fn draw(page: &str, ui: &mut Ui, m: &Model, now: Instant) {
+pub fn draw(page: &str, ui: &mut Ui, m: &Model) {
     match page {
         "wifi" => wifi(ui, m),
         "bt" => bt(ui, m),
         "audio" => audio(ui, m),
         "power" => power(ui, m),
-        "cal" => calendar(ui, m),
+        "cal" => today(ui, m),
         "notif" => notifications(ui, m),
         "clip" => clipboard(ui, m),
         "settings" => settings(ui, m),
         "battery" => battery(ui, m),
         "record" => record(ui, m),
         "window" => window(ui, m),
-        _ => main(ui, m, now),
+        _ => main(ui, m),
     }
 }
 
-/// Open the Settings window on a pane (loka/bin/loka-settings).
+/// Open the Settings window on a pane (`home/desk/.local/bin/loka-settings`).
 fn settings_app(pane: &str) -> Act {
     let home = std::env::var("HOME").unwrap_or_default();
     Act::Exec(vec![format!("{home}/.local/bin/loka-settings"), pane.to_owned()])
@@ -79,10 +78,10 @@ fn age(n: &crate::model::Notif, now: i64) -> String {
 #[allow(clippy::too_many_arguments)]
 fn tile(ui: &mut Ui, x: f32, y: f32, w: f32, glyph: &str, title: &str, sub: &str, on: bool, act: Act, toggle: Act) {
     let h = 60.0;
-    let hot = ui.hit(IRect::new((x + 52.0) as i32, y as i32, (w - 52.0) as i32, h as i32), act);
+    let hot = ui.hit(IRect::new((x + 48.0) as i32, y as i32, (w - 48.0) as i32, h as i32), act);
     ui.card(x, y, w, h, false, hot);
     let th = ui.th;
-    let thot = ui.hit(IRect::new((x + 8.0) as i32, (y + 10.0) as i32, 40, 40), toggle);
+    let thot = ui.hit(IRect::new(x as i32, y as i32, 48, h as i32), toggle);
     let circ = if on { th.on } else if thot { ui.hv(th.fg.alpha(0.2), th.fg.alpha(0.12)) } else { th.fg.alpha(0.12) };
     ui.rect(x + 10.0, y + 12.0, 36.0, 36.0, 18.0, circ);
     ui.glyph_center(glyph, 16.0, x + 28.0, y + 30.0, if on { th.fg_on(th.on) } else { th.fg });

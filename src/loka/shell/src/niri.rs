@@ -244,6 +244,19 @@ impl Niri {
     /// the focused one, and the urgent ones: as I3::workspaces.
     pub fn workspaces(&self) -> (Vec<i32>, i32, Vec<i32>) {
         let out = self.workspaces.values().find(|w| w["is_focused"].as_bool() == Some(true)).map(|w| w["output"].clone());
+        self.list(out, "is_focused")
+    }
+
+    pub fn workspaces_on(&self, output: &str) -> (Vec<i32>, i32, Vec<i32>) {
+        self.list(Some(json!(output)), "is_active")
+    }
+
+    pub fn focus_on(&self, output: &str) -> Focus {
+        let win = self.workspaces.values().find(|w| w["output"] == output && w["is_active"].as_bool() == Some(true)).and_then(|w| id(&w["active_window_id"]));
+        self.window(win)
+    }
+
+    fn list(&self, out: Option<Value>, current: &str) -> (Vec<i32>, i32, Vec<i32>) {
         let here: Vec<&Value> = self.workspaces.values().filter(|w| out.as_ref().is_none_or(|o| w["output"] == *o)).collect();
         let idx = |w: &Value| w["idx"].as_i64().unwrap_or(-1) as i32;
         let urgent_win = |wid: u64| self.windows.values().any(|x| id(&x["workspace_id"]) == Some(wid) && x["is_urgent"].as_bool() == Some(true));
@@ -252,10 +265,10 @@ impl Niri {
             .filter(|w| w["is_urgent"].as_bool() == Some(true) || id(&w["id"]).is_some_and(urgent_win))
             .map(|w| idx(w))
             .collect();
-        let focused = here.iter().find(|w| w["is_focused"].as_bool() == Some(true)).map_or(-1, |w| idx(w));
+        let focused = here.iter().find(|w| w[current].as_bool() == Some(true)).map_or(-1, |w| idx(w));
         let mut nums: Vec<i32> = here
             .iter()
-            .filter(|w| !w["active_window_id"].is_null() || w["is_focused"].as_bool() == Some(true) || urgent.contains(&idx(w)))
+            .filter(|w| !w["active_window_id"].is_null() || w[current].as_bool() == Some(true) || urgent.contains(&idx(w)))
             .map(|w| idx(w))
             .collect();
         nums.sort_unstable();
@@ -288,7 +301,11 @@ impl Niri {
     }
 
     pub fn focus(&self) -> Focus {
-        let Some(w) = self.focused.and_then(|k| self.windows.get(&k)) else { return Focus::default() };
+        self.window(self.focused)
+    }
+
+    fn window(&self, win: Option<u64>) -> Focus {
+        let Some(w) = win.and_then(|k| self.windows.get(&k)) else { return Focus::default() };
         let l = &w["layout"];
         let (ww, wh) = (l["window_size"][0].as_i64().unwrap_or(0), l["window_size"][1].as_i64().unwrap_or(0));
         let (x, y) = (l["tile_pos_in_workspace_view"][0].as_f64().unwrap_or(0.0), l["tile_pos_in_workspace_view"][1].as_f64().unwrap_or(0.0));
@@ -308,6 +325,11 @@ impl Niri {
     pub fn act(&self, a: Action) {
         let action = match a {
             Action::Workspace(n) => json!({"FocusWorkspace": {"reference": {"Index": n}}}),
+            Action::WorkspaceOn(out, n) => {
+                let ws = self.workspaces.values().find(|w| w["output"] == *out && w["idx"].as_u64() == Some(n as u64));
+                let Some(wid) = ws.and_then(|w| id(&w["id"])) else { return };
+                json!({"FocusWorkspace": {"reference": {"Id": wid}}})
+            }
             Action::Spawn(c) => json!({"Spawn": {"command": ["sh", "-c", c]}}),
             Action::FocusWindow(id) => json!({"FocusWindow": {"id": id}}),
             Action::Quit => json!({"Quit": {"skip_confirmation": true}}),
@@ -321,6 +343,7 @@ impl Niri {
 pub enum Action {
     /// Go to workspace n (its index, from 1).
     Workspace(u8),
+    WorkspaceOn(String, u8),
     /// Run a shell command line (so `~` and `$HOME` expand).
     Spawn(String),
     FocusWindow(u64),

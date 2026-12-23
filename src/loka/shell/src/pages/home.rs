@@ -1,7 +1,7 @@
 //! The control centre's first page: the tiles.
 use super::*;
 
-pub(super) fn main(ui: &mut Ui, m: &Model, now: Instant) {
+pub(super) fn main(ui: &mut Ui, m: &Model) {
     let th = ui.th;
     let (x, w) = (ui.x, ui.w);
     let y0 = ui.y;
@@ -11,7 +11,7 @@ pub(super) fn main(ui: &mut Ui, m: &Model, now: Instant) {
     let ds = ui.txt(ui.size - 3.0, 500);
     ui.text(&m.date, &ds, x + cw + 16.0, y0 + 12.0, th.fg);
     let ls = ui.txt(ui.size - 5.0, 400);
-    ui.hit(IRect::new((x + cw + 12.0) as i32, (y0 + 20.0) as i32, 90, 18), Act::Page("cal"));
+    ui.hit(IRect::new((x + cw + 12.0) as i32, (y0 + 18.0) as i32, 96, 24), Act::Page("cal"));
     let c = ui.hv(th.on, th.muted);
     ui.text("Calendar", &ls, x + cw + 16.0, y0 + 29.0, c);
     let bx = x + w - 3.0 * 36.0;
@@ -55,11 +55,81 @@ pub(super) fn main(ui: &mut Ui, m: &Model, now: Instant) {
     let v = m.vol.unwrap_or(crate::services::Volume { level: 0.0, muted: false });
     let cy = ui.y;
     let vt = if v.muted { "Muted".to_owned() } else { format!("{}%", (v.level * 100.0).round() as i32) };
-    ui.slider(vol_glyph(v.level, v.muted), Act::MuteOut, v.level, 1.0, Slider::Volume, &vt);
+    ui.slider(vol_glyph(v.level, v.muted), Act::MuteOut, v.level, crate::config::max_volume(), Slider::Volume, &vt);
     ui.hit(IRect::new((x + w - 46.0) as i32, cy as i32, 46, 34), Act::Page("audio"));
     ui.slider("\u{f00df}", Act::None, m.bright, 1.0, Slider::Bright, &format!("{}%", (m.bright * 100.0).round() as i32));
     ui.space(4.0);
 
+    media_card(ui, m);
+
+    let y = ui.y;
+    let rec_label = match m.rec {
+        Some(r) => {
+            let secs = r.elapsed();
+            format!("{:02}:{:02}{}", secs / 60, secs % 60, if r.paused { "  paused" } else { "" })
+        }
+        None => "Record".to_owned(),
+    };
+    let hot = ui.hit(IRect::new(x as i32, y as i32, half as i32, 54), Act::Page("record"));
+    ui.card(x, y, half, 54.0, m.rec.is_some(), hot);
+    ui.rect(x + 14.0, y + 17.0, 20.0, 20.0, 10.0, if m.rec.is_some() { th.crit } else { th.fg.alpha(0.14) });
+    ui.glyph_center(if m.rec.is_some() { "\u{f04db}" } else { "\u{f044a}" }, 11.0, x + 24.0, y + 27.0, if m.rec.is_some() { th.fg_on(th.crit) } else { th.fg });
+    let rs = ui.txt(ui.size - 3.0, 600);
+    ui.text(&rec_label, &rs, x + 44.0, y + 27.0, th.fg);
+
+    let bx = x + half + 10.0;
+    let hot = ui.hit(IRect::new(bx as i32, y as i32, half as i32, 54), Act::Page("battery"));
+    ui.card(bx, y, half, 54.0, false, hot);
+    if let Some(b) = &m.battery {
+        let g = if b.charging { "\u{f0084}" } else {
+            ["\u{f008e}", "\u{f007a}", "\u{f007b}", "\u{f007c}", "\u{f007d}", "\u{f007e}", "\u{f007f}", "\u{f0080}", "\u{f0081}", "\u{f0082}", "\u{f0079}"][(b.pct / 10).clamp(0, 10) as usize]
+        };
+        ui.glyph(g, 18.0, bx + 14.0, y + 27.0, if b.pct <= 20 && !b.charging { th.crit } else { th.fg });
+        ui.text(&format!("{}%", b.pct), &rs, bx + 40.0, y + 20.0, th.fg);
+        let ss = ui.txt(ui.size - 5.0, 400);
+        ui.text(if b.charging { "Charging" } else if b.plugged { "Plugged in" } else { "On battery" }, &ss, bx + 40.0, y + 37.0, th.muted);
+    } else {
+        ui.glyph("\u{f0425}", 16.0, bx + 14.0, y + 27.0, th.fg);
+        ui.text("Power", &rs, bx + 40.0, y + 27.0, th.fg);
+    }
+    ui.y = y + 64.0;
+
+    let y = ui.y;
+    let segw = (w - 20.0) / 3.0;
+    for (i, (id, g, label)) in [("power-saver", "\u{f032a}", "Saver"), ("balanced", "\u{f0e2e}", "Balanced"), ("performance", "\u{f04c5}", "Fast")].into_iter().enumerate() {
+        let sx = x + i as f32 * (segw + 10.0);
+        ui.button(sx, y, segw, 36.0, g, label, m.profile == id, Act::Profile(id));
+    }
+    ui.y = y + 46.0;
+    let load: Vec<String> = [("CPU", m.stats[0]), ("Memory", m.stats[1]), ("Graphics", m.stats[2])]
+        .iter().filter(|s| s.1 >= 0).map(|s| format!("{} {}%", s.0, s.1)).collect();
+    if !load.is_empty() {
+        ui.note(&load.join("   ·   "));
+        ui.space(4.0);
+    }
+    wall_card(ui, m);
+    let items: Vec<&crate::tray::TrayItem> = m.tray.iter().filter(|t| t.icon.is_some()).collect();
+    if !items.is_empty() {
+        let y = ui.y + 2.0;
+        let ls = ui.txt(ui.size - 5.0, 700).tracking(1.0);
+        ui.text("TRAY", &ls, x + 2.0, y + 16.0, th.muted);
+        let mut bx = x + 52.0;
+        for it in items {
+            ui.hit(IRect::new(bx as i32, y as i32, 32, 32), Act::TrayOpen(it.key.clone(), (bx + 16.0) as i32));
+            let c = ui.hv(th.hover, th.fg.alpha(0.06));
+            ui.rect(bx, y, 32.0, 32.0, 10.0, c);
+            if let Some(icon) = &it.icon {
+                ui.pm.draw_pixmap((bx + 8.0) as i32, (y + 8.0) as i32, icon.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+            }
+            bx += 40.0;
+        }
+        ui.y = y + 40.0;
+    }
+}
+
+pub(super) fn media_card(ui: &mut Ui, m: &Model) {
+    let th = ui.th;
+    let (x, w) = (ui.x, ui.w);
     if let Some(md) = &m.media {
         let y = ui.y;
         let now_us = {
@@ -122,64 +192,5 @@ pub(super) fn main(ui: &mut Ui, m: &Model, now: Instant) {
             ui.text_max(next, &ns, x + 16.0, ly + 36.0, th.muted.alpha(0.7), w - 32.0);
         }
         ui.y = y + h + 8.0;
-        let _ = now;
-    }
-
-    let y = ui.y;
-    let rec_label = match m.rec {
-        Some(r) => {
-            let secs = r.elapsed();
-            format!("{:02}:{:02}{}", secs / 60, secs % 60, if r.paused { "  paused" } else { "" })
-        }
-        None => "Record".to_owned(),
-    };
-    let hot = ui.hit(IRect::new(x as i32, y as i32, half as i32, 54), Act::Page("record"));
-    ui.card(x, y, half, 54.0, m.rec.is_some(), hot);
-    ui.rect(x + 14.0, y + 17.0, 20.0, 20.0, 10.0, if m.rec.is_some() { th.crit } else { th.fg.alpha(0.14) });
-    ui.glyph_center(if m.rec.is_some() { "\u{f04db}" } else { "\u{f044a}" }, 11.0, x + 24.0, y + 27.0, th.fg);
-    let rs = ui.txt(ui.size - 3.0, 600);
-    ui.text(&rec_label, &rs, x + 44.0, y + 27.0, th.fg);
-
-    let bx = x + half + 10.0;
-    let hot = ui.hit(IRect::new(bx as i32, y as i32, half as i32, 54), Act::Page("battery"));
-    ui.card(bx, y, half, 54.0, false, hot);
-    if let Some(b) = &m.battery {
-        let g = if b.charging { "\u{f0084}" } else {
-            ["\u{f008e}", "\u{f007a}", "\u{f007b}", "\u{f007c}", "\u{f007d}", "\u{f007e}", "\u{f007f}", "\u{f0080}", "\u{f0081}", "\u{f0082}", "\u{f0079}"][(b.pct / 10).clamp(0, 10) as usize]
-        };
-        ui.glyph(g, 18.0, bx + 14.0, y + 27.0, if b.pct <= 20 && !b.charging { th.crit } else { th.fg });
-        ui.text(&format!("{}%", b.pct), &rs, bx + 40.0, y + 20.0, th.fg);
-        let ss = ui.txt(ui.size - 5.0, 400);
-        ui.text(if b.charging { "Charging" } else if b.plugged { "Plugged in" } else { "On battery" }, &ss, bx + 40.0, y + 37.0, th.muted);
-    } else {
-        ui.glyph("\u{f0425}", 16.0, bx + 14.0, y + 27.0, th.fg);
-        ui.text("Power", &rs, bx + 40.0, y + 27.0, th.fg);
-    }
-    ui.y = y + 64.0;
-
-    let y = ui.y;
-    let segw = (w - 20.0) / 3.0;
-    for (i, (id, g, label)) in [("power-saver", "\u{f032a}", "Saver"), ("balanced", "\u{f0e2e}", "Balanced"), ("performance", "\u{f04c5}", "Fast")].into_iter().enumerate() {
-        let sx = x + i as f32 * (segw + 10.0);
-        ui.button(sx, y, segw, 36.0, g, label, m.profile == id, Act::Profile(id));
-    }
-    ui.y = y + 46.0;
-    wall_card(ui, m);
-    let items: Vec<&crate::tray::TrayItem> = m.tray.iter().filter(|t| t.icon.is_some()).collect();
-    if !items.is_empty() {
-        let y = ui.y + 2.0;
-        let ls = ui.txt(ui.size - 5.0, 700).tracking(1.0);
-        ui.text("TRAY", &ls, x + 2.0, y + 16.0, th.muted);
-        let mut bx = x + 52.0;
-        for it in items {
-            ui.hit(IRect::new(bx as i32, y as i32, 32, 32), Act::TrayOpen(it.key.clone(), (bx + 16.0) as i32));
-            let c = ui.hv(th.hover, th.fg.alpha(0.06));
-            ui.rect(bx, y, 32.0, 32.0, 10.0, c);
-            if let Some(icon) = &it.icon {
-                ui.pm.draw_pixmap((bx + 8.0) as i32, (y + 8.0) as i32, icon.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
-            }
-            bx += 40.0;
-        }
-        ui.y = y + 40.0;
     }
 }

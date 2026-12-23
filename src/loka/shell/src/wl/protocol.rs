@@ -39,11 +39,14 @@ impl OutputHandler for State {
 
 impl State {
     fn update_size(&mut self) {
-        if let Some(sz) = self.output_size()
-            && sz != self.size
-        {
-            self.size = sz;
-            self.events.push_back(Ev::Screen(sz.0, sz.1));
+        let now = self.read_screens();
+        if now == self.screens {
+            return;
+        }
+        self.screens = now;
+        if let Some(s) = self.screens.first() {
+            self.size = s.size;
+            self.events.push_back(Ev::Screens);
         }
     }
 }
@@ -55,6 +58,7 @@ impl LayerShellHandler for State {
             && let Some(s) = self.surfs.get_mut(&id)
         {
             s.configured = false;
+            s.gone = true;
         }
     }
 
@@ -196,26 +200,57 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
                     _ => st.events.push_back(Ev::Release(t, x)),
                 }
             }
-            E::Axis { axis, value, .. } => {
+            E::AxisValue120 { axis, value120 } => {
                 let Some(id) = st.under else { return };
                 let (t, x, y) = st.route(id);
-                // one X11 wheel click (buttons 4 and 5, 6 and 7 sideways) per 15 units, a mouse wheel notch
-                let (acc, up, down) = match axis {
-                    WEnum::Value(wl_pointer::Axis::VerticalScroll) => (&mut st.scroll.1, 4, 5),
-                    WEnum::Value(wl_pointer::Axis::HorizontalScroll) => (&mut st.scroll.0, 6, 7),
+                let (acc, disc, up, down) = match axis {
+                    WEnum::Value(wl_pointer::Axis::VerticalScroll) => (&mut st.scroll_120.1, &mut st.scroll_discrete.1, 4, 5),
+                    WEnum::Value(wl_pointer::Axis::HorizontalScroll) => (&mut st.scroll_120.0, &mut st.scroll_discrete.0, 6, 7),
                     _ => return,
                 };
-                *acc += value;
-                while acc.abs() >= 15.0 {
-                    let b = if *acc < 0.0 { up } else { down };
-                    *acc -= 15.0 * acc.signum();
+                *disc = true;
+                *acc += value120;
+                while acc.abs() >= 120 {
+                    let b = if *acc < 0 { up } else { down };
+                    *acc -= 120 * acc.signum();
                     st.events.push_back(Ev::Press(t, x, y, b));
                     st.events.push_back(Ev::Release(t, x));
                 }
             }
+            E::Axis { axis, value, .. } => {
+                let Some(id) = st.under else { return };
+                let (t, x, y) = st.route(id);
+                let (acc, disc, up, down) = match axis {
+                    WEnum::Value(wl_pointer::Axis::VerticalScroll) => (&mut st.scroll.1, st.scroll_discrete.1, 4, 5),
+                    WEnum::Value(wl_pointer::Axis::HorizontalScroll) => (&mut st.scroll.0, st.scroll_discrete.0, 6, 7),
+                    _ => return,
+                };
+                if disc {
+                    return;
+                }
+                // Continuous trackpad scroll: 24 units per step prevents skipping on light flicks.
+                *acc += value;
+                while acc.abs() >= 24.0 {
+                    let b = if *acc < 0.0 { up } else { down };
+                    *acc -= 24.0 * acc.signum();
+                    st.events.push_back(Ev::Press(t, x, y, b));
+                    st.events.push_back(Ev::Release(t, x));
+                }
+            }
+            E::Frame => {
+                st.scroll_discrete = (false, false);
+            }
             E::AxisStop { axis, .. } => match axis {
-                WEnum::Value(wl_pointer::Axis::VerticalScroll) => st.scroll.1 = 0.0,
-                WEnum::Value(wl_pointer::Axis::HorizontalScroll) => st.scroll.0 = 0.0,
+                WEnum::Value(wl_pointer::Axis::VerticalScroll) => {
+                    st.scroll.1 = 0.0;
+                    st.scroll_120.1 = 0;
+                    st.scroll_discrete.1 = false;
+                }
+                WEnum::Value(wl_pointer::Axis::HorizontalScroll) => {
+                    st.scroll.0 = 0.0;
+                    st.scroll_120.0 = 0;
+                    st.scroll_discrete.0 = false;
+                }
                 _ => {}
             },
             _ => {}

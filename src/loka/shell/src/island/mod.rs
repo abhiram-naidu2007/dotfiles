@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use tiny_skia::{FillRule, PathBuilder, Pixmap, Transform};
+use tiny_skia::{PathBuilder, Pixmap, Transform};
 
 use crate::anim::{self, Ease, Spring, Tween};
 use crate::canvas::{self, IRect};
@@ -18,7 +18,6 @@ const PANEL_W: f32 = 540.0;
 /// Content can be taller than the panel; the rest is reached by scrolling.
 const CONTENT_H: u32 = 2000;
 const PILL_H: f32 = 28.0;            // the bar's height: the clock sits in the strip
-const FLARE: f32 = 12.0;
 const PAD: f32 = 18.0;
 const HOT_W: f32 = 160.0;
 /// Where a toast's text starts (after the round glyph) and the height of one line of it.
@@ -347,14 +346,14 @@ impl Island {
         }
         if let Some(to) = &self.toast {
             // sized from the text before it is shaped: an average advance per character
-            let adv = if self.theme.world.text.contains("Mono") { 8.8 } else { 7.4 };
+            let adv = 13.0 * pt() * if self.theme.world.text.contains("Mono") { 0.61 } else { 0.52 };
             let body_n = to.body.chars().count() as f32;
             let n = to.title.chars().count().max(to.label.chars().count()) as f32;
             let extra = toast_right(to);
-            let w = (n.max(body_n.min(60.0)) * adv + TOAST_TEXT_X + 14.0 + extra).clamp(260.0, 520.0);
-            let lines = if to.body.is_empty() { 0.0 } else { (body_n * adv / (w - TOAST_TEXT_X - 14.0 - extra)).ceil().clamp(1.0, 2.0) };
+            let w = (n.max(body_n.min(60.0)) * adv + TOAST_TEXT_X + 20.0 + extra).clamp(260.0, 520.0);
+            let lines = if to.body.is_empty() { 0.0 } else { (body_n * adv / (w - TOAST_TEXT_X - 14.0 - extra) + 0.04).ceil().clamp(1.0, 2.0) };
             let rows = lines + 1.0 + if to.label.is_empty() { 0.0 } else { 1.0 };
-            return (w, (rows * TOAST_ROW + 22.0).max(56.0));
+            return (w, (rows * TOAST_ROW + 26.0).max(56.0));
         }
         (dot::width(&self.clock, 14.0) + 36.0 + if self.playing() { DOT_W } else { 0.0 }, PILL_H)
     }
@@ -408,9 +407,14 @@ impl Island {
         self.focus = None;
         self.scroll.snap(0.0);
         if self.expanded && page != self.page {
-            self.old = Some((self.content.clone(), self.content_h));
+            let cw = self.content.width();
+            let ch = (self.content_h.ceil() as u32 + 4).clamp(1, self.content.height());
+            let bytes = (cw as usize) * (ch as usize) * 4;
+            let snap = tiny_skia::IntSize::from_wh(cw, ch)
+                .and_then(|sz| tiny_skia::Pixmap::from_vec(self.content.data()[..bytes].to_vec(), sz));
+            self.old = snap.map(|p| (p, self.content_h));
             self.swap = Tween::fixed(0.0);
-            self.swap.set(1.0, now, Duration::from_millis(200), Ease::OutCubic);
+            self.swap.set(1.0, now, Duration::from_millis(160), Ease::OutCubic);
         }
         self.page = page;
         self.content_dirty = true;

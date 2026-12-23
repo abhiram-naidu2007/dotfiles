@@ -13,6 +13,7 @@ impl App {
             self.disp.set_input_region(&self.bar_s, self.bar.input_rects())?;
             drew = true;
         }
+        drew |= self.draw_sides(now)?;
         if self.isl.needs_frame(now) {
             self.isl.last_content_ms = 0.0;
             let ta = Instant::now();

@@ -12,6 +12,8 @@ use crate::wl;
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 /// What happened on a surface; the u32 is the surface's id. Coordinates are surface-relative.
+pub const HELD: u16 = 0x8000;
+
 #[derive(Debug)]
 pub enum Ev {
     Expose(u32),
@@ -21,10 +23,9 @@ pub enum Ev {
     Press(u32, f32, f32, u8),
     /// Release: surface and x (all the island needs).
     Release(u32, f32),
-    /// Keysym and modifier bits (1 Shift, 2 Lock, 4 Control).
+    /// Keysym and modifier bits (1 Shift, 2 Lock, 4 Control, HELD for a repeat).
     Key(u32, u16),
-    /// The screen has a new size.
-    Screen(u16, u16),
+    Screens,
     /// Something new is on the clipboard, offered as these types.
     Clipboard(Vec<String>),
 }
@@ -47,9 +48,21 @@ impl Display {
         self.0.screen_size()
     }
 
+    pub fn screens(&self) -> Vec<(String, u16, u16)> {
+        self.0.screens()
+    }
+
+    pub fn alive(&self, s: &Surface) -> bool {
+        self.0.alive(s.id)
+    }
+
     pub fn create_surface(&mut self, x: i16, y: i16, width: u16, height: u16, class: &str) -> Result<Surface> {
+        self.create_surface_on(x, y, width, height, class, None)
+    }
+
+    pub fn create_surface_on(&mut self, x: i16, y: i16, width: u16, height: u16, class: &str, screen: Option<&str>) -> Result<Surface> {
         let pixmap = Pixmap::new(width as u32, height as u32).ok_or("bad surface size")?;
-        let id = self.0.create_surface(x, y, width, height, class)?;
+        let id = self.0.create_surface(x, y, width, height, class, screen)?;
         Ok(Surface { id, width, height, pixmap })
     }
 

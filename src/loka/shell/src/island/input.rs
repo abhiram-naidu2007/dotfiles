@@ -134,6 +134,35 @@ impl Island {
         v
     }
 
+    /// The arrow keys: the nearest button in that direction, else the next one in reading order.
+    pub fn move_dir(&mut self, dx: i32, dy: i32, now: Instant) {
+        let list = self.focusable();
+        let from = self.focus.and_then(|k| list.iter().find(|h| h.key == k)).map(|h| h.rect);
+        let rects: Vec<IRect> = list.iter().map(|h| h.rect).collect();
+        let next = from.and_then(|r| nearest(r, &rects, dx, dy)).map(|i| list[i].key);
+        match next {
+            Some(k) => {
+                self.focus = Some(k);
+                self.dirty = true;
+            }
+            None => self.move_focus(dx + dy),
+        }
+        self.show_focus(now);
+    }
+
+    /// Scroll the page so that the focused button is in view.
+    pub fn show_focus(&mut self, now: Instant) {
+        let Some(r) = self.focused().map(|h| h.rect) else { return };
+        let view = (SURF_H as f32 - 2.0 - PAD * 2.0).min(self.h.target() - PAD * 2.0);
+        let max = (self.content_h - view).max(0.0);
+        let at = self.scroll.target();
+        let (top, bottom) = (r.y as f32 - 8.0, (r.y + r.h) as f32 + 8.0);
+        let to = if top < at { top } else if bottom > at + view { bottom - view } else { at }.clamp(0.0, max);
+        if to != at {
+            self.scroll.set(to, now);
+        }
+    }
+
     pub fn move_focus(&mut self, d: i32) {
         let list = self.focusable();
         if list.is_empty() {
@@ -184,5 +213,48 @@ impl Island {
             return Some(Ev::Act(Act::NotifAction(id, "default".into())));
         }
         Some(Ev::Act(if to.notif.is_some() { Act::Page("notif") } else { Act::None }))
+    }
+}
+
+fn gap(a0: i32, a1: i32, b0: i32, b1: i32) -> i32 {
+    (b0 - a1).max(a0 - b1).max(0)
+}
+
+/// The rectangle a person would call the next one in direction (dx, dy).
+fn nearest(from: IRect, all: &[IRect], dx: i32, dy: i32) -> Option<usize> {
+    let mid = |r: &IRect| (r.x * 2 + r.w, r.y * 2 + r.h);
+    let (cx, cy) = mid(&from);
+    all.iter()
+        .enumerate()
+        .filter_map(|(i, r)| {
+            let (x, y) = mid(r);
+            let side = gap(from.x, from.x + from.w, r.x, r.x + r.w);
+            let level = gap(from.y, from.y + from.h, r.y, r.y + r.h);
+            let ahead = if dx != 0 { (x - cx) * dx } else { (y - cy) * dy };
+            if ahead <= 0 || (dx != 0 && level > 0) || (dy != 0 && level == 0 && side > 0) {
+                return None;
+            }
+            let (along, across) = if dx != 0 { (side, (y - cy).abs()) } else { (level + side * 2, (x - cx).abs()) };
+            Some((along * 8 + across, i))
+        })
+        .min()
+        .map(|(_, i)| i)
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+
+    #[test]
+    fn arrows_follow_the_eye() {
+        let tile = |x, y| IRect::new(x, y, 140, 36);
+        let all = [tile(0, 0), tile(150, 0), IRect::new(0, 50, 290, 20), tile(0, 90), tile(150, 90)];
+        assert_eq!(nearest(all[0], &all, 1, 0), Some(1));
+        assert_eq!(nearest(all[1], &all, -1, 0), Some(0));
+        assert_eq!(nearest(all[1], &all, 0, 1), Some(2));
+        assert_eq!(nearest(all[3], &all, 0, -1), Some(2));
+        assert_eq!(nearest(all[4], &all, 0, -1), Some(2));
+        assert_eq!(nearest(all[1], &all, 1, 0), None);
+        assert_eq!(nearest(all[4], &all, 0, 1), None);
     }
 }

@@ -9,6 +9,10 @@ impl App {
             Act::Page(p) => {
                 if self.isl.expanded {
                     self.m.power_arm.clear();
+                    if p != "wifi" {
+                        self.m.pw_for = None;
+                        self.m.pw_text.clear();
+                    }
                     if p == "wifi" {
                         self.wifi_scan();
                     }
@@ -244,10 +248,7 @@ impl App {
             Act::TermOpacity(n) => {
                 self.m.cfg.term_opacity = n;
                 self.m.cfg.save();
-                let d = home().join(".config/ghostty");
-                let _ = std::fs::create_dir_all(&d);
-                let _ = std::fs::write(d.join("opacity"), format!("background-opacity = {:.2}\n", n as f32 / 100.0));
-                spawn(&["pkill", "-USR2", "-x", "ghostty"]);
+                apply_term_opacity(n);
             }
             Act::CalShift(d) => self.m.cal_shift = if d == 0 { 0 } else { self.m.cal_shift + d },
             Act::Power(id) => {
@@ -343,7 +344,7 @@ impl App {
                 let t = if step { cur + v } else { v };
                 audio::control(audio::Ctl::MicSet(t));
                 if let Some(m) = self.m.mic.as_mut() {
-                    m.level = t.clamp(0.0, 1.0);
+                    m.level = t.clamp(0.0, crate::config::max_volume());
                 }
             }
             Slider::Bright => {

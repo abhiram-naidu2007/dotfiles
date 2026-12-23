@@ -5,7 +5,7 @@ pub(super) fn audio(ui: &mut Ui, m: &Model) {
     ui.header("Sound", Some(("\u{f0493}", settings_app("sound"))));
     ui.label("Output");
     let v = m.vol.unwrap_or(crate::services::Volume { level: 0.0, muted: false });
-    ui.slider(vol_glyph(v.level, v.muted), Act::MuteOut, v.level, 1.0, Slider::Volume, &if v.muted { "Muted".into() } else { format!("{}%", (v.level * 100.0).round() as i32) });
+    ui.slider(vol_glyph(v.level, v.muted), Act::MuteOut, v.level, crate::config::max_volume(), Slider::Volume, &if v.muted { "Muted".into() } else { format!("{}%", (v.level * 100.0).round() as i32) });
     if m.sinks.len() > 1 {
         for d in &m.sinks {
             ui.row("\u{f04c3}", &d.label, "", if d.default { "\u{f012c}" } else { "" }, d.default, Act::Sink(d.name.clone()));
@@ -13,7 +13,7 @@ pub(super) fn audio(ui: &mut Ui, m: &Model) {
     }
     ui.label("Input");
     let mic = m.mic.unwrap_or(crate::services::Volume { level: 0.0, muted: false });
-    ui.slider(if mic.muted { "\u{f036d}" } else { "\u{f036c}" }, Act::MuteIn, mic.level, 1.0, Slider::Mic, &if mic.muted { "Muted".into() } else { format!("{}%", (mic.level * 100.0).round() as i32) });
+    ui.slider(if mic.muted { "\u{f036d}" } else { "\u{f036c}" }, Act::MuteIn, mic.level, crate::config::max_volume(), Slider::Mic, &if mic.muted { "Muted".into() } else { format!("{}%", (mic.level * 100.0).round() as i32) });
     if m.sources.len() > 1 {
         for d in &m.sources {
             ui.row("\u{f036c}", &d.label, "", if d.default { "\u{f012c}" } else { "" }, d.default, Act::Source(d.name.clone()));
@@ -34,30 +34,44 @@ pub(super) fn audio(ui: &mut Ui, m: &Model) {
     }
 }
 
+const POWER: [(&str, &str, &str, char); 5] = [
+    ("\u{f033e}", "Lock", "lock", 'l'),
+    ("\u{f0904}", "Sleep", "suspend", 's'),
+    ("\u{f0343}", "Log out", "logout", 'o'),
+    ("\u{f0709}", "Restart", "reboot", 'r'),
+    ("\u{f0425}", "Shut down", "poweroff", 'd'),
+];
+
+pub fn power_key(c: char) -> Option<&'static str> {
+    let c = c.to_ascii_lowercase();
+    POWER.iter().find(|p| p.3 == c).map(|p| p.2)
+}
+
 pub(super) fn power(ui: &mut Ui, m: &Model) {
     ui.header("Power", None);
     let (x, w) = (ui.x, ui.w);
-    let items: [(&str, &str, &'static str); 5] = [
-        ("\u{f033e}", "Lock", "lock"),
-        ("\u{f0904}", "Sleep", "suspend"),
-        ("\u{f0343}", "Log out", "logout"),
-        ("\u{f0709}", "Restart", "reboot"),
-        ("\u{f0425}", "Shut down", "poweroff"),
-    ];
     let bw = (w - 4.0 * 8.0) / 5.0;
+    let bh = 108.0;
     let y = ui.y;
-    for (i, (g, label, id)) in items.into_iter().enumerate() {
+    for (i, (g, label, id, key)) in POWER.into_iter().enumerate() {
         let bx = x + i as f32 * (bw + 8.0);
-        let hot = ui.hit(IRect::new(bx as i32, y as i32, bw as i32, 84), Act::Power(id));
+        let hot = ui.hit(IRect::new(bx as i32, y as i32, bw as i32, bh as i32), Act::Power(id));
         let armed = m.power_arm == id;
-        ui.card(bx, y, bw, 84.0, armed, hot);
+        ui.card(bx, y, bw, bh, armed, hot);
         let th = ui.th;
-        ui.glyph_center(g, 22.0, bx + bw / 2.0, y + 32.0, if armed { th.crit } else { th.fg });
+        let cx = bx + bw / 2.0;
+        ui.glyph_center(g, 22.0, cx, y + 28.0, if armed { th.crit } else { th.fg });
         let st = ui.txt(ui.size - 5.0, 500);
-        ui.text_center(if armed { "Again" } else { label }, &st, bx + bw / 2.0, y + 62.0, th.fg);
+        ui.text_center(label, &st, cx, y + 56.0, th.fg);
+        ui.rect(cx - 11.0, y + 74.0, 22.0, 22.0, 6.0, if armed { th.crit } else { th.fg.alpha(0.10) });
+        let ks = ui.txt(ui.size - 5.0, 700);
+        ui.text_center(&key.to_ascii_uppercase().to_string(), &ks, cx, y + 85.0, if armed { th.fg_on(th.crit) } else { th.fg });
     }
-    ui.y = y + 94.0;
-    ui.note("Log out, restart and shut down ask for a second click.");
+    ui.y = y + bh + 10.0;
+    match POWER.iter().find(|p| p.2 == m.power_arm) {
+        Some(p) => ui.note(&format!("{}? Press {} again, or Esc to cancel.", p.1, p.3.to_ascii_uppercase())),
+        None => ui.note("Log out, Restart and Shut down ask for a second press."),
+    }
 }
 
 /// The focused window: what it is, and niri actions on it.
@@ -152,13 +166,13 @@ pub(super) fn settings(ui: &mut Ui, m: &Model) {
     let (x, w) = (ui.x, ui.w);
     ui.label("World");
     let y = ui.y;
-    let bw4 = (w - 30.0) / 4.0;
-    let worlds = [("signal", "Signal"), ("velvet", "Velvet"), ("prism", "Prism"), ("noir", "Noir")];
-    for (i, (id, name)) in worlds.into_iter().enumerate() {
-        let (row, col) = (i / 4, i % 4);
-        ui.button(x + col as f32 * (bw4 + 10.0), y + row as f32 * 46.0, bw4, 36.0, "", name, m.world == id, Act::Cmd(format!("world {id}")));
+    let all = crate::theme::WorldId::ALL;
+    let cols = all.len() as f32;
+    let bw = (w - 10.0 * (cols - 1.0)) / cols;
+    for (i, (id, name)) in all.into_iter().map(|w| (w.name(), w.title())).enumerate() {
+        ui.button(x + i as f32 * (bw + 10.0), y, bw, 36.0, "", name, m.world == id, Act::Cmd(format!("world {id}")));
     }
-    ui.y = y + 92.0;
+    ui.y = y + 46.0;
     ui.label("Wallpaper");
     let y = ui.y;
     let bw2 = (w - 10.0) / 2.0;
@@ -167,6 +181,7 @@ pub(super) fn settings(ui: &mut Ui, m: &Model) {
     ui.y = y + 46.0;
     ui.label("More in Settings");
     let y = ui.y;
+    let bw4 = (w - 30.0) / 4.0;
     for (i, (g, l, pane)) in [
         ("\u{f0379}", "Displays", "displays"),
         ("\u{f030c}", "Keyboard", "keyboard"),

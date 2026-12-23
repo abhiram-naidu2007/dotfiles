@@ -11,6 +11,7 @@ use crate::config::{assets, home};
 mod act;
 mod events;
 mod frame;
+mod screens;
 
 use crate::{audio, bar, clip, icons, ipc, island, model, mpris, niri, notify, services, stats, text, theme, watch, wifi};
 
@@ -25,6 +26,13 @@ fn script(name: &str) -> String {
 fn rice(args: &[&str]) {
     let bin = home().join(".local/bin/rice").to_string_lossy().into_owned();
     spawn(&[&[bin.as_str()], args].concat());
+}
+
+fn apply_term_opacity(n: u8) {
+    let d = home().join(".config/ghostty");
+    let _ = std::fs::create_dir_all(&d);
+    let _ = std::fs::write(d.join("opacity"), format!("background-opacity = {:.2}\n", n as f32 / 100.0));
+    spawn(&["pkill", "-USR2", "-x", "ghostty"]);
 }
 
 fn spawn(argv: &[&str]) {
@@ -68,6 +76,8 @@ struct App {
     bar_s: disp::Surface,
     isl: island::Island,
     isl_s: disp::Surface,
+    sides: Vec<screens::Side>,
+    main_out: String,
     m: model::Model,
     wm: niri::Niri,
     hub: services::Hub,
@@ -107,7 +117,8 @@ impl App {
     }
 
     fn sync_wm(&mut self, now: Instant) {
-        let (ws, focused, urgent) = self.wm.workspaces();
+        let (ws, focused, urgent) = if self.sides.is_empty() { self.wm.workspaces() } else { self.wm.workspaces_on(&self.main_out) };
+        self.sync_sides(now);
         self.bar.set_workspaces(ws, focused, now);
         self.bar.set_urgent(urgent);
         let f = self.wm.focus();
@@ -129,8 +140,9 @@ impl App {
                 self.isl.mark();
             }
         }
-        self.bar.set_focus(&f.title, &f.class, f.fullscreen);
-        self.isl.set_hidden(f.fullscreen, now);
+        let here = if self.sides.is_empty() { f.clone() } else { self.wm.focus_on(&self.main_out) };
+        self.bar.set_focus(&here.title, &here.class, here.fullscreen);
+        self.isl.set_hidden(here.fullscreen, now);
     }
 
     /// Night light for this minute: the schedule while on, neutral when off.
@@ -170,6 +182,10 @@ impl App {
 
     fn open(&mut self, page: &'static str, now: Instant) {
         self.m.power_arm.clear();
+        if page != "wifi" {
+            self.m.pw_for = None;
+            self.m.pw_text.clear();
+        }
         match page {
             "wifi" => {
                 self.wifi_scan();
@@ -230,13 +246,14 @@ impl App {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 let world = std::fs::read_to_string(theme::world_path()).unwrap_or_default().trim().to_owned();
                 let cur = std::fs::read_to_string(home().join(".local/state/rice/wallpaper")).unwrap_or_default().trim().to_owned();
-                let out = run_out(&[&home().join(".local/bin/rice").to_string_lossy(), "world-walls", &world]);
                 let state = std::fs::read_to_string(home().join(format!(".local/state/rice/world-{world}"))).unwrap_or_default().trim().to_owned();
                 let want = if state.is_empty() { cur } else { state };
-                let row = out.lines().map(|l| l.split('|').collect::<Vec<_>>()).find(|p| p.len() >= 3 && p[0] == want);
-                if let Some(p) = row {
-                    let name = std::path::Path::new(p[0]).file_stem().map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default();
-                    w.send(services::Msg::Wall(name, p[1] == "video", p[2].to_owned()));
+                if !want.is_empty() {
+                    let thumb = run_out(&[&home().join(".local/bin/rice").to_string_lossy(), "world-thumb", &want]).trim().to_owned();
+                    let p = std::path::Path::new(&want);
+                    let video = p.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "mp4" | "webm" | "mkv" | "mov"));
+                    let name = p.file_stem().map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default();
+                    w.send(services::Msg::Wall(name, video, thumb));
                 }
                 BUSY.store(false, Ordering::SeqCst);
                 // a request that came in after the check above but before BUSY cleared
@@ -299,14 +316,44 @@ impl App {
         }
     }
 
+    fn menu_key(&mut self, ks: u32) {
+        let Some((m, _, dirty)) = self.menu.as_mut() else { return };
+        match ks {
+            0xff54 | 0xff09 | 0x6a => m.step(1),
+            0xff52 | 0xfe20 | 0x6b => m.step(-1),
+            0xff51 | 0x68 if m.deep() => {
+                m.back();
+                self.menu_resize();
+                return;
+            }
+            0xff0d | 0xff8d | 0xff53 | 0x6c | 0x20 => {
+                let p = m.pick_row(m.hover);
+                self.menu_pick(p);
+                return;
+            }
+            0xff1b => {
+                self.close_menu();
+                return;
+            }
+            _ => return,
+        }
+        *dirty = true;
+    }
+
     fn menu_click(&mut self, x: f32, y: f32) {
-        use crate::menu::Pick;
         let Some((m, s, _)) = self.menu.as_mut() else { return };
         if x < 0.0 || y < 0.0 || x > s.width as f32 || y > s.height as f32 {
             self.close_menu();
             return;
         }
-        match m.pick(x, y) {
+        let p = m.pick(x, y);
+        self.menu_pick(p);
+    }
+
+    fn menu_pick(&mut self, p: crate::menu::Pick) {
+        use crate::menu::Pick;
+        let Some((m, _, _)) = self.menu.as_mut() else { return };
+        match p {
             Pick::Run(id) => {
                 crate::tray::menu_event(m.key.clone(), m.path.clone(), id);
                 self.close_menu();
@@ -358,10 +405,10 @@ impl App {
         match ks {
             0xff1b => self.walls_act(WAct::Close, now),
             0xff0d | 0xff8d => self.walls_act(WAct::Apply, now),
-            0xff51 | 0x68 => self.walls.step(-1, now),
-            0xff53 | 0x6c => self.walls.step(1, now),
-            0xff52 | 0x6b | 0xfe20 => self.walls.world_step(-1),
-            0xff54 | 0x6a | 0xff09 => self.walls.world_step(1),
+            0xff51 | 0x68 | 0x48 => self.walls.step(-1, now),
+            0xff53 | 0x6c | 0x4c => self.walls.step(1, now),
+            0xff52 | 0x6b | 0x4b | 0xfe20 => self.walls.world_step(-1),
+            0xff54 | 0x6a | 0x4a | 0xff09 => self.walls.world_step(1),
             _ => {}
         }
     }
@@ -458,6 +505,8 @@ pub fn run() -> disp::Result<()> {
         bar_s,
         isl: island::Island::new(th),
         isl_s,
+        sides: Vec::new(),
+        main_out: String::new(),
         m,
         wm: niri::Niri::new(std::env::var("NIRI_SOCKET").unwrap_or_default()),
         hub,
@@ -484,8 +533,7 @@ pub fn run() -> disp::Result<()> {
         game_prev: None,
         focus: None,
     };
-    let (w, h) = app.disp.screen_size();
-    app.wm.screen = (w as i64, h as i64);
+    app.sync_screens(Instant::now());
     let mut stats = stats::Stats::new();
     let run = crate::ipc::runtime_dir();
     let watch = watch::Watch::new(&[
@@ -515,6 +563,9 @@ pub fn run() -> disp::Result<()> {
             stats.sample();
             app.m.stats = [stats.cpu, stats.mem, stats.igpu];
             app.bar.set_stats(app.m.stats);
+            if app.isl.expanded && app.isl.page == "main" {
+                app.isl.mark();
+            }
             next_stats = now + STATS_EVERY;
         }
         if now >= next_clock {
@@ -544,8 +595,9 @@ pub fn run() -> disp::Result<()> {
                 app.sync_wm(now);
             }
         let frame = if app.m.battery.as_ref().is_some_and(|b| b.present && !b.plugged) { FRAME_BATT } else { FRAME };
+        let side_dirty = app.mirror_sides(now);
         let menu_dirty = app.menu.as_ref().map(|m| m.2).unwrap_or(false);
-        if (menu_dirty || app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now)) && now.duration_since(app.last_frame) >= frame {
+        if (menu_dirty || side_dirty || app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now)) && now.duration_since(app.last_frame) >= frame {
             app.frame(now)?;
         }
 
@@ -557,7 +609,7 @@ pub fn run() -> disp::Result<()> {
         if live {
             deadline = deadline.min(next_live);
         }
-        if app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now) {
+        if app.mirror_sides(now) || app.bar.needs_frame(now) || app.isl.needs_frame(now) || app.walls.needs_frame(now) {
             deadline = deadline.min(app.last_frame + frame);
         }
         if let Some(at) = app.wm.retry_due(now) {
@@ -613,13 +665,12 @@ pub fn run() -> disp::Result<()> {
             let t = theme::Theme::load();
             app.m.world = std::fs::read_to_string(theme::world_path()).unwrap_or_default().trim().to_owned();
             app.bar.set_theme(t.clone());
+            app.theme_sides(&t, now);
             app.isl.set_theme(t);
             app.load_look();
             let h = app.bar.height();
             if h != app.bar_s.height {
-                let ns = app.disp.create_surface(0, 0, app.sw, h, "loka")?;
-                let old = std::mem::replace(&mut app.bar_s, ns);
-                app.disp.destroy(old);
+                app.new_bar();
             }
         }
         if i_ready {
@@ -642,6 +693,8 @@ pub fn run() -> disp::Result<()> {
                 De::Expose(w) => {
                     if w == bw {
                         app.bar.mark_dirty();
+                    } else if let Some(s) = app.side(w) {
+                        s.bar.mark_dirty();
                     } else if Some(w) == mw {
                         if let Some(m) = app.menu.as_mut() {
                             m.2 = true;
@@ -668,6 +721,8 @@ pub fn run() -> disp::Result<()> {
                         app.bar.leave();
                     } else if w == iw {
                         app.isl.leave_at(now);
+                    } else if let Some(s) = app.side(w) {
+                        s.bar.leave();
                     }
                 }
                 De::Press(w, x, y, b) if w == bw => {
@@ -675,17 +730,7 @@ pub fn run() -> disp::Result<()> {
                     if std::env::var_os("LOKA_DEBUG").is_some() {
                         eprintln!("loka: bar click {x} {y} b{b} -> {r:?}");
                     }
-                    match r {
-                        Some(bar::Click::Wm(a)) => app.wm.act(a),
-                        Some(bar::Click::Page(p)) => app.toggle_page(p, now),
-                        Some(bar::Click::Record) => app.act(Act::Record, now),
-                        Some(bar::Click::FocusStop) => app.focus_end(false, now),
-                        Some(bar::Click::TrayMenu(key, x)) => {
-                            app.menu_x = x;
-                            crate::tray::fetch_menu(key, app.hub.waker());
-                        }
-                        None => {}
-                    }
+                    app.bar_click(r, None, now);
                 }
                 De::Press(w, x, y, b) if w == iw => match app.isl.press(x, y, b, now) {
                     Some(Ev::Act(a)) => app.act(a, now),
@@ -699,8 +744,9 @@ pub fn run() -> disp::Result<()> {
                     }
                 }
                 De::Press(w, x, y, b) if app.walls_s.as_ref().map(|s| s.id) == Some(w) => match b {
-                    4 => app.walls.step(-1, now),
-                    5 => app.walls.step(1, now),
+                    4 | 6 => app.walls.step(-1, now),
+                    5 | 7 => app.walls.step(1, now),
+                    3 => app.walls_act(crate::walls::WAct::Close, now),
                     1 => {
                         if let Some(a) = app.walls.press(x, y) {
                             app.walls_act(a, now);
@@ -708,21 +754,14 @@ pub fn run() -> disp::Result<()> {
                     }
                     _ => {}
                 },
-                De::Key(ks, state) => app.key(ks, state, now),
-                De::Screen(w, h) => {
-                    app.wm.screen = (w as i64, h as i64);
-                    if w != app.sw && w > 0 {
-                        app.sw = w;
-                        app.bar.resize(w);
-                        let h = app.bar.height();
-                        if let Ok(ns) = app.disp.create_surface(0, 0, w, h, "loka") {
-                            let old = std::mem::replace(&mut app.bar_s, ns);
-                            app.disp.destroy(old);
-                        }
-                        app.disp.move_window(&app.isl_s, ((w.saturating_sub(island::SURF_W)) / 2) as i16, 0);
-                        app.isl.mark();
+                De::Motion(w, x, y) => {
+                    if let Some(s) = app.side(w) {
+                        s.bar.motion(x, y);
                     }
                 }
+                De::Press(w, x, y, b) => app.side_press(w, x, y, b, now),
+                De::Key(ks, state) => app.key(ks, state, now),
+                De::Screens => app.sync_screens(now),
                 De::Clipboard(types) => {
                     let class = app.m.win.class.clone();
                     {

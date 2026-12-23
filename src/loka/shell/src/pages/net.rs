@@ -126,7 +126,7 @@ pub(super) fn wifi(ui: &mut Ui, m: &Model) {
         ui.hit(IRect::new((x + w - 44.0) as i32, (y + 6.0) as i32, 36, 32), Act::WifiConnectTyped);
         let c = if m.pw_text.is_empty() { th.fg.alpha(0.1) } else { ui.hv(th.fg, th.on) };
         ui.rect(x + w - 44.0, y + 6.0, 36.0, 32.0, 10.0, c);
-        ui.glyph_center("\u{f0054}", 13.0, x + w - 26.0, y + 22.0, th.fg_on(th.on));
+        ui.glyph_center("\u{f0054}", 13.0, x + w - 26.0, y + 22.0, if m.pw_text.is_empty() { th.muted } else { th.fg_on(th.on) });
         ui.y = y + h + 8.0;
     }
     if m.wifi_busy && m.nets.is_empty() {
@@ -140,8 +140,9 @@ pub(super) fn wifi(ui: &mut Ui, m: &Model) {
         };
         let sub = format!("{sec} · {}%{}", n.strength, if n.known { " · saved" } else { "" });
         let start_y = ui.y;
-        let right = if n.connected { "\u{f012c}" } else if n.known { "    " } else { "" };
-        ui.row(wifi_glyph(true, "x", n.strength), &n.ssid, &sub, right, n.connected, Act::WifiPick(n.ssid.clone()));
+        let right = if n.connected { "\u{f012c}" } else { "" };
+        let rpad = if n.known && !n.connected { 36.0 } else { 0.0 };
+        ui.row_pad(wifi_glyph(true, "x", n.strength), &n.ssid, &sub, right, rpad, n.connected, Act::WifiPick(n.ssid.clone()));
         if n.known && !n.connected {
             let rh = ui.y - start_y - 2.0;
             let fx = x + w - 36.0;

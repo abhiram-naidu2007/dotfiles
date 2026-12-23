@@ -80,11 +80,16 @@ fn level(cv: &ChannelVolume) -> f32 {
     max as f32 / PaVolume::NORM.as_u32() as f32
 }
 
-fn cvol(n: usize, v: f32) -> ChannelVolume {
-    let raw = (v.max(0.0) * PaVolume::NORM.as_u32() as f32).round() as u32;
+fn scaled(old: &ChannelVolume, v: f32) -> ChannelVolume {
+    let want = v.max(0.0) * PaVolume::NORM.as_u32() as f32;
+    let top = old.channels().iter().map(|c| c.as_u32()).max().unwrap_or(0);
     let mut cv = ChannelVolume::empty();
-    for _ in 0..n.max(1) {
-        cv.push(PaVolume::from_u32_clamped(raw));
+    for c in old.channels() {
+        let share = if top == 0 { 1.0 } else { c.as_u32() as f32 / top as f32 };
+        cv.push(PaVolume::from_u32_clamped((want * share).round() as u32));
+    }
+    if old.channels().is_empty() {
+        cv.push(PaVolume::from_u32_clamped(want.round() as u32));
     }
     cv
 }
@@ -137,7 +142,7 @@ fn full(c: &mut Conn) -> Res<AudioState> {
     for i in &inputs {
         let app = prop(&i.props, Prop::ApplicationName);
         let low = app.to_lowercase();
-        if low.contains("cava") || low.contains("loka") || !i.has_volume {
+        if low.contains("loka") || !i.has_volume {
             continue;
         }
         st.streams.push(Stream {
@@ -189,14 +194,17 @@ fn apply(c: &mut Conn, cmd: Ctl) -> Res<()> {
         Ctl::Step(_) | Ctl::Set(_) => {
             let s = default_sink(c)?;
             let v = match cmd {
-                Ctl::Step(d) => level(&s.cvolume) + d,
+                Ctl::Step(d) => {
+                    let now = level(&s.cvolume);
+                    if d < 0.0 { now + d } else { (now + d).min(crate::config::max_volume().max(now)) }
+                }
                 Ctl::Set(v) => v,
                 _ => unreachable!(),
             };
             if s.muted {
                 ack(c, Command::SetSinkMute(protocol::SetDeviceMuteParams { device_index: Some(s.index), device_name: None, mute: false }))?;
             }
-            ack(c, Command::SetSinkVolume(protocol::SetDeviceVolumeParams { device_index: Some(s.index), device_name: None, volume: cvol(s.cvolume.channels().len(), v.clamp(0.0, 1.0)) }))
+            ack(c, Command::SetSinkVolume(protocol::SetDeviceVolumeParams { device_index: Some(s.index), device_name: None, volume: scaled(&s.cvolume, v.clamp(0.0, 1.5)) }))
         }
         Ctl::ToggleMute => {
             let s = default_sink(c)?;
@@ -207,7 +215,7 @@ fn apply(c: &mut Conn, cmd: Ctl) -> Res<()> {
             if s.muted {
                 ack(c, Command::SetSourceMute(protocol::SetDeviceMuteParams { device_index: Some(s.index), device_name: None, mute: false }))?;
             }
-            ack(c, Command::SetSourceVolume(protocol::SetDeviceVolumeParams { device_index: Some(s.index), device_name: None, volume: cvol(s.cvolume.channels().len(), v.clamp(0.0, 1.0)) }))
+            ack(c, Command::SetSourceVolume(protocol::SetDeviceVolumeParams { device_index: Some(s.index), device_name: None, volume: scaled(&s.cvolume, v.clamp(0.0, crate::config::max_volume())) }))
         }
         Ctl::MicMute => {
             let s = default_source(c)?;
@@ -218,7 +226,7 @@ fn apply(c: &mut Conn, cmd: Ctl) -> Res<()> {
             if info.muted {
                 ack(c, Command::SetSinkInputMute(protocol::SetStreamMuteParams { index: i, mute: false }))?;
             }
-            ack(c, Command::SetSinkInputVolume(protocol::SetStreamVolumeParams { index: i, volume: cvol(info.cvolume.channels().len(), v.clamp(0.0, 1.5)) }))
+            ack(c, Command::SetSinkInputVolume(protocol::SetStreamVolumeParams { index: i, volume: scaled(&info.cvolume, v.clamp(0.0, 1.5)) }))
         }
         Ctl::StreamMute(i) => {
             let info: protocol::SinkInputInfo = ask(c, Command::GetSinkInputInfo(i))?;
@@ -251,6 +259,30 @@ fn controller(rx: Receiver<Ctl>) {
             cmd = next;
         }
         run(cmd);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cv(vals: &[u32]) -> ChannelVolume {
+        let mut c = ChannelVolume::empty();
+        for v in vals {
+            c.push(PaVolume::from_u32_clamped(*v));
+        }
+        c
+    }
+
+    fn raw(c: &ChannelVolume) -> Vec<u32> {
+        c.channels().iter().map(|v| v.as_u32()).collect()
+    }
+
+    #[test]
+    fn volume_keeps_the_balance() {
+        assert_eq!(raw(&scaled(&cv(&[65536, 32768]), 1.5)), [98304, 49152]);
+        assert_eq!(raw(&scaled(&cv(&[0, 0]), 0.5)), [32768, 32768]);
+        assert_eq!(raw(&scaled(&cv(&[]), 1.0)), [65536]);
     }
 }
 

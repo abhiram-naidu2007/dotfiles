@@ -150,33 +150,33 @@ impl<'a> Ui<'a> {
     }
 
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, fill: Rgba) {
-        let f = self.c(fill);
+        let (f, r) = (self.c(fill), self.th.round(r));
         canvas::fill_round(self.pm, x, y, w, h, r, f, Transform::identity());
     }
 
     pub fn stroke(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, c: Rgba) {
-        let f = self.c(c);
+        let (f, r) = (self.c(c), self.th.round(r));
         canvas::stroke_round(self.pm, x, y, w, h, r, 1.0, f, Transform::identity());
     }
 
     pub fn text(&mut self, s: &str, st: &TextStyle, x: f32, cy: f32, c: Rgba) -> f32 {
         let col = self.c(c);
-        self.fonts.draw(self.pm, s, st, x, cy, col, None)
+        self.fonts.draw(self.pm, s, &st.figures(s), x, cy, col, None)
     }
 
     pub fn text_max(&mut self, s: &str, st: &TextStyle, x: f32, cy: f32, c: Rgba, max: f32) -> f32 {
         let col = self.c(c);
-        self.fonts.draw_elided(self.pm, s, st, x, cy, col, max)
+        self.fonts.draw_elided(self.pm, s, &st.figures(s), x, cy, col, max)
     }
 
     pub fn text_right(&mut self, s: &str, st: &TextStyle, right: f32, cy: f32, c: Rgba) -> f32 {
-        let w = self.fonts.measure(s, st);
+        let w = self.measure(s, st);
         self.text(s, st, right - w, cy, c);
         w
     }
 
     pub fn text_center(&mut self, s: &str, st: &TextStyle, cx: f32, cy: f32, c: Rgba) {
-        let w = self.fonts.measure(s, st);
+        let w = self.measure(s, st);
         self.text(s, st, cx - w / 2.0, cy, c);
     }
 
@@ -191,7 +191,7 @@ impl<'a> Ui<'a> {
     }
 
     pub fn measure(&mut self, s: &str, st: &TextStyle) -> f32 {
-        self.fonts.measure(s, st)
+        self.fonts.measure(s, &st.figures(s))
     }
 
     pub fn space(&mut self, h: f32) {
@@ -241,6 +241,11 @@ impl<'a> Ui<'a> {
     }
 
     pub fn row(&mut self, glyph: &str, title: &str, sub: &str, right: &str, active: bool, act: Act) {
+        self.row_pad(glyph, title, sub, right, 0.0, active, act);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn row_pad(&mut self, glyph: &str, title: &str, sub: &str, right: &str, right_pad: f32, active: bool, act: Act) {
         let h = if sub.is_empty() { 40.0 } else { 48.0 };
         let (x, y, w) = (self.x, self.y, self.w);
         let hot = self.hit(IRect::new(x as i32, y as i32, w as i32, h as i32), act);
@@ -252,7 +257,7 @@ impl<'a> Ui<'a> {
         let cy = y + h / 2.0;
         self.glyph(glyph, 15.0, x + 12.0, cy, if active { th.on } else { th.fg });
         let tst = self.txt(self.size - 3.0, if active { 700 } else { 500 });
-        let rw = if right.is_empty() { 0.0 } else { self.measure(right, &Self::icon_style(13.0)) + 12.0 };
+        let rw = right_pad.max(if right.is_empty() { 0.0 } else { self.measure(right, &Self::icon_style(13.0)) + 12.0 });
         if sub.is_empty() {
             self.text_max(title, &tst, x + 40.0, cy, th.fg, w - 52.0 - rw);
         } else {
@@ -284,7 +289,7 @@ impl<'a> Ui<'a> {
             self.rect(tx + tw / max - 1.0, cy - 6.0, 2.0, 12.0, 0.0, th.fg.alpha(0.35));
         }
         let kx = tx + tw * pos;
-        self.rect(kx - 8.0, cy - 8.0, 16.0, 16.0, 8.0, Rgba::new(1.0, 1.0, 1.0, 1.0));
+        self.rect(kx - 8.0, cy - 8.0, 16.0, 16.0, 8.0, th.fg);
         self.stroke(kx - 8.0, cy - 8.0, 16.0, 16.0, 8.0, th.bg);
         let act = Act::Slider(which);
         let key = key_of(&act);

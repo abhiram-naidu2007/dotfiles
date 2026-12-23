@@ -21,20 +21,11 @@ impl Island {
     }
 
     pub(super) fn draw_shape(&self, pm: &mut Pixmap, x: f32, w: f32, h: f32, full_h: f32) {
-        let r = if self.expanded || full_h > PILL_H + 4.0 { 26.0f32.min(h / 2.0) } else { (h / 2.0).min(18.0) };
-        let mut pb = PathBuilder::new();
-        pb.move_to(x - FLARE, 0.0);
-        pb.quad_to(x, 0.0, x, FLARE.min(h));
-        pb.line_to(x, h - r);
-        pb.cubic_to(x, h - r * 0.45, x + r * 0.45, h, x + r, h);
-        pb.line_to(x + w - r, h);
-        pb.cubic_to(x + w - r * 0.45, h, x + w, h - r * 0.45, x + w, h - r);
-        pb.line_to(x + w, FLARE.min(h));
-        pb.quad_to(x + w, 0.0, x + w + FLARE, 0.0);
-        pb.close();
-        if let Some(p) = pb.finish() {
-            pm.fill_path(&p, &canvas::paint(self.pal.bg), FillRule::Winding, Transform::identity(), None);
-        }
+        let top = 2.0 - (full_h - h);
+        let tall = full_h - 4.0;
+        let r = self.pal.round(9.0 + 3.0 * ((full_h - 28.0) / 60.0).clamp(0.0, 1.0)).min(tall / 2.0);
+        canvas::fill_round(pm, x, top, w, tall, r, self.pal.bg, Transform::identity());
+        canvas::stroke_round(pm, x + 0.5, top + 0.5, w - 1.0, tall - 1.0, r, 1.0, self.pal.line, Transform::identity());
     }
 
     pub(super) fn render_content(&mut self, fonts: &mut Fonts, m: &Model, now: Instant) {
@@ -44,7 +35,7 @@ impl Island {
             pm: &mut self.content,
             fonts,
             th: self.pal,
-            font: "OpenMono",
+            font: crate::text::ui_font(),
             size: 15.0,
             x: PAD,
             w: PANEL_W - PAD * 2.0,
@@ -59,7 +50,7 @@ impl Island {
             press: self.press_key,
             press_k: self.press_t.value(now),
         };
-        crate::pages::draw(self.page, &mut ui, m, now);
+        crate::pages::draw(self.page, &mut ui, m);
         self.content_h = ui.y;
         self.hits = ui.hits;
         self.content_dirty = false;
@@ -111,7 +102,7 @@ impl Island {
         let (x, w, full_h) = self.panel_rect(now);
         let lift = self.stow.value(now).clamp(0.0, 1.0) * (full_h + 2.0);
         let h = (full_h - lift).max(0.0);
-        let bx = IRect::new((x - FLARE - 2.0).floor() as i32, 0, (w + FLARE * 2.0 + 4.0).ceil() as i32, (h + 2.0).ceil() as i32);
+        let bx = IRect::new((x - 2.0).floor() as i32, 0, (w + 4.0).ceil() as i32, (h + 2.0).ceil() as i32);
         let l = self.last_box;
         let x0 = bx.x.min(l.x);
         let x1 = (bx.x + bx.w).max(l.x + l.w);
@@ -140,7 +131,7 @@ impl Island {
                     // thin scrollbar on the right edge
                     let th = (view * view / self.content_h).max(24.0);
                     let ty = PAD + (view - th) * (sy as f32 / (self.content_h - view)).clamp(0.0, 1.0);
-                    canvas::fill_round(pm, x + w - 7.0, ty, 3.0, th, 1.5, self.pal.fg.alpha(0.25 * fade), Transform::identity());
+                    canvas::fill_round(pm, x + w - 7.0, ty, 3.0, th, self.pal.round(1.5), self.pal.fg.alpha(0.25 * fade), Transform::identity());
                 }
                 if let Some(k) = self.focus
                     && let Some(hit) = self.hits.iter().find(|h| h.key == k)
@@ -148,7 +139,7 @@ impl Island {
                     let r = hit.rect;
                     let (fx, fy) = (ox as f32 + r.x as f32 - 3.0, PAD + r.y as f32 - 3.0 - self.scroll.value(now));
                     if fy + r.h as f32 + 6.0 < h {
-                        canvas::stroke_round(pm, fx, fy, r.w as f32 + 6.0, r.h as f32 + 6.0, 13.0, 2.0, self.pal.on.alpha(fade), Transform::identity());
+                        canvas::stroke_round(pm, fx, fy, r.w as f32 + 6.0, r.h as f32 + 6.0, self.pal.round(4.0), 1.0, self.pal.on.alpha(fade), Transform::identity());
                     }
                 }
             }
@@ -175,11 +166,11 @@ impl Island {
             let tx = x + 46.0;
             let tw = w - 46.0 - 58.0;
             if tw > 10.0 {
-                canvas::fill_round(pm, tx, cy - 3.0, tw, 6.0, 3.0, p.fg.alpha(0.16), Transform::identity());
-                canvas::fill_round(pm, tx, cy - 3.0, (tw * v.clamp(0.0, 1.0)).max(6.0), 6.0, 3.0, if muted { p.muted } else { p.fg }, Transform::identity());
+                canvas::fill_round(pm, tx, cy - 3.0, tw, 6.0, self.pal.round(3.0), p.fg.alpha(0.16), Transform::identity());
+                canvas::fill_round(pm, tx, cy - 3.0, (tw * v.clamp(0.0, 1.0)).max(6.0), 6.0, self.pal.round(3.0), if muted { p.muted } else { p.fg }, Transform::identity());
             }
             let t = if muted { "MUTE".to_owned() } else { format!("{}%", (v * 100.0).round() as i32) };
-            let ts = crate::text::TextStyle::new("OpenMono", 12.0 * pt(), 500).tnum(true);
+            let ts = crate::text::TextStyle::new(crate::text::MONO, 12.0 * pt(), 500).tnum(true);
             let tw2 = fonts.measure(&t, &ts);
             fonts.draw(pm, &t, &ts, x + w - 16.0 - tw2, cy, p.muted, None);
             return;
@@ -197,15 +188,15 @@ impl Island {
             let bs = crate::text::TextStyle::new(face, 13.0 * pt(), 400);
             let ls = crate::text::TextStyle::new(face, 11.0 * pt(), 500);
             let st = crate::text::TextStyle::new(crate::ui::ICON, 16.0, 400);
-            canvas::fill_round(pm, x + 12.0, cy - 16.0, 32.0, 32.0, 16.0, p.fg.alpha(0.10), Transform::identity());
+            canvas::fill_round(pm, x + 12.0, cy - 16.0, 32.0, 32.0, p.round(16.0), p.fg.alpha(0.10), Transform::identity());
             let gw = fonts.measure(&to.glyph, &st);
             fonts.draw(pm, &to.glyph, &st, x + 28.0 - gw / 2.0, cy, p.fg, None);
             if !self.queue.is_empty() {
                 // "+N": more notifications wait behind this one
-                let ns = crate::text::TextStyle::new("OpenMono", 9.0, 800);
+                let ns = crate::text::TextStyle::new(crate::text::MONO, 9.0, 700);
                 let s = format!("+{}", self.queue.len());
                 let nw = fonts.measure(&s, &ns) + 8.0;
-                canvas::fill_round(pm, x + 38.0 - nw / 2.0, cy + 6.0, nw, 13.0, 6.5, p.fg, Transform::identity());
+                canvas::fill_round(pm, x + 38.0 - nw / 2.0, cy + 6.0, nw, 13.0, p.round(6.5), p.fg, Transform::identity());
                 fonts.draw(pm, &s, &ns, x + 38.0 - nw / 2.0 + 4.0, cy + 12.5, p.bg, None);
             }
             let tw = w - TOAST_TEXT_X - 14.0 - toast_right(to);
@@ -225,7 +216,7 @@ impl Island {
             }
             if let Some((_, label)) = &to.action {
                 let bx = x + w - 16.0 - 86.0;
-                canvas::fill_round(pm, bx, cy - 14.0, 86.0, 28.0, 14.0, p.fg, Transform::identity());
+                canvas::fill_round(pm, bx, cy - 14.0, 86.0, 28.0, p.round(14.0), p.fg, Transform::identity());
                 let lw = fonts.measure(label, &bs);
                 fonts.draw_elided(pm, label, &bs, bx + (86.0 - lw.min(76.0)) / 2.0, cy, p.bg, 76.0);
             } else if let Some(v) = to.ring {
@@ -238,7 +229,7 @@ impl Island {
             let a = ((w - 300.0) / 120.0).clamp(0.0, 1.0);
             let big = 24.0;
             dot::draw_ratio(pm, &self.clock, big, 0.1, (x + 24.0).round(), (cy - 18.0).round(), p.fg.alpha(a));
-            let ds = crate::text::TextStyle::new("OpenMono", 12.0 * pt(), 400);
+            let ds = crate::text::TextStyle::new(crate::text::ui_font(), 12.0 * pt(), 400);
             fonts.draw(pm, &self.date, &ds, x + 24.0, cy + 17.0, p.muted.alpha(a), None);
             if let Some(md) = &self.media {
                 let mut right = x + w - 20.0;
@@ -249,16 +240,16 @@ impl Island {
                     right = ax - 12.0;
                 }
                 let cw = 200.0f32.min(right - x - 150.0).max(40.0);
-                let ts = crate::text::TextStyle::new("OpenMono", 12.5 * pt(), 600);
-                let as_ = crate::text::TextStyle::new("OpenMono", 11.0 * pt(), 400);
+                let ts = crate::text::TextStyle::new(crate::text::ui_font(), 12.5 * pt(), 600);
+                let as_ = crate::text::TextStyle::new(crate::text::ui_font(), 11.0 * pt(), 400);
                 let tw = fonts.measure(&md.title, &ts).min(cw);
                 fonts.draw_elided(pm, &md.title, &ts, right - tw, cy - 13.0, p.fg.alpha(a), cw);
                 let (sub, c) = if md.line.is_empty() { (&md.artist, p.muted) } else { (&md.line, p.fg.alpha(0.78)) };
                 let aw = fonts.measure(sub, &as_).min(cw);
                 fonts.draw_elided(pm, sub, &as_, right - aw, cy + 3.0, c.alpha(a), cw);
                 let bw = cw.min(140.0);
-                canvas::fill_round(pm, right - bw, cy + 15.0, bw, 3.0, 1.5, p.fg.alpha(0.15 * a), Transform::identity());
-                canvas::fill_round(pm, right - bw, cy + 15.0, bw * md.pos.clamp(0.0, 1.0), 3.0, 1.5, p.fg.alpha(a), Transform::identity());
+                canvas::fill_round(pm, right - bw, cy + 15.0, bw, 3.0, p.round(1.5), p.fg.alpha(0.15 * a), Transform::identity());
+                canvas::fill_round(pm, right - bw, cy + 15.0, bw * md.pos.clamp(0.0, 1.0), 3.0, p.round(1.5), p.fg.alpha(a), Transform::identity());
             }
             return;
         }
@@ -306,7 +297,7 @@ impl Island {
 
     pub fn warm(&mut self, fonts: &mut Fonts, m: &Model, now: Instant) {
         let keep = (self.page, self.content_h, std::mem::take(&mut self.hits));
-        for p in ["main", "wifi", "bt", "audio", "power", "cal", "notif", "clip", "settings", "battery", "record"] {
+        for p in ["main", "wifi", "bt", "audio", "power", "cal", "notif", "clip", "settings", "battery", "record", "window"] {
             self.page = p;
             self.render_content(fonts, m, now);
         }

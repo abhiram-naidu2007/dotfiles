@@ -106,7 +106,9 @@ fn find_icon(name: &str) -> Option<PathBuf> {
 }
 
 fn decode_png(data: &[u8]) -> Option<Pixmap> {
-    let mut r = png::Decoder::new(std::io::Cursor::new(data)).read_info().ok()?;
+    let mut dec = png::Decoder::new(std::io::Cursor::new(data));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut r = dec.read_info().ok()?;
     let mut buf = vec![0; r.output_buffer_size()?];
     let info = r.next_frame(&mut buf).ok()?;
     let b = &buf[..info.buffer_size()];
@@ -169,8 +171,12 @@ impl Icons {
                 .cloned()
                 .unwrap_or_else(|| c.clone());
             let pm = find_icon(&name).and_then(|p| render_path(&p, size));
-            if self.cache.len() > 64 {
-                self.cache.clear();
+            if self.cache.len() > 256 {
+                let drop_n = self.cache.len() / 2;
+                let keys: Vec<_> = self.cache.keys().take(drop_n).cloned().collect();
+                for k in keys {
+                    self.cache.remove(&k);
+                }
             }
             self.cache.insert(key.clone(), pm);
         }

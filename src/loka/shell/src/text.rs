@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use cosmic_text::{Attrs, Buffer, Family, FeatureTag, FontFeatures, FontSystem, Metrics, Shaping, Style, SwashCache, SwashContent, Weight, fontdb};
+use cosmic_text::{Attrs, Buffer, Family, FeatureTag, FontFeatures, FontSystem, Metrics, Shaping, SwashCache, SwashContent, Weight, fontdb};
 use tiny_skia::Pixmap;
 
 use crate::canvas::{self, Rgba};
@@ -11,14 +11,13 @@ pub struct TextStyle {
     pub family: &'static str,
     pub size_tenths: u32,
     pub weight: u16,
-    pub italic: bool,
     pub tracking_cpx: i32,
     pub tnum: bool,
 }
 
 impl TextStyle {
     pub fn new(family: &'static str, size: f32, weight: u16) -> Self {
-        Self { family, size_tenths: (size * 10.0).round() as u32, weight, italic: false, tracking_cpx: 0, tnum: false }
+        Self { family, size_tenths: (size * 10.0).round() as u32, weight, tracking_cpx: 0, tnum: false }
     }
 
     pub fn tracking(mut self, px: f32) -> Self {
@@ -31,8 +30,7 @@ impl TextStyle {
         self
     }
 
-    pub fn italic(mut self, on: bool) -> Self {
-        self.italic = on;
+    pub fn figures(self, _s: &str) -> Self {
         self
     }
 
@@ -53,25 +51,23 @@ pub struct Fonts {
     shaped: HashMap<TextStyle, HashMap<String, Shaped>>,
 }
 
+pub const MONO: &str = "JetBrainsMono Nerd Font";
+
+pub fn ui_font() -> &'static str {
+    if crate::config::SANS.load(std::sync::atomic::Ordering::Relaxed) { "Inter" } else { MONO }
+}
+
 fn font_files() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let user = home.join(".local/share/fonts");
     let mut v = vec![
         user.join("JetBrainsMonoNerdFont-Regular.ttf"),
-        user.join("openmono/OpenMonoNerd-Regular.ttf"),
-        user.join("openmono/OpenMonoNerd-Bold.ttf"),
-        user.join("loka/InterTight[wght].ttf"),
-        user.join("loka/telugu/AnekTelugu[wdth,wght].ttf"),
-        user.join("loka/telugu/Ramaraja-Regular.ttf"),
-        user.join("loka/MPLUSRounded1c-Bold.ttf"),
-        user.join("loka/MPLUSRounded1c-Medium.ttf"),
+        user.join("JetBrainsMonoNerdFont-Medium.ttf"),
+        user.join("JetBrainsMonoNerdFont-SemiBold.ttf"),
+        user.join("JetBrainsMonoNerdFont-Bold.ttf"),
         PathBuf::from("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"),
     ];
-    for w in ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"] {
-        v.push(user.join(format!("openmono/OpenMono-{w}.ttf")));
-        v.push(user.join(format!("papermono/PaperMono-{w}.ttf")));
-    }
-    for f in ["InterDisplay-Regular.otf", "InterDisplay-Medium.otf", "InterDisplay-SemiBold.otf", "InterDisplay-Bold.otf"] {
+    for f in ["Inter-Regular.otf", "Inter-Medium.otf", "Inter-SemiBold.otf", "Inter-Bold.otf"] {
         v.push(PathBuf::from("/usr/share/fonts/opentype/inter").join(f));
     }
     v
@@ -142,8 +138,12 @@ impl Fonts {
 fn shape<'a>(sys: &mut FontSystem, shaped: &'a mut HashMap<TextStyle, HashMap<String, Shaped>>, text: &str, st: &TextStyle) -> &'a Shaped {
     let by_text = shaped.entry(*st).or_default();
     if !by_text.contains_key(text) {
-        if by_text.len() > 256 {
-            by_text.clear();
+        if by_text.len() > 512 {
+            let drop_n = by_text.len() / 2;
+            let keys: Vec<_> = by_text.keys().take(drop_n).cloned().collect();
+            for k in keys {
+                by_text.remove(&k);
+            }
         }
         let size = st.size();
         let mut buf = Buffer::new(sys, Metrics::new(size, (size * 1.3).ceil()));
@@ -151,13 +151,12 @@ fn shape<'a>(sys: &mut FontSystem, shaped: &'a mut HashMap<TextStyle, HashMap<St
         if st.tnum {
             features.enable(FeatureTag::new(b"tnum"));
         }
-        if st.family.starts_with("OpenMono") {
+        if st.family == MONO {
             features.disable(FeatureTag::new(b"calt"));
         }
         let attrs = Attrs::new()
             .family(Family::Name(st.family))
             .weight(Weight(st.weight))
-            .style(if st.italic { Style::Italic } else { Style::Normal })
             .letter_spacing(st.tracking_cpx as f32 / 100.0 / size)
             .font_features(features);
         buf.set_size(None, None);

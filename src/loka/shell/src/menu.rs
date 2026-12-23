@@ -43,16 +43,16 @@ impl Menu {
         let full = IRect::new(0, 0, pm.width() as i32, pm.height() as i32);
         canvas::clear(pm, full);
         let h = self.height();
-        canvas::fill_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, 14.0, th.bg, Transform::identity());
-        canvas::stroke_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, 14.0, 1.0, th.fg.alpha(0.14), Transform::identity());
+        canvas::fill_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, th.round(14.0), th.bg, Transform::identity());
+        canvas::stroke_round(pm, 0.5, 0.5, W - 1.0, h - 1.0, th.round(14.0), 1.0, th.fg.alpha(if th.square { 0.9 } else { 0.14 }), Transform::identity());
         self.hits.clear();
-        let st = TextStyle::new("OpenMono", 13.0 * crate::bar::pt(), 500);
-        let gs = TextStyle::new("OpenMono", 13.0 * crate::bar::pt(), 400);
+        let st = TextStyle::new(crate::text::ui_font(), 13.0 * crate::bar::pt(), 500);
+        let gs = TextStyle::new(crate::text::ui_font(), 13.0 * crate::bar::pt(), 400);
         let mut y = PAD;
         if self.stack.len() > 1 {
             let hot = self.hover == Some(usize::MAX);
             if hot {
-                canvas::fill_round(pm, PAD, y, W - PAD * 2.0, ROW, 9.0, th.hover, Transform::identity());
+                canvas::fill_round(pm, PAD, y, W - PAD * 2.0, ROW, th.round(9.0), th.hover, Transform::identity());
             }
             fonts.draw(pm, "\u{f004d}", &gs, PAD + 10.0, y + ROW / 2.0, th.muted, None);
             fonts.draw(pm, "Back", &st, PAD + 32.0, y + ROW / 2.0, th.muted, None);
@@ -68,7 +68,7 @@ impl Menu {
             }
             let hot = self.hover == Some(i) && it.enabled;
             if hot {
-                canvas::fill_round(pm, PAD, y, W - PAD * 2.0, ROW, 9.0, th.hover, Transform::identity());
+                canvas::fill_round(pm, PAD, y, W - PAD * 2.0, ROW, th.round(9.0), th.hover, Transform::identity());
             }
             let c = if it.enabled { th.fg } else { th.muted };
             let mut tx = PAD + 12.0;
@@ -93,8 +93,31 @@ impl Menu {
         changed
     }
 
+    pub fn step(&mut self, d: i32) {
+        let mut rows: Vec<usize> = Vec::new();
+        if self.stack.len() > 1 {
+            rows.push(usize::MAX);
+        }
+        rows.extend(self.items().iter().enumerate().filter(|(_, i)| i.enabled && !i.separator).map(|(n, _)| n));
+        if rows.is_empty() {
+            return;
+        }
+        let n = rows.len() as i32;
+        let at = self.hover.and_then(|h| rows.iter().position(|r| *r == h)).map(|p| p as i32);
+        let next = at.map_or(if d > 0 { 0 } else { n - 1 }, |p| (p + d).rem_euclid(n));
+        self.hover = Some(rows[next as usize]);
+    }
+
+    pub fn deep(&self) -> bool {
+        self.stack.len() > 1
+    }
+
     pub fn pick(&self, x: f32, y: f32) -> Pick {
-        match self.hits.iter().find(|(r, _)| r.contains(x, y)).and_then(|(_, i)| *i) {
+        self.pick_row(self.hits.iter().find(|(r, _)| r.contains(x, y)).and_then(|(_, i)| *i))
+    }
+
+    pub fn pick_row(&self, row: Option<usize>) -> Pick {
+        match row {
             Some(usize::MAX) => Pick::Back,
             Some(i) => {
                 let it = &self.items()[i];

@@ -178,6 +178,20 @@ fn snapshot(conn: &Connection, keys: &[String], w: &Waker, last: &mut Vec<TrayIt
     }
 }
 
+fn saved_path(bus: &str) -> Option<std::path::PathBuf> {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")?;
+    let bus: String = bus.chars().filter(char::is_ascii_alphanumeric).collect();
+    Some(std::path::Path::new(&dir).join(format!("loka-tray-{bus}")))
+}
+
+fn restore(text: &str, have: &mut Vec<String>, alive: impl Fn(&str) -> bool) {
+    for key in text.lines().filter(|k| k.contains('/')) {
+        if !have.iter().any(|k| k == key) && alive(&split(key).0) {
+            have.push(key.to_owned());
+        }
+    }
+}
+
 fn run(w: &Waker) -> zbus::Result<()> {
     let conn = Connection::session()?;
     let items: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
@@ -187,6 +201,7 @@ fn run(w: &Waker) -> zbus::Result<()> {
         zbus::names::WellKnownName::from_static_str("org.kde.StatusNotifierWatcher")?,
         zbus::fdo::RequestNameFlags::DoNotQueue.into(),
     );
+    let saved = dbus.get_id().ok().and_then(|id| saved_path(id.as_str()));
     let is_watcher = matches!(own, Ok(zbus::fdo::RequestNameReply::PrimaryOwner));
     if is_watcher {
         conn.object_server().at("/StatusNotifierWatcher", Watcher { items: items.clone(), changed: ch_tx.clone() })?;
@@ -197,6 +212,9 @@ fn run(w: &Waker) -> zbus::Result<()> {
                 if !v.contains(&key) {
                     v.push(key);
                 }
+            }
+            if let Some(text) = saved.as_ref().and_then(|p| std::fs::read_to_string(p).ok()) {
+                restore(&text, &mut v, |dest| names.iter().any(|n| n.as_str() == dest));
             }
         }
     } else {
@@ -287,6 +305,9 @@ fn run(w: &Waker) -> zbus::Result<()> {
         std::thread::sleep(Duration::from_millis(120));
         while ch_rx.try_recv().is_ok() {}
         let keys = items.lock().map(|v| v.clone()).unwrap_or_default();
+        if is_watcher && let Some(p) = &saved {
+            let _ = std::fs::write(p, keys.join("\n"));
+        }
         snapshot(&conn, &keys, w, &mut last);
     }
     Ok(())
@@ -411,4 +432,16 @@ pub fn menu_event(key: String, path: String, id: i32) {
         let _: zbus::Result<()> = mp.call("Event", &(id, "clicked", zbus::zvariant::Value::from(""), ts));
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::restore;
+
+    #[test]
+    fn restore_keeps_only_running_items() {
+        let mut have = vec!["org.a/StatusNotifierItem".to_owned()];
+        restore("org.a/StatusNotifierItem\n:1.5/StatusNotifierItem\n:1.9/StatusNotifierItem\njunk", &mut have, |d| d != ":1.9");
+        assert_eq!(have, ["org.a/StatusNotifierItem", ":1.5/StatusNotifierItem"]);
+    }
 }

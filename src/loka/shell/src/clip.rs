@@ -162,8 +162,12 @@ fn keep_locked(data: &[u8], kind: &str) {
     }
     let d = private_dir();
     let old = entries();
+    let want_len = data.len() as u64;
     for (_, p) in &old {
-        if ext(p) == kind && std::fs::read(p).is_ok_and(|b| b == data) {
+        if ext(p) == kind
+            && std::fs::metadata(p).is_ok_and(|m| m.len() == want_len)
+            && std::fs::read(p).is_ok_and(|b| b == data)
+        {
             let _ = std::fs::remove_file(p);
         }
     }

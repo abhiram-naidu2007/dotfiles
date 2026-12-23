@@ -65,13 +65,12 @@ impl Rgba {
         Self { r: ch(self.r, o.r), g: ch(self.g, o.g), b: ch(self.b, o.b), a }
     }
 
-    pub fn darker(self, f: f32) -> Self {
-        Self { r: self.r / f, g: self.g / f, b: self.b / f, a: self.a }
-    }
-
-
     pub fn luma(self) -> f32 {
-        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
+        let lin = |v: f32| {
+            let v = v.clamp(0.0, 1.0);
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * lin(self.r) + 0.7152 * lin(self.g) + 0.0722 * lin(self.b)
     }
 
     fn sk(self) -> Color {
@@ -105,14 +104,6 @@ pub fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
     pb.close();
     pb.finish()
-}
-
-pub fn skew_about(skew: f32, cy: f32) -> Transform {
-    if skew == 0.0 {
-        Transform::identity()
-    } else {
-        Transform::from_row(1.0, 0.0, skew, 1.0, -skew * cy, 0.0)
-    }
 }
 
 #[allow(clippy::too_many_arguments)]

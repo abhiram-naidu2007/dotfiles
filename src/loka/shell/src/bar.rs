@@ -7,10 +7,10 @@ use tiny_skia::Pixmap;
 use crate::anim::Tween;
 use crate::canvas::{self, IRect, Rgba};
 use crate::text::{Fonts, TextStyle};
-use crate::theme::{Theme, WsStyle};
+use crate::theme::Theme;
 
 const ISLAND_HALF: f32 = 110.0;
-// A solid strip 28 px tall (3 + 22 + 3), edge to edge: no wallpaper showing between pills.
+// Pills float over the wallpaper in a strip 28 px tall.
 const TOP: f32 = 2.0;
 const BOTTOM: f32 = 2.0;
 /// Bar sizes are written in Mac points. A Mac's default "looks like" resolution has 127 points
@@ -31,13 +31,14 @@ pub fn set_ppi(ppi: f32) {
         PT_BITS.store((ppi / 127.0).to_bits(), Ordering::Relaxed);
     }
 }
-const EDGE: f32 = 4.0;
+const EDGE: f32 = 6.0;
 const GAP: f32 = 4.0;
 const ICON_FONT: &str = "JetBrainsMono Nerd Font";
 
 #[derive(Clone, Copy)]
 struct Colors {
     bg: Rgba,
+    tray: Rgba,
     line: Rgba,
     line_hot: Rgba,
     text1: Rgba,
@@ -61,6 +62,7 @@ impl Colors {
     fn mix(self, o: Self, t: f32) -> Self {
         Self {
             bg: self.bg.mix(o.bg, t),
+            tray: self.tray.mix(o.tray, t),
             line: self.line.mix(o.line, t),
             line_hot: self.line_hot.mix(o.line_hot, t),
             text1: self.text1.mix(o.text1, t),
@@ -84,14 +86,15 @@ impl Colors {
     fn from(t: &Theme) -> Self {
         let p = &t.pal;
         Self {
-            bg: p.c("surface", "#141414").alpha(0.94),
+            bg: p.c("surface", "#141414").alpha(0.96),
+            tray: p.c("tray", "#1a1a1a"),
             line: p.c("surface1", "#2a2a2a"),
             line_hot: p.c("surface2", "#4a4a4a"),
-            text1: p.c("fg", "#ffffff"),
-            text2: p.c("subtext", "#adadad"),
-            on: p.c("accent", "#3b82f6"),
-            on2: p.c("accent2", "#3b82f6"),
-            on_text: p.c("crust", "#000000"),
+            text1: p.c("fg", "#e4e4e4"),
+            text2: p.c("subtext", "#b8b8b8"),
+            on: p.c("accent", "#e4e4e4"),
+            on2: p.c("accent2", "#ff453a"),
+            on_text: p.c("crust", "#0c0c0c"),
             warn: p.c("warn", "#f2b544"),
             crit: p.c("crit", "#d71921"),
             ok: p.c("ok", "#4fd18b"),
@@ -137,8 +140,6 @@ enum Part {
     Glyph(&'static str, f32, Rgba),
     Text(String, TextStyle, Rgba, f32),
     Blocks(i32, Rgba, Rgba),
-    Meter(i32, Rgba, Rgba),
-    Lamp(i32, Rgba, Rgba),
     Icon(Pixmap),
 }
 
@@ -148,8 +149,6 @@ impl Part {
             Part::Glyph(g, size, _) => fonts.measure(g, &TextStyle::new(ICON_FONT, *size * pt(), 400)),
             Part::Text(t, st, _, min_w) => fonts.measure(t, st).max(*min_w),
             Part::Blocks(..) => 10.0 * 4.0 + 9.0 * 2.0,
-            Part::Meter(..) => 62.0,
-            Part::Lamp(..) => 26.0,
             Part::Icon(p) => p.width() as f32,
         }
     }
@@ -171,27 +170,16 @@ impl Part {
                     canvas::fill_round(pm, bx, cy - 5.5, 4.0, 11.0, 0.0, if i < lit { *c } else { *faint }, id);
                 }
             }
-            Part::Meter(pct, c, faint) => {
-                canvas::fill_round(pm, x, cy - 4.0, 62.0, 8.0, 4.0, *faint, id);
-                let w = (62.0 * *pct as f32 / 100.0).max(4.0);
-                canvas::fill_round(pm, x, cy - 4.0, w, 8.0, 4.0, *c, id);
-            }
             Part::Icon(p) => {
                 pm.draw_pixmap(x as i32, (cy - p.height() as f32 / 2.0) as i32, p.as_ref(), &tiny_skia::PixmapPaint::default(), id, None);
-            }
-            Part::Lamp(pct, flame, on) => {
-                let base_y = cy - 11.0;
-                let lvl = 0.45 + 0.55 * *pct as f32 / 100.0;
-                let st = TextStyle::new(ICON_FONT, 15.0 * lvl, 400);
-                let fw = fonts.measure("\u{f0238}", &st);
-                fonts.draw(pm, "\u{f0238}", &st, x + 13.0 - fw / 2.0, base_y + 13.0 - 15.0 * lvl * 0.65, *flame, None);
-                canvas::fill_round(pm, x + 1.0, base_y + 12.0, 24.0, 8.0, 4.0, *on, id);
-                canvas::fill_round(pm, x + 1.0, base_y + 12.0, 24.0, 3.0, 0.0, *on, id);
-                canvas::fill_round(pm, x + 20.0, base_y + 11.0, 6.0, 4.0, 2.0, on.darker(1.25), id);
             }
         }
     }
 }
+
+const STAT_SHOW: i32 = 70;
+const STAT_HIDE: i32 = 60;
+const STAT_SAMPLES: i32 = 2;
 
 struct Spec {
     fill: Rgba,
@@ -214,6 +202,7 @@ pub struct Bar {
     pub focused: i32,
     ws_w: HashMap<i32, Tween>,
     stats: [i32; 3],
+    stats_run: [i32; 3],
     title: String,
     class: String,
     hidden: bool,
@@ -230,8 +219,8 @@ pub struct Bar {
     dnd: bool,
     hover: Option<Hit>,
     hits: Vec<(IRect, Hit)>,
-    pills: Vec<IRect>,
     strip: Vec<IRect>,
+    clock: Option<String>,
     dirty: bool,
 }
 
@@ -249,6 +238,7 @@ impl Bar {
             focused: -1,
             ws_w: HashMap::new(),
             stats: [-1, -1, -1],
+            stats_run: [0; 3],
             title: String::new(),
             class: String::new(),
             hidden: false,
@@ -263,10 +253,14 @@ impl Bar {
             dnd: false,
             hover: None,
             hits: Vec::new(),
-            pills: Vec::new(),
             strip: Vec::new(),
+            clock: None,
             dirty: true,
         }
+    }
+
+    pub fn theme(&self) -> &Theme {
+        &self.theme
     }
 
     pub fn height(&self) -> u16 {
@@ -283,12 +277,7 @@ impl Bar {
     }
 
     fn ws_target(&self, id: i32) -> f32 {
-        let here = id == self.focused;
-        match self.theme.world.workspace {
-            WsStyle::Akshara => if here { 22.0 } else { 6.0 },
-            WsStyle::Slash => if here { 22.0 } else { 7.0 },
-            WsStyle::Dash => if here { 18.0 } else { 5.0 },
-        }
+        if id == self.focused { 26.0 } else { 18.0 }
     }
 
     pub fn set_focused(&mut self, id: i32, now: Instant) {
@@ -363,6 +352,31 @@ impl Bar {
         }
     }
 
+    pub fn mirror(&mut self, main: &Self, clock: &str) {
+        let same = self.stats == main.stats
+            && self.battery == main.battery
+            && self.wifi == main.wifi
+            && self.bt == main.bt
+            && self.vol == main.vol
+            && self.rec == main.rec
+            && self.focus.map(|f| f.0) == main.focus.map(|f| f.0)
+            && self.dnd == main.dnd
+            && self.clock.as_deref() == Some(clock);
+        if same {
+            return;
+        }
+        self.stats = main.stats;
+        self.battery = main.battery;
+        self.wifi.clone_from(&main.wifi);
+        self.bt.clone_from(&main.bt);
+        self.vol.clone_from(&main.vol);
+        self.rec = main.rec;
+        self.focus = main.focus;
+        self.dnd = main.dnd;
+        self.clock = Some(clock.to_owned());
+        self.dirty = true;
+    }
+
     fn set_battery(&mut self, b: Option<(i32, bool)>) {
         if b != self.battery {
             self.battery = b;
@@ -429,14 +443,13 @@ impl Bar {
             }
         }
         if !tparts.is_empty() {
-            out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 10.0, parts: tparts, hits: thits });
+            out.push(Spec { fill: c.tray, border: wd.border, pad: self.pad(), spacing: 10.0, parts: tparts, hits: thits });
         }
-        if self.stats[0] >= 0 {
+        if self.stats.iter().any(|&v| v >= 0) {
             let glyphs = wd.labels_are_glyphs();
             let lst = self.txt(11.0, 700);
             let vst = self.txt(13.0, wd.text_weight).tnum(true);
-            // Noir is ink only: grey labels, white when busy, seal red when critical
-            let mono = wd.id == crate::theme::WorldId::Noir;
+            let mono = wd.id != crate::theme::WorldId::Prism;
             let tints = if mono { [c.text2; 3] } else { [c.blue, c.magenta, c.cyan] };
             let mut parts = Vec::new();
             for (i, (&v, tint)) in self.stats.iter().zip(tints).enumerate() {
@@ -467,10 +480,8 @@ impl Bar {
             }
             out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 8.0, parts, hits: vec![(Hit::Wifi, None)] });
         }
-        if let Some(b) = &self.bt {
-            let conn = !b.connected.is_empty();
-            let g = if !b.powered { "\u{f00b2}" } else if conn { "\u{f00b1}" } else { "\u{f00af}" };
-            let mut parts = vec![Part::Glyph(g, 15.0, if conn { c.text1 } else { c.text3 })];
+        if let Some(b) = self.bt.as_ref().filter(|b| b.powered && !b.connected.is_empty()) {
+            let mut parts = vec![Part::Glyph("\u{f00b1}", 15.0, c.text1)];
             if b.battery > 0 {
                 parts.push(Part::Text(format!("{}%", b.battery), self.txt(12.0, wd.text_weight).tnum(true), c.text2, 0.0));
             }
@@ -489,15 +500,10 @@ impl Bar {
             let hp = if wd.id == crate::theme::WorldId::Noir {
                 if pct <= 20 && !charging { c.crit } else { c.text1 }
             } else if charging { c.ok } else if pct <= 20 { c.crit } else if pct <= 50 { c.warn } else { c.ok };
-            let mut parts = Vec::new();
-            if wd.id != crate::theme::WorldId::Velvet {
-                parts.push(Part::Text("HP".into(), self.txt(11.0, 700), c.text2, 0.0));
-            }
-            parts.push(match wd.id {
-                crate::theme::WorldId::Signal | crate::theme::WorldId::Noir => Part::Blocks(pct, hp, c.faint),
-                crate::theme::WorldId::Velvet => Part::Lamp(pct, if charging { c.on } else if pct <= 20 { c.crit } else { c.bryellow }, c.on),
-                crate::theme::WorldId::Prism => Part::Meter(pct, hp, c.faint),
-            });
+            let mut parts = vec![
+                Part::Text("BAT".into(), self.txt(11.0, 700), c.text2, 0.0),
+                Part::Blocks(pct, hp, c.faint),
+            ];
             let tc = if pct <= 20 && !charging { c.crit } else { c.text1 };
             parts.push(Part::Text(format!("{pct}%{}", if charging { " +" } else { "" }), self.txt(13.0, wd.text_weight).tnum(true), tc, 0.0));
             out.push(Spec { fill: c.bg, border: wd.border, pad: self.pad(), spacing: 8.0, parts, hits: vec![(Hit::Battery, None)] });
@@ -518,8 +524,19 @@ impl Bar {
     }
 
     pub fn set_stats(&mut self, v: [i32; 3]) {
-        if v != self.stats {
-            self.stats = v;
+        let mut shown = self.stats;
+        for i in 0..3 {
+            let on = shown[i] >= 0;
+            let turn = if on { v[i] < STAT_HIDE } else { v[i] >= STAT_SHOW };
+            self.stats_run[i] = if turn { self.stats_run[i] + 1 } else { 0 };
+            let flip = self.stats_run[i] >= STAT_SAMPLES;
+            if flip {
+                self.stats_run[i] = 0;
+            }
+            shown[i] = if on != flip { v[i] } else { -1 };
+        }
+        if shown != self.stats {
+            self.stats = shown;
             self.dirty = true;
         }
     }
@@ -564,28 +581,20 @@ impl Bar {
 
     fn txt(&self, size: f32, weight: u16) -> TextStyle {
         let w = &self.theme.world;
-        TextStyle::new(w.text, size * pt(), weight)
-            .italic(w.id == crate::theme::WorldId::Prism && weight >= 700)
-            .tracking(w.tracking)
+        TextStyle::new(w.text, size * pt(), weight).tracking(w.tracking)
     }
 
     fn pill(&self, pm: &mut Pixmap, x: f32, w: f32, fill: Rgba, border: f32, hot: bool) {
         let wd = &self.theme.world;
         let h = wd.pill_h;
         let r = wd.radius.min(h / 2.0);
-        let t = canvas::skew_about(wd.skew, TOP + h / 2.0);
+        let t = tiny_skia::Transform::identity();
         canvas::fill_round(pm, x, TOP, w, h, r, fill, t);
         canvas::stroke_round(pm, x, TOP, w, h, r, border, if hot { self.col.line_hot } else { self.col.line }, t);
-        if wd.lacquer {
-            for i in 0..3 {
-                let y = TOP + 6.0 + i as f32 * 8.0;
-                canvas::fill_round(pm, x + r * 0.6, y, w - r * 1.2, 1.0, 0.0, self.col.on.alpha(0.22), t);
-            }
-        }
     }
 
     fn pad_extra(&self) -> f32 {
-        if self.theme.world.id == crate::theme::WorldId::Prism { 12.0 } else { 0.0 }
+        0.0
     }
 
     pub fn render(&mut self, pm: &mut Pixmap, fonts: &mut Fonts, icons: &mut crate::icons::Icons, now: Instant) -> IRect {
@@ -601,12 +610,10 @@ impl Bar {
         let full = IRect::new(0, 0, pm.width() as i32, pm.height() as i32);
         canvas::clear(pm, full);
         self.hits.clear();
-        self.pills.clear();
         if self.hidden {
             self.dirty = false;
             return full;
         }
-        canvas::fill_round(pm, 0.0, 0.0, pm.width() as f32, pm.height() as f32, 0.0, self.col.bg.alpha(0.94), tiny_skia::Transform::identity());
         self.strip = vec![IRect::new(0, 0, pm.width() as i32, pm.height() as i32)];
         let h = self.theme.world.pill_h;
         let cy = TOP + h / 2.0;
@@ -617,13 +624,13 @@ impl Bar {
         let gs = TextStyle::new(ICON_FONT, 16.0 * pt(), 400);
         let (w1, w2) = (fonts.measure(g1, &gs), fonts.measure(g2, &gs));
         let lw = 10.0 * 2.0 + w1 + 12.0 + w2 + self.pad_extra();
-        self.pill(pm, x, lw, self.col.on, 0.0, false);
+        let lhot = matches!(self.hover, Some(Hit::Launcher | Hit::Web));
+        self.pill(pm, x, lw, self.col.on, if lhot { 1.0 } else { 0.0 }, lhot);
         let gx = x + (lw - (w1 + 12.0 + w2)) / 2.0;
         fonts.draw(pm, g1, &gs, gx, cy, self.col.on_text, None);
         fonts.draw(pm, g2, &gs, gx + w1 + 12.0, cy, self.col.on_text, None);
         self.hits.push((IRect::new((gx - 8.0) as i32, TOP as i32, (w1 + 14.0) as i32, h as i32), Hit::Launcher));
         self.hits.push((IRect::new((gx + w1 + 6.0) as i32, TOP as i32, (w2 + 14.0) as i32, h as i32), Hit::Web));
-        self.pills.push(IRect::new(x as i32, TOP as i32, lw.ceil() as i32, h as i32));
         x += lw + GAP;
 
         let widths: Vec<f32> = self
@@ -631,39 +638,33 @@ impl Bar {
             .iter()
             .map(|id| self.ws_w.get(id).map(|t| t.value(now)).unwrap_or_else(|| self.ws_target(*id)))
             .collect();
-        let inner: f32 = widths.iter().sum::<f32>() + 9.0 * (self.workspaces.len().saturating_sub(1)) as f32;
-        let ww = inner + 26.0 + self.pad_extra();
+        let inner: f32 = widths.iter().sum::<f32>() + 3.0 * (self.workspaces.len().saturating_sub(1)) as f32;
+        let ww = inner + 6.0 + self.pad_extra();
         let hot = matches!(self.hover, Some(Hit::Workspace(_)));
         self.pill(pm, x, ww, self.col.bg, self.theme.world.border, hot);
         let mut dx = x + (ww - inner) / 2.0;
         for (id, w) in self.workspaces.iter().zip(widths.iter()) {
             let here = *id == self.focused;
             let hovered = self.hover == Some(Hit::Workspace(*id));
-            let opacity = if here { 1.0 } else if hovered { 0.85 } else { 0.5 };
-            let c = if self.urgent.contains(id) && !here { self.col.crit } else if here { self.col.on } else { self.col.text2 }.alpha(if self.urgent.contains(id) { 1.0 } else { opacity });
-            match self.theme.world.workspace {
-                WsStyle::Dash => {
-                    let dh = if here { 4.0 } else { 5.0 };
-                    canvas::fill_round(pm, dx, cy - dh / 2.0, *w, dh, 0.0, c, tiny_skia::Transform::identity());
-                }
-                WsStyle::Slash => {
-                    let t = canvas::skew_about(-0.9, cy);
-                    canvas::fill_round(pm, dx, cy - 3.0, *w, 6.0, 0.0, c, t);
-                }
-                WsStyle::Akshara => {
-                    if here {
-                        let st = TextStyle::new(self.theme.world.display, 22.0, 400);
-                        let aw = fonts.measure("అ", &st);
-                        fonts.draw(pm, "అ", &st, dx + (w - aw) / 2.0, cy, c, None);
-                    } else {
-                        canvas::fill_round(pm, dx, cy - 3.0, *w, 6.0, 3.0, c, tiny_skia::Transform::identity());
-                    }
-                }
-            }
-            self.hits.push((IRect::new((dx - 4.0) as i32, TOP as i32, (w + 8.0) as i32, h as i32), Hit::Workspace(*id)));
-            dx += w + 9.0;
+            let urgent = self.urgent.contains(id) && !here;
+            let (fill, ink) = if here {
+                (self.col.on, self.col.on_text)
+            } else if urgent {
+                (self.col.crit, self.col.on_text)
+            } else if hovered {
+                (self.col.line_hot, self.col.text1)
+            } else {
+                (self.col.line, self.col.text2)
+            };
+            let dh = h - 6.0;
+            canvas::fill_round(pm, dx, cy - dh / 2.0, *w, dh, (self.theme.world.radius - 3.0).max(0.0), fill, tiny_skia::Transform::identity());
+            let nst = TextStyle::new(self.theme.world.text, 11.5 * pt(), 700).tnum(true);
+            let n = id.to_string();
+            let nw = fonts.measure(&n, &nst);
+            fonts.draw(pm, &n, &nst, dx + (*w - nw) / 2.0, cy, ink, None);
+            self.hits.push((IRect::new((dx - 1.0) as i32, TOP as i32, (w + 3.0) as i32, h as i32), Hit::Workspace(*id)));
+            dx += w + 3.0;
         }
-        self.pills.push(IRect::new(x as i32, TOP as i32, ww.ceil() as i32, h as i32));
         x += ww + GAP;
 
         let shown = self.shown_title();
@@ -678,8 +679,8 @@ impl Bar {
             let tw = fonts.measure(&shown, &tst).min(cap.max(0.0));
             let bw = 13.0 + gw + 8.0 + tw + 13.0;
             let wd = &self.theme.world;
-            let tr = canvas::skew_about(wd.skew, TOP + h / 2.0);
-            canvas::fill_round(pm, x, TOP, bw, h, wd.radius.min(h / 2.0), self.col.bg.alpha(0.78), tr);
+            let thot = self.hover == Some(Hit::Title);
+            self.pill(pm, x, bw, self.col.bg, wd.border, thot);
             if let Some(ic) = icon {
                 pm.draw_pixmap((x + 13.0) as i32, (cy - isz as f32 / 2.0).round() as i32, ic.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
             } else {
@@ -687,6 +688,13 @@ impl Bar {
             }
             fonts.draw_elided(pm, &shown, &tst, x + 13.0 + gw + 8.0, cy, self.col.text1, tw);
             self.hits.push((IRect::new(x as i32, TOP as i32, bw as i32, h as i32), Hit::Title));
+        }
+
+        if let Some(clock) = &self.clock {
+            let tw = crate::dot::width(clock, 14.0);
+            let w = tw + 36.0;
+            self.pill(pm, ((self.width - w) / 2.0).round(), w, self.col.bg, self.theme.world.border, false);
+            crate::dot::draw(pm, clock, 14.0, ((self.width - tw) / 2.0).round(), (cy - crate::dot::height(14.0) / 2.0).round(), self.col.text1);
         }
 
         let mut specs = self.right_specs();
@@ -741,14 +749,13 @@ impl Bar {
                 let pw = part.width(fonts);
                 part.draw(pm, fonts, px, cy);
                 if let Some((k, _)) = sp.hits.iter().find(|(_, idx)| *idx == Some(i)) {
-                    self.hits.push((IRect::new((px - 8.0) as i32, TOP as i32, (pw + 16.0) as i32, h as i32), *k));
+                    self.hits.push((IRect::new((px - 4.0) as i32, TOP as i32, (pw + 8.0) as i32, h as i32), *k));
                 }
                 px += pw + sp.spacing;
             }
             if let Some((k, _)) = sp.hits.iter().find(|(_, idx)| idx.is_none()) {
                 self.hits.push((IRect::new(rx as i32, TOP as i32, w as i32, h as i32), *k));
             }
-            self.pills.push(IRect::new(rx as i32, TOP as i32, w.ceil() as i32, h as i32));
             rx += w + GAP;
         }
 
@@ -801,12 +808,12 @@ impl Bar {
                 crate::audio::control(crate::audio::Ctl::ToggleMute);
                 None
             }
-            (Some(Hit::Volume), 3) => exec("pavucontrol"),
+            (Some(Hit::Volume), 3) => exec("$HOME/.local/bin/loka-settings sound"),
             (Some(Hit::Volume), 1) => Some(Click::Page("audio")),
             (Some(Hit::Wifi), 3) => exec("$HOME/.local/bin/loka-settings wifi"),
             (Some(Hit::Wifi), 1) => Some(Click::Page("wifi")),
             (Some(Hit::Bluetooth), 1) => Some(Click::Page("bt")),
-            (Some(Hit::Bluetooth), 3) => exec("blueman-manager"),
+            (Some(Hit::Bluetooth), 3) => exec("$HOME/.local/bin/loka-settings bluetooth"),
             (Some(Hit::Tray(i)), b) => {
                 let it = self.tray.get(i)?;
                 let (xi, yi) = (x as i32, self.height() as i32);
@@ -827,6 +834,7 @@ impl Bar {
             (Some(Hit::Title), 1) => Some(Click::Page("window")),
             (Some(Hit::Rec), 1) => Some(Click::Page("record")),
             (Some(Hit::Rec), 3) => Some(Click::Record),
+            (Some(Hit::Focus), 1) => Some(Click::Page("main")),
             (Some(Hit::Focus), 3) => Some(Click::FocusStop),
             (Some(Hit::Dnd), 1 | 3) => Some(Click::Page("notif")),
             (Some(Hit::Stats | Hit::Battery), 1) => Some(Click::Page("main")),
@@ -867,6 +875,41 @@ mod tests {
         let mut b = Bar::new(1920, crate::theme::Theme::load());
         b.set_focus(title, class, false);
         b
+    }
+
+    fn shows(b: &Bar, hit: Hit) -> bool {
+        b.right_specs().iter().any(|s| s.hits.iter().any(|(h, _)| *h == hit))
+    }
+
+    #[test]
+    fn stats_show_only_under_lasting_load() {
+        let mut b = bar_with("", "");
+        b.set_stats([13, 55, 48]);
+        b.set_stats([95, 55, 48]);
+        b.set_stats([13, 55, 48]);
+        assert!(!shows(&b, Hit::Stats));
+        b.set_stats([95, 55, 48]);
+        b.set_stats([91, 55, 48]);
+        assert_eq!(b.stats, [91, -1, -1]);
+        assert!(shows(&b, Hit::Stats));
+        b.set_stats([65, 55, 48]);
+        b.set_stats([65, 55, 48]);
+        assert_eq!(b.stats, [65, -1, -1]);
+        b.set_stats([20, 55, 48]);
+        b.set_stats([20, 55, 48]);
+        assert!(!shows(&b, Hit::Stats));
+    }
+
+    #[test]
+    fn bluetooth_shows_only_when_connected() {
+        let mut b = bar_with("", "");
+        let bt = |powered, name: &str| Some(crate::services::Bt { powered, connected: name.into(), battery: 70 });
+        b.bt = bt(true, "");
+        assert!(!shows(&b, Hit::Bluetooth));
+        b.bt = bt(false, "");
+        assert!(!shows(&b, Hit::Bluetooth));
+        b.bt = bt(true, "Headphones");
+        assert!(shows(&b, Hit::Bluetooth));
     }
 
     #[test]
