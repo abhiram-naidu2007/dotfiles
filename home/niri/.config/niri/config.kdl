@@ -323,7 +323,6 @@ binds {
     Mod+A hotkey-overlay-title="Claude" { spawn-sh "desk raise '(com.anthropic.)?claude.*' claude-desktop"; }
     Mod+V hotkey-overlay-title="VS Code" { spawn-sh "desk raise 'code.*' code"; }
     Mod+Comma hotkey-overlay-title="Settings" { spawn "loka-settings"; }
-    Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+I hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
     Mod+Shift+N hotkey-overlay-title="Notes" { spawn-sh "desk raise lekha lekha"; }

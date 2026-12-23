@@ -281,7 +281,7 @@ git	gfixup / gria	pick a recent commit: make a fixup for it / rebase from it, fi
 git	gamend	put staged changes into the last commit, same message
 git	grecent / ggone	branches by last commit / delete local branches whose remote is gone (asks first)
 keyboard	Super+Shift+/	a picture of the keyboard with every shortcut on its key; same key or Esc closes. keymap FILE.png saves it
-windows	Super+I	control centre (Super+X too). Inside panels: arrows or h j k l move, Enter presses, Esc goes back
+windows	Super+I	control centre. Inside panels: arrows or h j k l move, Enter presses, Esc goes back
 windows	Super+W	every open window in a list; type to filter, Enter goes there
 windows	Super+Shift+P	colour picker: click anywhere, the hex is copied
 power	Super+Ctrl+P	power profile menu: automatic (performance on the charger, balanced on battery, saver under 20 %), or your pick until you plug in or unplug, or kept

@@ -46,7 +46,7 @@ One grammar: `Super`+key opens or does it. `Shift` moves it or gives the other v
 | `Super+W` | every open window in a list: type to filter, Enter goes there |
 | `Super+Space` / `Super+O` | launcher / find files |
 | `Super+B` | go to Thorium if it is open, else open it. Again: its next window. `Super+Shift+B` profile |
-| `Super+N` / `Super+I` (or `X`) / `Super+Y` / `Super+C` | notifications / control centre / calendar / clipboard history. Inside: arrows or `h j k l` move, `Enter` presses, `Esc` goes back |
+| `Super+N` / `Super+I` / `Super+Y` / `Super+C` | notifications / control centre / calendar / clipboard history. Inside: arrows or `h j k l` move, `Enter` presses, `Esc` goes back |
 | `Super+Shift+N` / `Super+Ctrl+N` | notes (lekha) / a quick note from anywhere |
 | `Super+,` | Settings (`Super+Ctrl+Space` switches keyboard layout when >1 configured) |
 | `Super+Shift+W` | wallpaper and world cards picker (`loka`): `Tab`/`Shift+Tab`/`j`/`k` world, `h`/`l`/`←`/`→`/swipe wall, `Enter` apply, `Esc`/right-click close |
