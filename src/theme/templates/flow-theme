@@ -1,6 +1,6 @@
 # target: ~/.config/flow/themes/rice.toml
 name = "rice"
-text_dim = "{surface2}"
+text_dim = "{dim}"
 text_muted = "{dim}"
 text_soft = "{subtext}"
 text_base = "{fg}"

@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
 """Single source of truth for colours.
-wal extracts a palette from the wallpaper. Only two things are taken from it:
-the hue of the dark tones (tints the neutral base) and the hue of the most
-colourful tones (accent, accent2). Lightness and chroma are fixed in OKLCH, so
-every wallpaper gives a calm, readable, evenly-weighted theme. Semantic and
-ANSI colours use fixed hues at the same pastel weight.
+Pillow extracts a palette from the wallpaper (unless a world fixes its hues).
+Only two things are taken from it: the hue of the dark tones (tints the neutral
+base) and the hue of the most colourful tones (accent, accent2). Lightness and
+chroma are fixed in OKLCH, so every wallpaper gives a calm, readable, evenly-
+weighted theme. Semantic and ANSI colours use fixed hues at the same pastel weight.
 Two moods share the same hues and differ only in lightness and chroma:
   night  near-black base, pastel accents (the default)
   paper  warm cream and ink for reading; hues are fixed, the wallpaper is ignored
 Every template in templates/ is rendered to the path on its first line:
   # target: ~/.config/x
-Usage: apply.py [--mode night|paper] [--world signal|velvet|prism|noir] WALLPAPER
+Usage: apply.py [--mode night|paper] [--world NAME] WALLPAPER
        apply.py --check ...   print the palette only
 """
 import json, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-WAL_JSON = Path.home() / ".cache/wal/colors.json"
 
 
 # --- sRGB <-> OKLab/OKLCH -------------------------------------------------
@@ -77,6 +76,10 @@ def readable(L, C, H, bg, ratio):
     return oklch(L, C, H)
 
 
+def legible(c, bg, ratio=4.5):
+    return c if contrast(c, bg) >= ratio else readable(*to_oklch(c), bg, ratio)
+
+
 def hue_dist(a, b): return min(abs(a - b), 360 - abs(a - b))
 
 
@@ -91,12 +94,12 @@ MOODS = {
                   fg=(0.91, 0.012, 11), subtext=(0.80, 0.015, 7), dim=(0.62, 0.020, 4.5),
                   accent=(0.80, 0.115, 7), accent2=(0.78, 0.100, 6),
                   ansi=(0.78, 0.110, 6), bright=(0.85, 0.095, 8)),
-    "paper": dict(layers=(0.945, 0.930, 0.912, 0.875, 0.835, 0.770), tint=0.020,
-                  fg=(0.33, 0.006, 8), subtext=(0.44, 0.008, 5.5), dim=(0.58, 0.010, 3.2),
-                  accent=(0.40, 0.040, 6), accent2=(0.46, 0.050, 4.5),
-                  ansi=(0.48, 0.050, 4.5), bright=(0.40, 0.060, 6)),
+    "paper": dict(layers=(0.96, 0.945, 0.93, 0.89, 0.845, 0.775), tint=0.012,
+                  fg=(0.23, 0.004, 10), subtext=(0.38, 0.005, 6), dim=(0.50, 0.006, 4.5),
+                  accent=(0.23, 0.004, 10), accent2=(0.45, 0.140, 4.8),
+                  ansi=(0.42, 0.060, 4.8), bright=(0.32, 0.070, 6.5)),
 }
-PAPER_HUES = (85, 255, 35)   # cream paper, blue-black ink, sepia
+PAPER_HUES = (80, 20, 20)    # archival cream paper, charcoal ink, Braun vermilion
 
 # Loka worlds: the hues come from the world's own colours, not from the wallpaper. One file,
 # worlds.json, holds them for every program (loka reads the same file when it is built); Signal's
@@ -114,38 +117,59 @@ def world_hues(name):
 
 def wallpaper_hues(wallpaper):
     """(hue of the shadows, accent hue, second accent hue) extracted natively in OKLCH."""
+    cache_path = Path.home() / ".cache/theme/hues.json"
+    rp = os.path.realpath(wallpaper)
     try:
-        from PIL import Image
-        with Image.open(wallpaper) as im:
-            q = im.convert("RGB").resize((96, 96), Image.Resampling.BILINEAR).quantize(colors=16, method=Image.Quantize.FASTOCTREE)
-            pal = q.getpalette() or []
-            counts = q.getcolors() or []
-        tones = []
-        for count, idx in counts:
-            r, g, b = pal[idx * 3 : idx * 3 + 3]
-            tones.append((to_oklch((r / 255, g / 255, b / 255)), count))
-        dark = [t for t, _ in tones if t[0] < 0.42] or [min((t for t, _ in tones), key=lambda t: t[0])]
-        base_h = max(dark, key=lambda t: t[1])[2]
-        # Rank accents by chroma (with mild frequency weight) and penalize muddy olive (95..135 deg)
-        ranked = sorted(
-            (t for t, _ in tones if t[1] > 0.02),
-            key=lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1.0),
-            reverse=True,
-        ) or [t for t, _ in tones]
+        st = os.stat(rp)
+        ck = f"{rp}|{st.st_mtime_ns}|{st.st_size}"
+    except OSError:
+        ck = ""
+    cache = {}
+    if ck:
+        try:
+            cache = json.loads(cache_path.read_text())
+            if ck in cache and len(cache[ck]) == 3:
+                return tuple(cache[ck])
+        except (OSError, ValueError):
+            cache = {}
+    from PIL import Image
+    with Image.open(wallpaper) as im:
+        q = im.convert("RGB").resize((96, 96), Image.Resampling.BILINEAR).quantize(colors=16, method=Image.Quantize.FASTOCTREE)
+        pal = q.getpalette() or []
+        counts = q.getcolors() or []
+    tones = []
+    for count, idx in counts:
+        r, g, b = pal[idx * 3 : idx * 3 + 3]
+        L, C, H = to_oklch((r / 255, g / 255, b / 255))
+        # Guard against near-achromatic float rounding (~89.88 deg on pure greys/white)
+        if C < 0.005:
+            C, H = 0.0, 0.0
+        tones.append(((L, C, H), count))
+    dark = [t for t, _ in tones if t[0] < 0.42] or [min((t for t, _ in tones), key=lambda t: t[0])]
+    base_h = max(dark, key=lambda t: t[1])[2]
+    # Rank accents by chroma and penalize muddy olive (95..135 deg)
+    ranked = sorted(
+        (t for t, _ in tones if t[1] > 0.02),
+        key=lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1.0),
+        reverse=True,
+    )
+    if not ranked:
+        res = (0.0, 0.0, 0.0)
+    else:
         acc_h = ranked[0][2]
         far = [t for t in ranked if hue_dist(t[2], acc_h) > 70 and t[1] > 0.04]
-        return base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360
-    except ImportError:
-        subprocess.run(["wal", "-i", wallpaper, "-n", "-s", "-t", "-e", "-q"], check=True)
-        d = json.loads(WAL_JSON.read_text())
-        tones = [to_oklch(rgb(d["colors"][f"color{i}"])) for i in range(1, 7)]
-        dark = [to_oklch(rgb(d["special"]["background"])), to_oklch(rgb(d["colors"]["color8"]))]
-        base_h = max(dark, key=lambda t: t[1])[2]
-        score = lambda t: t[1] * (0.5 if 95 < t[2] < 135 else 1)
-        tones.sort(key=score, reverse=True)
-        acc_h = tones[0][2]
-        far = [t for t in tones if hue_dist(t[2], acc_h) > 70 and t[1] > 0.04]
-        return base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360
+        res = (base_h, acc_h, far[0][2] if far else (acc_h + 150) % 360)
+    if ck:
+        cache[ck] = list(res)
+        if len(cache) > 64:
+            for k in list(cache.keys())[:-64]:
+                del cache[k]
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            write(cache_path, json.dumps(cache))
+        except OSError:
+            pass
+    return res
 
 
 def palette(wallpaper, mode="night", world=None):
@@ -165,6 +189,9 @@ def palette(wallpaper, mode="night", world=None):
         # accent_L: a deeper, louder accent for a world that needs saturation; readable()
         # still lifts it until it meets the contrast target
         m["accent"] = (w.get("accent_L", L), C * w["accent_c"], w.get("accent_ratio", ratio))
+        for k in ("fg", "subtext", "dim"):
+            m[k] = (m[k][0], m[k][1] * w.get("text_c", 1.0), m[k][2])
+        m["accent2"] = (m["accent2"][0], m["accent2"][1] * w.get("accent2_c", 1.0), m["accent2"][2])
     names = ("crust", "mantle", "bg", "surface", "surface1", "surface2")
     # the raised layers carry a little more of the hue than the background
     p = {n: oklch(L, tint * (1 if i < 3 else 1.3), base_h) for i, (n, L) in enumerate(zip(names, m["layers"]))}
@@ -186,7 +213,13 @@ def palette(wallpaper, mode="night", world=None):
             h = 70               # yellow has no dark form; amber keeps it readable on paper
         p[name] = readable(L, C, h, bg, ratio)
         p["br" + name] = role("bright", h)
-    p["ok"], p["warn"], p["crit"] = p["green"], p["yellow"], p["red"]
+    look = WORLDS[world] if world else {}
+    own = look.get("palette") if dark else None
+    if own:
+        p.update({k: rgb(v) for k, v in own.items() if k in names})
+        bg = p["bg"]
+        p.update({k: legible(rgb(v), p["surface"] if k == "dim" else bg) for k, v in own.items() if k not in names})
+    p["ok"], p["warn"], p["crit"] = p["green"], p["yellow"], p.get("crit", p["red"]) if own else (legible(rgb("#b5302a"), bg) if not dark else p["red"])
     # ANSI 0 / 8: the terminal's "black". On paper they are the light greys, so
     # programs that paint bars with them still get dark text on a pale bar.
     # The tray pill of the bar. Tray icons belong to the programs that own them and those keep
@@ -197,9 +230,10 @@ def palette(wallpaper, mode="night", world=None):
 
     # faint washes of the diff colours over the background
     mix = lambda a, b, t: tuple(x + (y - x) * t for x, y in zip(a, b))
-    p["diff_add"], p["diff_del"], p["diff_chg"] = (mix(bg, p[k], 0.20) for k in ("green", "red", "yellow"))
+    p["diff_add"], p["diff_del"], p["diff_chg"] = (mix(bg, p[k], 0.20) for k in ("green", "crit", "yellow"))
 
     out = {k: hexc(v) for k, v in p.items()}
+    radius = look.get("radius", 4)
     for k, v in list(out.items()):
         out[k + "_hex"] = v.lstrip("#")                                                 # for #AARRGGBB: #cc{bg_hex}
         out[k + "_rgb"] = ", ".join(str(int(v[i:i+2], 16)) for i in (1, 3, 5))          # for JSON colour arrays
@@ -210,13 +244,33 @@ def palette(wallpaper, mode="night", world=None):
         prefer_dark="1" if dark else "0",
         gtk_theme="Adwaita-dark" if dark else "Adwaita",
         icon_theme="Papirus-Dark" if dark else "Papirus-Light",
+        cursor=(WORLDS[world].get("cursor") if world and dark else None) or ("Bibata-Modern-Classic" if not dark else "Bibata-Modern-Ice"),
+        cursor_px=cursor_size(),
+        radius=radius,
+        radius_sheet=radius,
+        radius_item=max(0, radius - 2) if radius else 0,
+        radius_pill=radius,
+        border=look.get("border", 1),
+        fzf_border="sharp" if radius == 0 else "rounded",
+        hyprlock_bright="0.50" if dark else "1.0",
+        hyprlock_blur="0",
+        niri_shadow="shadow { off; }",
+        gtk_square="" if radius else "* { border-radius: 0; }",
+        niri_layer_shadow="shadow { off; }",
         dim_inactive="0.16" if dark else "0.07",
-        glass="d8" if dark else "e6",           # alpha of the launcher panel over the blurred wallpaper
+        glass="eb" if dark else "f0",
     )
     out["_ratio_fg_bg"] = round(contrast(p["fg"], bg), 1)
     out["_ratio_accent_bg"] = round(contrast(p["accent"], bg), 1)
     out["_ratio_crust_accent"] = round(contrast(p["crust"], p["accent"]), 1)
     return out
+
+
+def cursor_size():
+    try:
+        return int(json.loads((Path.home() / ".config/loka/desktop.json").read_text())["cursor_size"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 24
 
 
 def write(path, text):
@@ -234,13 +288,14 @@ def render(p):
         lines = t.read_text().splitlines()
         if not lines or "target:" not in lines[0]:
             continue
-        target = Path(os.path.expanduser(lines[0].split("target:", 1)[1].strip()))
-        body = "\n".join(lines[1:]) + "\n"
-        for k in keys:
-            body = body.replace("{" + k + "}", str(p[k]))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        write(target, body)          # replaces a stow link too: never writes through it into the repo
-        print("wrote", target)
+        for raw_t in lines[0].split("target:", 1)[1].split(","):
+            target = Path(os.path.expanduser(raw_t.strip()))
+            body = "\n".join(lines[1:]) + "\n"
+            for k in keys:
+                body = body.replace("{" + k + "}", str(p[k]))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write(target, body)          # replaces a stow link too: never writes through it into the repo
+            print("wrote", target)
 
 
 def gsettings_sync(p):
@@ -252,8 +307,8 @@ def gsettings_sync(p):
     want = {
         "gtk-theme": p["gtk_theme"],
         "color-scheme": "prefer-dark" if p["prefer_dark"] == "1" else "prefer-light",
-        "cursor-theme": "catppuccin-mocha-peach-cursors",
-        "cursor-size": "24",
+        "cursor-theme": p["cursor"],
+        "cursor-size": str(p["cursor_px"]),
         # 10.5 pt at 96 dpi is 14 px: on this 144 ppi panel Inter's x-height comes out at the
         # 1.35 mm of a Mac's 13 pt system text. Grayscale, slight hinting: see fonts.conf.
         "font-name": "Inter 10.5",
@@ -263,9 +318,13 @@ def gsettings_sync(p):
     if os.environ.get("WAYLAND_DISPLAY"):
         want["icon-theme"] = p["icon_theme"]
     schema = "org.gnome.desktop.interface"
+    cur = {}
+    for line in subprocess.run(["gsettings", "list-recursively", schema], capture_output=True, text=True).stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            cur[parts[1]] = parts[2].strip("'")
     for key, val in want.items():
-        now = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True).stdout.strip()
-        if now.strip("'") != val:
+        if cur.get(key) != val:
             subprocess.run(["gsettings", "set", schema, key, val], capture_output=True)
 
 
@@ -274,13 +333,18 @@ if __name__ == "__main__":
     check = "--check" in args
     mode = "night"
     if "--mode" in args:
-        mode = args[args.index("--mode") + 1]
-        del args[args.index("--mode"):args.index("--mode") + 2]
+        idx = args.index("--mode")
+        if idx + 1 >= len(args):
+            sys.exit("apply.py: --mode requires an argument (night|paper)")
+        mode = args[idx + 1]
+        del args[idx:idx + 2]
     world = None
     if "--world" in args:
-        world = args[args.index("--world") + 1]
-        world = OLD_WORLDS.get(world, world)
-        del args[args.index("--world"):args.index("--world") + 2]
+        idx = args.index("--world")
+        if idx + 1 >= len(args):
+            sys.exit("apply.py: --world requires a world name")
+        world = OLD_WORLDS.get(args[idx + 1], args[idx + 1])
+        del args[idx:idx + 2]
         if world not in WORLDS:
             sys.exit("apply.py: world is one of: " + " ".join(WORLDS))
     wp = [a for a in args if not a.startswith("--")]

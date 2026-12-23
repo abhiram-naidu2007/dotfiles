@@ -96,7 +96,7 @@ impl Settings {
                 .chain([home.join(".cache"), home.join(".local/share/Trash")])
                 .collect(),
             // Listed, but never entered.
-            skip_names: [".git", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".ccls-cache", ".gradle"]
+            skip_names: [".git", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".ccls-cache", ".gradle", ".zig-cache", "zig-out"]
                 .iter()
                 .map(|n| n.as_bytes().to_vec())
                 .collect(),
@@ -851,9 +851,20 @@ fn cmd_query(args: &[String]) -> io::Result<()> {
     let ix = match Index::open() {
         Ok(ix) => ix,
         Err(_) => {
-            eprintln!("evry: no index yet, building one ...");
-            build_index(&Settings::load())?;
-            Index::open()?
+            let lock_path = index_path().with_extension("lock");
+            if let Some(dir) = lock_path.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            let lock = File::create(&lock_path)?;
+            lock.lock()?;
+            match Index::open() {
+                Ok(ix) => ix,
+                Err(_) => {
+                    eprintln!("evry: no index yet, building one ...");
+                    build_index(&Settings::load())?;
+                    Index::open()?
+                }
+            }
         }
     };
     let q = Query::parse(&words);

@@ -12,8 +12,5 @@
   <form id="search"><input id="q" placeholder="search, or type an address" autocomplete="off" autofocus></form>
   <nav id="links"></nav>
 </main>
-<aside id="wild" title="another one"><canvas id="sprite"></canvas><p id="wildname"></p></aside>
-
-<script src="data.js"></script>
 <script src="newtab.js"></script>
 </html>

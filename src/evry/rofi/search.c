@@ -48,16 +48,30 @@ static const Engine *engine_of(const char *in, const char **rest) {
 }
 
 static gboolean looks_like_url(const char *s) {
+    static const char *const TLDS[] = {
+        "com", "org", "net", "edu", "gov", "io", "dev", "app", "ai", "co", "in", "uk", "us",
+        "de", "fr", "jp", "me", "info", "xyz", "tv", "gg", "so", "sh", "ly", "to", "fm",
+        "page", "site", "blog", "wiki", "tech",
+    };
     if (strchr(s, ' ')) return FALSE;
-    if (g_str_has_prefix(s, "http://") || g_str_has_prefix(s, "https://") || g_str_has_prefix(s, "localhost")) return TRUE;
-    const char *dot = strrchr(s, '.');
-    if (!dot || dot == s) return FALSE;
-    const char *tld = dot + 1;
-    size_t n = strcspn(tld, "/:");
-    if (n < 2 || n > 6) return FALSE;
-    for (size_t i = 0; i < n; i++)
-        if (!g_ascii_isalpha(tld[i])) return FALSE;
-    return TRUE;
+    if (g_str_has_prefix(s, "http://") || g_str_has_prefix(s, "https://") ||
+        strcmp(s, "localhost") == 0 || g_str_has_prefix(s, "localhost:") || g_str_has_prefix(s, "localhost/"))
+        return TRUE;
+    const char *slash = strchr(s, '/');
+    size_t host_len = slash ? (size_t)(slash - s) : strlen(s);
+    const char *colon = memchr(s, ':', host_len);
+    if (colon) host_len = (size_t)(colon - s);
+    char *host = g_strndup(s, host_len);
+    const char *dot = strrchr(host, '.');
+    gboolean ok = FALSE;
+    if (dot && dot != host && dot[1]) {
+        char *tld = g_ascii_strdown(dot + 1, -1);
+        for (size_t i = 0; i < G_N_ELEMENTS(TLDS); i++)
+            if (strcmp(tld, TLDS[i]) == 0) { ok = TRUE; break; }
+        g_free(tld);
+    }
+    g_free(host);
+    return ok;
 }
 
 static int s_init(Mode *sw) {
@@ -108,15 +122,21 @@ static char *s_display(const Mode *sw, G_GNUC_UNUSED unsigned int index, int *st
     const char *in = p && p->input ? p->input : "";
     const char *rest;
     const Engine *e = engine_of(in, &rest);
-    char *q = g_markup_escape_text(rest, -1);
+    if (!*in)
+        return g_strdup("Search the web\n<span size='small' alpha='62%'>type words, or start with  g ddg yt gh w te aw pkg maps tr mal dex ai</span>");
+    char *q;
     if (!e && !looks_like_url(in)) {
         GString *g = g_string_new(NULL);
-        for (const char *c = q; *c; c = g_utf8_next_char(c)) {
-            g_string_append_len(g, c, g_utf8_next_char(c) - c);
-            if (*g_utf8_next_char(c)) g_string_append(g, "\u2060\u2060\u2060");
+        for (const char *c = rest; *c; c = g_utf8_next_char(c)) {
+            const char *next = g_utf8_next_char(c);
+            char *piece = g_markup_escape_text(c, next - c);
+            g_string_append(g, piece);
+            g_free(piece);
+            if (*next) g_string_append(g, "\u2060\u2060\u2060");
         }
-        g_free(q);
         q = g_string_free(g, FALSE);
+    } else {
+        q = g_markup_escape_text(rest, -1);
     }
     char *out;
     if (e)
@@ -124,7 +144,7 @@ static char *s_display(const Mode *sw, G_GNUC_UNUSED unsigned int index, int *st
     else if (looks_like_url(in))
         out = g_strdup_printf("%s\n<span size='small' alpha='62%%'>open this address  ·  Enter</span>", q);
     else
-        out = g_strdup_printf("Search the web for “%s”\n<span size='small' alpha='62%%'>Enter  ·  Ctrl+Enter searches from any row  ·  yt gh w te aw pkg maps tr mal dex ai</span>", q);
+        out = g_strdup_printf("Search the web for “%s”\n<span size='small' alpha='62%%'>Enter  ·  Ctrl+Enter searches from any row  ·  g ddg yt gh w te aw pkg maps tr mal dex ai</span>", q);
     g_free(q);
     return out;
 }
@@ -134,16 +154,20 @@ static cairo_surface_t *s_icon(const Mode *sw, G_GNUC_UNUSED unsigned int index,
     const char *rest;
     const Engine *e = engine_of(p && p->input ? p->input : "", &rest);
     static uint32_t uid[G_N_ELEMENTS(ENGINES) + 1];
-    static gboolean asked[G_N_ELEMENTS(ENGINES) + 1];
+    static unsigned int uid_size[G_N_ELEMENTS(ENGINES) + 1];
     size_t i = e ? (size_t)(e - ENGINES) : G_N_ELEMENTS(ENGINES);
-    if (!asked[i]) {
+    if (uid_size[i] != height) {
         uid[i] = rofi_icon_fetcher_query(e ? e->icon : "web-browser", height);
-        asked[i] = TRUE;
+        uid_size[i] = height;
     }
     cairo_surface_t *s = rofi_icon_fetcher_get(uid[i]);
     if (!s && e) {
         static uint32_t fb;
-        if (!fb) fb = rofi_icon_fetcher_query("web-browser", height);
+        static unsigned int fb_size;
+        if (fb_size != height) {
+            fb = rofi_icon_fetcher_query("web-browser", height);
+            fb_size = height;
+        }
         s = rofi_icon_fetcher_get(fb);
     }
     return s;

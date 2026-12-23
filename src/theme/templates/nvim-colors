@@ -5,7 +5,7 @@ vim.o.background = "{variant}"
 vim.g.colors_name = "rice"
 local c = {
   crust = "{crust}", mantle = "{mantle}", bg = "{bg}", surface = "{surface}", surface1 = "{surface1}", surface2 = "{surface2}",
-  fg = "{fg}", subtext = "{subtext}", dim = "{dim}", accent = "{accent}", accent2 = "{accent2}",
+  fg = "{fg}", subtext = "{subtext}", dim = "{dim}", accent = "{accent}", accent2 = "{accent2}", crit = "{crit}",
   red = "{red}", green = "{green}", yellow = "{yellow}", blue = "{blue}", magenta = "{magenta}", cyan = "{cyan}",
 }
 local groups = {
@@ -13,17 +13,17 @@ local groups = {
   Normal = { fg = c.fg, bg = c.bg }, NormalNC = { fg = c.fg, bg = c.bg }, NormalFloat = { fg = c.fg, bg = c.mantle },
   FloatBorder = { fg = c.surface2, bg = c.mantle }, FloatTitle = { fg = c.accent, bg = c.mantle, bold = true },
   ColorColumn = { bg = c.surface }, CursorLine = { bg = c.surface }, CursorColumn = { bg = c.surface },
-  CursorLineNr = { fg = c.accent, bold = true }, LineNr = { fg = c.surface2 }, SignColumn = { bg = c.bg },
-  FoldColumn = { fg = c.surface2 }, Folded = { fg = c.subtext, bg = c.surface }, WinSeparator = { fg = c.surface1 },
+  CursorLineNr = { fg = c.accent, bold = true }, LineNr = { fg = c.dim }, SignColumn = { bg = c.bg },
+  FoldColumn = { fg = c.dim }, Folded = { fg = c.subtext, bg = c.surface }, WinSeparator = { fg = c.surface1 },
   Visual = { bg = c.surface1 }, Search = { fg = c.crust, bg = c.yellow }, IncSearch = { fg = c.crust, bg = c.accent2 },
-  CurSearch = { fg = c.crust, bg = c.accent2 }, Substitute = { fg = c.crust, bg = c.red }, MatchParen = { fg = c.accent2, bold = true, underline = true },
+  CurSearch = { fg = c.crust, bg = c.accent2 }, Substitute = { fg = c.crust, bg = c.crit }, MatchParen = { fg = c.accent2, bold = true, underline = true },
   Pmenu = { fg = c.fg, bg = c.surface }, PmenuSel = { fg = c.crust, bg = c.accent, bold = true }, PmenuSbar = { bg = c.surface1 }, PmenuThumb = { bg = c.surface2 },
   StatusLine = { fg = c.fg, bg = c.mantle }, StatusLineNC = { fg = c.dim, bg = c.mantle }, WinBar = { fg = c.subtext, bg = c.bg }, WinBarNC = { fg = c.dim, bg = c.bg },
   TabLine = { fg = c.dim, bg = c.mantle }, TabLineSel = { fg = c.crust, bg = c.accent, bold = true }, TabLineFill = { bg = c.crust },
-  NonText = { fg = c.surface2 }, Whitespace = { fg = c.surface1 }, EndOfBuffer = { fg = c.bg }, Conceal = { fg = c.dim },
+  NonText = { fg = c.dim }, Whitespace = { fg = c.surface1 }, EndOfBuffer = { fg = c.bg }, Conceal = { fg = c.dim },
   Directory = { fg = c.blue }, Title = { fg = c.accent, bold = true }, Question = { fg = c.green }, MoreMsg = { fg = c.green },
-  ModeMsg = { fg = c.subtext }, ErrorMsg = { fg = c.red }, WarningMsg = { fg = c.yellow }, WildMenu = { fg = c.crust, bg = c.accent },
-  SpellBad = { undercurl = true, sp = c.red }, SpellCap = { undercurl = true, sp = c.yellow }, SpellRare = { undercurl = true, sp = c.magenta },
+  ModeMsg = { fg = c.subtext }, ErrorMsg = { fg = c.crit }, WarningMsg = { fg = c.yellow }, WildMenu = { fg = c.crust, bg = c.accent },
+  SpellBad = { undercurl = true, sp = c.crit }, SpellCap = { undercurl = true, sp = c.yellow }, SpellRare = { undercurl = true, sp = c.magenta },
   DiffAdd = { bg = "{diff_add}" }, DiffDelete = { bg = "{diff_del}" }, DiffChange = { bg = "{diff_chg}" }, DiffText = { bg = c.surface2 },
   -- syntax
   Comment = { fg = c.dim, italic = true }, Constant = { fg = c.accent2 }, String = { fg = c.green }, Character = { fg = c.green },
@@ -34,7 +34,7 @@ local groups = {
   Type = { fg = c.yellow }, StorageClass = { fg = c.yellow }, Structure = { fg = c.yellow }, Typedef = { fg = c.yellow },
   Special = { fg = c.cyan }, SpecialChar = { fg = c.cyan }, Tag = { fg = c.accent }, Delimiter = { fg = c.subtext },
   SpecialComment = { fg = c.subtext, italic = true }, Todo = { fg = c.crust, bg = c.yellow, bold = true }, Underlined = { underline = true },
-  Error = { fg = c.red }, Added = { fg = c.green }, Changed = { fg = c.yellow }, Removed = { fg = c.red },
+  Error = { fg = c.crit }, Added = { fg = c.green }, Changed = { fg = c.yellow }, Removed = { fg = c.crit },
   -- treesitter and LSP names that the defaults above do not reach
   ["@variable"] = { fg = c.fg }, ["@variable.builtin"] = { fg = c.red }, ["@variable.parameter"] = { fg = c.subtext, italic = true },
   ["@variable.member"] = { fg = c.blue }, ["@property"] = { fg = c.blue }, ["@constant.builtin"] = { fg = c.accent2 },
@@ -47,13 +47,13 @@ local groups = {
   ["@markup.raw"] = { fg = c.green }, ["@markup.math"] = { fg = c.cyan }, ["@markup.list"] = { fg = c.accent2 }, ["@markup.quote"] = { fg = c.subtext, italic = true },
   ["@lsp.type.parameter"] = { fg = c.subtext, italic = true }, ["@lsp.type.property"] = { fg = c.blue }, ["@lsp.type.namespace"] = { fg = c.yellow },
   -- diagnostics
-  DiagnosticError = { fg = c.red }, DiagnosticWarn = { fg = c.yellow }, DiagnosticInfo = { fg = c.blue }, DiagnosticHint = { fg = c.cyan }, DiagnosticOk = { fg = c.green },
-  DiagnosticUnderlineError = { undercurl = true, sp = c.red }, DiagnosticUnderlineWarn = { undercurl = true, sp = c.yellow },
+  DiagnosticError = { fg = c.crit }, DiagnosticWarn = { fg = c.yellow }, DiagnosticInfo = { fg = c.blue }, DiagnosticHint = { fg = c.cyan }, DiagnosticOk = { fg = c.green },
+  DiagnosticUnderlineError = { undercurl = true, sp = c.crit }, DiagnosticUnderlineWarn = { undercurl = true, sp = c.yellow },
   DiagnosticUnderlineInfo = { undercurl = true, sp = c.blue }, DiagnosticUnderlineHint = { undercurl = true, sp = c.cyan },
   DiagnosticUnnecessary = { fg = c.dim }, LspReferenceText = { bg = c.surface1 }, LspReferenceRead = { bg = c.surface1 }, LspReferenceWrite = { bg = c.surface1 },
   LspInlayHint = { fg = c.dim, bg = c.surface, italic = true },
   -- plugins
-  GitSignsAdd = { fg = c.green }, GitSignsChange = { fg = c.yellow }, GitSignsDelete = { fg = c.red },
+  GitSignsAdd = { fg = c.green }, GitSignsChange = { fg = c.yellow }, GitSignsDelete = { fg = c.crit },
   TelescopeBorder = { fg = c.surface2, bg = c.mantle }, TelescopeNormal = { fg = c.fg, bg = c.mantle }, TelescopeSelection = { bg = c.surface1 },
   TelescopeMatching = { fg = c.accent, bold = true }, TelescopePromptPrefix = { fg = c.accent2 }, TelescopeTitle = { fg = c.crust, bg = c.accent, bold = true },
   NvimTreeNormal = { fg = c.fg, bg = c.mantle }, NvimTreeFolderName = { fg = c.blue }, NvimTreeOpenedFolderName = { fg = c.blue, bold = true },
@@ -68,13 +68,13 @@ local groups = {
   SnacksNotifierInfo = { fg = c.fg }, SnacksNotifierBorderInfo = { fg = c.surface2 }, SnacksNotifierTitleInfo = { fg = c.accent, bold = true },
   BlinkCmpMenu = { fg = c.fg, bg = c.surface }, BlinkCmpMenuBorder = { fg = c.surface2, bg = c.surface },
   BlinkCmpMenuSelection = { fg = c.crust, bg = c.accent, bold = true }, BlinkCmpLabelMatch = { fg = c.accent, bold = true },
-  BlinkCmpKind = { fg = c.magenta }, BlinkCmpGhostText = { fg = c.surface2 }, BlinkCmpDoc = { fg = c.fg, bg = c.mantle },
+  BlinkCmpKind = { fg = c.magenta }, BlinkCmpGhostText = { fg = c.dim }, BlinkCmpDoc = { fg = c.fg, bg = c.mantle },
   BlinkCmpDocBorder = { fg = c.surface2, bg = c.mantle }, BlinkCmpSignatureHelp = { fg = c.fg, bg = c.mantle },
-  WhichKey = { fg = c.accent2, bold = true }, WhichKeyDesc = { fg = c.fg }, WhichKeyGroup = { fg = c.accent }, WhichKeySeparator = { fg = c.surface2 },
+  WhichKey = { fg = c.accent2, bold = true }, WhichKeyDesc = { fg = c.fg }, WhichKeyGroup = { fg = c.accent }, WhichKeySeparator = { fg = c.dim },
   WhichKeyNormal = { bg = c.mantle }, WhichKeyBorder = { fg = c.surface2, bg = c.mantle }, WhichKeyTitle = { fg = c.accent, bg = c.mantle, bold = true },
   FlashLabel = { fg = c.crust, bg = c.accent2, bold = true }, FlashMatch = { fg = c.fg, bg = c.surface1 }, FlashCurrent = { fg = c.crust, bg = c.accent },
   FlashBackdrop = { fg = c.dim },
-  MiniHipatternsFixme = { fg = c.crust, bg = c.red, bold = true }, MiniHipatternsHack = { fg = c.crust, bg = c.yellow, bold = true },
+  MiniHipatternsFixme = { fg = c.crust, bg = c.crit, bold = true }, MiniHipatternsHack = { fg = c.crust, bg = c.yellow, bold = true },
   MiniHipatternsTodo = { fg = c.crust, bg = c.accent, bold = true }, MiniHipatternsNote = { fg = c.crust, bg = c.green, bold = true },
   MiniIconsAzure = { fg = c.blue }, MiniIconsBlue = { fg = c.blue }, MiniIconsCyan = { fg = c.cyan }, MiniIconsGreen = { fg = c.green },
   MiniIconsGrey = { fg = c.subtext }, MiniIconsOrange = { fg = c.accent2 }, MiniIconsPurple = { fg = c.magenta }, MiniIconsRed = { fg = c.red },
@@ -82,6 +82,10 @@ local groups = {
   OilDir = { fg = c.blue, bold = true }, OilFile = { fg = c.fg }, LazyNormal = { fg = c.fg, bg = c.mantle }, MasonNormal = { fg = c.fg, bg = c.mantle },
   LspReferenceTarget = { bg = c.surface1 }, SnacksWords = { bg = c.surface1 },
 }
+for _, name in ipairs({ "Normal", "NormalNC", "SignColumn", "WinBar", "WinBarNC", "TabLineFill" }) do
+  groups[name].bg = "NONE"
+end
+groups.NormalNC.fg = c.subtext
 for name, spec in pairs(groups) do
   vim.api.nvim_set_hl(0, name, spec)
 end

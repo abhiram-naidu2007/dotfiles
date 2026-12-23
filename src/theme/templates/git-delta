@@ -1,0 +1,16 @@
+# target: ~/.config/git/rice.gitconfig
+[delta]
+	syntax-theme = ansi
+	plus-style = syntax "{diff_add}"
+	minus-style = syntax "{diff_del}"
+	plus-emph-style = syntax bold "{diff_add}"
+	minus-emph-style = syntax bold "{diff_del}"
+	line-numbers-plus-style = "{green}"
+	line-numbers-minus-style = "{crit}"
+	line-numbers-zero-style = "{dim}"
+	line-numbers-left-style = "{dim}"
+	line-numbers-right-style = "{dim}"
+	file-style = bold "{accent}"
+	file-decoration-style = "{surface2}" ul
+	hunk-header-style = file line-number "{subtext}"
+	hunk-header-decoration-style = "{surface2}" box

@@ -24,3 +24,13 @@
 @define-color dialog_fg_color {fg};
 @define-color popover_bg_color {surface};
 @define-color popover_fg_color {fg};
+@define-color theme_selected_bg_color {accent};
+@define-color theme_selected_fg_color {crust};
+button, entry, .card, popover > contents, menu, .background.popup { border-radius: {radius}px; box-shadow: none; }
+button, entry, .card, popover > contents { border: 1px solid {surface2}; }
+button.flat { border-color: transparent; }
+row, .boxed-list > row { border-radius: {radius_item}px; }
+scale > trough > highlight, progressbar > trough > progress, levelbar block.filled { background-image: none; background-color: {accent}; border-color: {accent}; }
+notebook > header tab:checked { box-shadow: inset 0 -1px {accent}; }
+check:checked, radio:checked, switch:checked { background-image: none; background-color: {accent}; border-color: {accent}; color: {crust}; }
+{gtk_square}

@@ -32,7 +32,7 @@ Piped output is one absolute path per line; `--tsv` gives `kind  path  size  age
 
 Ranking: whole name > name prefix > start of a word > anywhere; name matches beat folder matches; your own files beat system files and package caches; recent and often-opened files rise.
 
-When exact search finds fewer than 10 rows, loose matches are added below them: the letters in order inside one name, the first letter at a word start (`ctlcfg` finds `controller_config.yaml`, `mathwll` finds `mathwall`). Words under 3 letters never match loosely. Loose rows are marked `~`.
+When exact search finds fewer than 10 rows, loose matches are added below them: the letters in order inside one name, the first letter at a word start (`ctlcfg` finds `controller_config.yaml`, `loka` matches `lock`). Words under 3 letters never match loosely. Loose rows are marked `~`.
 
 Case folding covers ASCII and accented letters (`école` finds `ÉCOLE.pdf`).
 
@@ -87,7 +87,7 @@ ROFI_PLUGIN_PATH=~/.local/lib/rofi rofi -modes files,calc -show files -sort -sor
 ```
 
 Enter opens, Shift+Enter shows the folder, Ctrl+Y copies the path, Ctrl+T opens a terminal there, Ctrl+O edits, Ctrl+I shows a Quick Look preview (`ql`).
-What each key does is `~/.local/lib/evry/act.sh` (or `$EVRY_ACT`); it uses `$TERMINAL` (default ghostty), `$EDITOR`, `xdg-open`, `xclip`, `notify-send`, `qalc` and `jq`.
+What each key does is `~/.local/lib/evry/act.sh` (or `$EVRY_ACT`); it uses `$TERMINAL` (default ghostty), `$EDITOR`, `xdg-open`, `wl-copy`, `notify-send`, `qalc` and `jq`.
 
 ## fzf
 

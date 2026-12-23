@@ -1,4 +1,4 @@
-# target: ~/.config/gtk-3.0/settings.ini
+# target: ~/.config/gtk-3.0/settings.ini, ~/.config/gtk-4.0/settings.ini
 [Settings]
 gtk-print-preview-command=zathura %f
 gtk-theme-name={gtk_theme}
@@ -8,6 +8,6 @@ gtk-xft-antialias=1
 gtk-xft-hinting=1
 gtk-xft-hintstyle=hintslight
 gtk-xft-rgba=none
-gtk-cursor-theme-name=catppuccin-mocha-peach-cursors
-gtk-cursor-theme-size=24
+gtk-cursor-theme-name={cursor}
+gtk-cursor-theme-size={cursor_px}
 gtk-application-prefer-dark-theme={prefer_dark}

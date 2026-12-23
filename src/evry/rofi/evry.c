@@ -241,6 +241,7 @@ static void request(Mode *sw, const char *input) {
     if (*text == '=') {
         kind = ROW_CALC;
         text++;
+        while (*text == ' ') text++;
     } else if (*text == '?') {
         char *eq = escape(text + 1);
         GPtrArray *rows = g_ptr_array_new_with_free_func(row_free);
@@ -398,6 +399,7 @@ static ModeMode evry_result(Mode *sw, int retv, G_GNUC_UNUSED char **input, unsi
     }
     const char *action = "open";
     if (r->kind == ROW_CALC) {
+        if (retv & MENU_CUSTOM_COMMAND) return MODE_EXIT;
         action = "calc";
     } else if (r->kind == ROW_WEB) {
         action = "web";

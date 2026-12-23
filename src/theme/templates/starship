@@ -9,20 +9,20 @@ truncation_length = 3
 truncation_symbol = "…/"
 read_only = " 󰌾"
 [git_branch]
-format = "[on]({dim}) [ $branch]($style) "
+format = "[on]({dim}) [ $branch]($style) "
 style = "{accent2}"
 [git_status]
 format = "[$all_status$ahead_behind]($style)"
 style = "{yellow}"
 [python]
-format = "[ $virtualenv]($style) "
+format = "[ $virtualenv]($style) "
 style = "{yellow}"
 detect_extensions = []
 [nodejs]
-format = "[ $version]($style) "
+format = "[ $version]($style) "
 style = "{green}"
 [rust]
-format = "[ $version]($style) "
+format = "[ $version]($style) "
 style = "{red}"
 [cmd_duration]
 format = "[took $duration]($style) "

@@ -1,0 +1,23 @@
+# target: ~/.config/wl-kbptr/config
+[general]
+modes=tile,click
+
+[mode_tile]
+label_color=#{fg_hex}ff
+label_select_color=#{accent_hex}ff
+unselectable_bg_color=#{crust_hex}66
+selectable_bg_color=#{crust_hex}b0
+selectable_border_color=#{accent_hex}30
+label_font_family=JetBrainsMono Nerd Font
+label_font_size=10 50% 100
+
+[mode_bisect]
+label_color=#{fg_hex}ff
+label_font_family=JetBrainsMono Nerd Font
+pointer_color=#{crit_hex}ff
+unselectable_bg_color=#{crust_hex}66
+even_area_bg_color=#{accent_hex}30
+even_area_border_color=#{accent_hex}90
+odd_area_bg_color=#{accent2_hex}18
+odd_area_border_color=#{accent2_hex}90
+history_border_color=#{dim_hex}99

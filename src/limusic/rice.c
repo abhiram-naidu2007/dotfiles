@@ -1,4 +1,4 @@
-// LD_PRELOAD library for limusic (Tauri/WebKitGTK): adds a user stylesheet to every
+// LD_PRELOAD library for limusic (Tauri/WebKitGTK): adds an author stylesheet to every
 // webview and swaps it when the file changes. Rules apply only where the page is
 // limusic's own (html[data-rice]), never to the Google sign-in page.
 //   LIMUSIC_RICE_CSS   stylesheet path (default ~/.config/limusic-rice/rice.css)
@@ -71,6 +71,11 @@ static void on_change(GFileMonitor *mon, GFile *f, GFile *other, GFileMonitorEve
         g_ptr_array_foreach(managers, apply_each, NULL);
 }
 
+static void free_data(gpointer data, GClosure *closure) {
+    (void)closure;
+    g_free(data);
+}
+
 static void on_dump(Manager *m, void *result, gpointer path) {
     (void)m;
     char *json = wk.value_to_string(wk.result_value(result));
@@ -124,7 +129,7 @@ Manager *webkit_user_content_manager_new(void) {
     apply(m);
     const char *dump = g_getenv("LIMUSIC_RICE_DUMP");
     if (dump && wk.register_handler && wk.result_value && wk.value_to_string && wk.register_handler(m, "riceDump")) {
-        g_signal_connect(m, "script-message-received::riceDump", G_CALLBACK(on_dump), g_strdup(dump));
+        g_signal_connect_data(m, "script-message-received::riceDump", G_CALLBACK(on_dump), g_strdup(dump), free_data, 0);
         add_script(m, DUMP, AT_END);
     }
     return m;

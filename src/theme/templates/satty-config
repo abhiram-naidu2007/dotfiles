@@ -1,0 +1,15 @@
+# target: ~/.config/satty/config.toml
+[general]
+early-exit = ["all"]
+copy-command = "wl-copy"
+initial-tool = "arrow"
+actions-on-enter = ["save-to-file", "save-to-clipboard"]
+actions-on-escape = ["exit"]
+no-window-decoration = true
+output-filename = "~/Pictures/shot-%Y-%m-%d_%H-%M-%S.png"
+
+[font]
+family = "Inter"
+
+[color-palette]
+palette = ["{accent2}ff", "{red}ff", "{yellow}ff", "{green}ff", "{blue}ff", "{fg}ff"]

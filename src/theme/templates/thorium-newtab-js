@@ -1,5 +1,5 @@
 # target: ~/.local/share/thorium-ext/rice-newtab/newtab.js
-// New tab page. data.js (written by ~/dotfiles/src/art/sprites.py) provides SPRITES and MATH.
+// New tab page. data.js (written by ~/dotfiles/src/art/sprites.py) provides SPRITES.
 const $ = (id) => document.getElementById(id);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -44,26 +44,6 @@ if (window.chrome && chrome.bookmarks) {
     }
   });
 }
-
-// --- a wild Pokémon: one character of d per pixel, "." is empty
-function wild() {
-  if (typeof SPRITES === "undefined" || !SPRITES.length) return;
-  const s = pick(SPRITES), scale = 5, c = $("sprite"), ctx = c.getContext("2d");
-  c.width = s.w; c.height = s.h;
-  c.style.width = s.w * scale + "px"; c.style.height = s.h * scale + "px";
-  const digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  for (let i = 0; i < s.d.length; i++) {
-    if (s.d[i] === ".") continue;
-    ctx.fillStyle = s.p[digits.indexOf(s.d[i])];
-    ctx.fillRect(i % s.w, Math.floor(i / s.w), 1, 1);
-  }
-  const name = s.n.replace(/-/g, " ").replace(/^./, (ch) => ch.toUpperCase());
-  $("wildname").innerHTML = "a wild <b></b> appeared!";
-  $("wildname").querySelector("b").textContent = name;
-  $("wild").classList.remove("hop"); void $("wild").offsetWidth; $("wild").classList.add("hop");
-}
-$("wild").addEventListener("click", wild);
-wild();
 
 // --- behind everything, a harmonograph draws itself once (two damped pendulums), then rests
 (function curve() {

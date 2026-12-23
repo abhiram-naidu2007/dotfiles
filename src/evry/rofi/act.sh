@@ -22,5 +22,8 @@ case "$action" in
             { grep -vxF -- "$arg" "$hist" 2>/dev/null | tail -n 199; printf '%s\n' "$arg"; } > "$hist.tmp" && mv "$hist.tmp" "$hist"
           fi
           notify-send -t 2000 -i accessories-calculator -h string:sound-name:outcome-success "= $result" "copied" ;;
-  web)    exec xdg-open "$search$(jq -rn --arg q "$arg" '$q|@uri')" ;;
+  web)    if [ -x "$HOME/.config/rofi/scripts/websearch.sh" ]; then
+            exec "$HOME/.config/rofi/scripts/websearch.sh" "$arg"
+          fi
+          exec xdg-open "$search$(jq -rn --arg q "$arg" '$q|@uri')" ;;
 esac

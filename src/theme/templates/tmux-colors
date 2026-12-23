@@ -1,0 +1,13 @@
+# target: ~/.config/tmux/colors.conf
+set -g status-style "bg=default,fg={dim}"
+set -g status-left-style "fg={accent},bold"
+setw -g window-status-style "fg={dim}"
+setw -g window-status-current-style "fg={fg},bold"
+set -g pane-border-style "fg={surface1}"
+set -g pane-active-border-style "fg={accent}"
+set -g message-style "bg={surface},fg={fg}"
+set -g message-command-style "bg={surface},fg={fg}"
+setw -g mode-style "bg={accent},fg={crust}"
+set -g popup-border-style "fg={surface2}"
+set -g display-panes-active-colour "{accent}"
+set -g display-panes-colour "{dim}"

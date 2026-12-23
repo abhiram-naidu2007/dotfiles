@@ -1,0 +1,79 @@
+# target: ~/.config/swayimg/config
+[general]
+size = 1280,800
+app_id = swayimg
+
+[viewer]
+window = #{crust_hex}ff
+transparency = grid
+scale = optimal
+antialiasing = mks13
+history = 3
+preload = 2
+
+[slideshow]
+window = #{crust_hex}ff
+transparency = #{crust_hex}ff
+
+[gallery]
+size = 220
+selected_scale = 1.0
+padding = 8
+select = #{surface_hex}ff
+background = #{mantle_hex}ff
+border_color = #{accent_hex}ff
+border_width = 1
+window = #{crust_hex}ff
+preload = yes
+pstore = yes
+
+[list]
+order = mtime
+reverse = yes
+all = yes
+
+[font]
+name = Inter
+size = 11
+color = #{fg_hex}ff
+shadow = #00000000
+background = #{mantle_hex}f0
+
+[info]
+show = no
+info_timeout = 0
+status_timeout = 2
+
+[info.viewer]
+top_left = +name,+imagesize,+filesize,+exif
+top_right = index
+bottom_left = scale
+bottom_right = status
+
+[keys.viewer]
+Escape = exit
+q = exit
+Left = prev_file
+Right = next_file
+ScrollLeft = prev_file
+ScrollRight = next_file
+h = prev_file
+l = next_file
+Up = step_up 10
+Down = step_down 10
+j = step_down 10
+k = step_up 10
+Ctrl+c = exec setsid wl-copy < "%" >/dev/null 2>&1 & status Copied
+y = exec sh -c 'printf %s "$1" | wl-copy' _ "%" & status Path copied
+e = exec setsid satty --filename "%" --output-filename "%" >/dev/null 2>&1 &
+Delete = exec gio trash "%" ; skip_file
+Shift+Delete = none
+
+[keys.gallery]
+Escape = exit
+q = exit
+Return = mode viewer
+h = step_left
+l = step_right
+j = step_down
+k = step_up

@@ -1,0 +1,14 @@
+# target: ~/.config/atuin/themes/rice.toml
+[theme]
+name = "rice"
+
+[colors]
+AlertInfo = "{green}"
+AlertWarn = "{yellow}"
+AlertError = "{crit}"
+Annotation = "{dim}"
+Base = "{fg}"
+Guidance = "{subtext}"
+Important = "{accent2}"
+Title = "{accent}"
+Muted = "{dim}"
