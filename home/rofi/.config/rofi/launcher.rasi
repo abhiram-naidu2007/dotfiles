@@ -1,63 +1,49 @@
-/* The launcher: art on the left, four live tabs on the right.
-   Apps (rofi drun) · Files (evry: every file on the disk, as you type) · Web (bookmarks, search) · Calc (qalc) · Windows · Keys (every key and command)
-   Opened by scripts/launcher.sh. */
+/* Launcher: Swiss flat grid, wallpaper panel on left, five tabs on right (Super+W handles Wayland windows). */
 @import "config.rasi"
 
 configuration {
-    display-drun: "󰀻  Apps";
-    display-files: "󰈞  Files";
-    display-web: "󰖟  Web";
-    display-calc: "󰃬  Calc";
-    display-window: "󰖯  Windows";
-    display-help: "󰌌  Keys";
+    display-drun: "APPS";
+    display-files: "FILES";
+    display-web: "WEB";
+    display-calc: "CALC";
+    display-help: "KEYS";
     drun-display-format: "{name}\n<span size='small' alpha='62%'>{comment}</span>";
-    window-format: "{t}\n<span size='small' alpha='62%'>{c}  ·  workspace {w}</span>";
 }
 
-window { width: 1040px; height: 580px; }
-mainbox { orientation: horizontal; padding: 14px; spacing: 16px; children: [ art, panel ]; }
+window { width: 980px; height: 540px; }
+mainbox { orientation: horizontal; padding: 12px; spacing: 12px; children: [ art, panel ]; }
 
-/* art.png is cut from the wallpaper by `rice` every time the wallpaper changes */
 art {
     expand: false;
-    width: 300px;
-    border-radius: 12px;
+    width: 260px;
+    border: 1px;
+    border-color: @surface2;
+    border-radius: @r-item;
     background-image: url("~/.cache/rice/art.png", height);
-    orientation: vertical;
-    children: [ dummy, textbox-caption ];
-}
-dummy { expand: true; }
-textbox-caption {
-    expand: false;
-    padding: 44px 16px 16px 16px;
-    border-radius: 0 0 12px 12px;
-    background-image: @veil;
-    text-color: @fg;
-    font: "Inter 10.5";
-    markup: true;
-    content: "(=^･ω･^=)";
 }
 
-panel { orientation: vertical; spacing: 12px; children: [ inputbar, mode-switcher, message, listview ]; }
-inputbar { padding: 13px 18px; border-radius: 12px; background-image: @grad-input; children: [ prompt, entry ]; }
+panel { orientation: vertical; spacing: 10px; children: [ inputbar, mode-switcher, message, listview ]; }
+inputbar { padding: 10px 14px; border: 1px; border-color: @surface2; border-radius: @r-item; background-color: @surface; children: [ prompt, entry ]; }
 prompt { enabled: false; }
-entry { font: "Inter Medium 12"; placeholder: "apps, files, =maths, ?web"; }
+entry { font: "Inter Medium 11"; placeholder: "apps, files, =maths, ?web"; }
 
-mode-switcher { spacing: 8px; }
+mode-switcher { spacing: 4px; }
 button {
-    padding: 7px 12px;
-    border-radius: 12px;
+    padding: 6px 10px;
+    border: 1px;
+    border-color: @surface2;
+    border-radius: @r-item;
     background-color: @surface;
     text-color: @subtext;
-    font: "JetBrainsMono Nerd Font Propo Medium 10";
+    font: "JetBrainsMono Nerd Font Bold 9";
     horizontal-align: 0.5;
     cursor: pointer;
 }
-button selected { background-image: @grad-select; text-color: @bg-solid; }
+button selected { background-color: @accent; border-color: @accent; text-color: @bg-solid; }
 
-message { padding: 0 4px; }
+message { padding: 0 2px; }
 textbox { markup: true; }
 
-listview { lines: 6; spacing: 3px; }
-element { padding: 7px 12px; spacing: 14px; border-radius: 12px; }
+listview { lines: 6; spacing: 2px; }
+element { padding: 5px 10px; spacing: 12px; border-radius: @r-item; }
 element-icon { size: 34px; }

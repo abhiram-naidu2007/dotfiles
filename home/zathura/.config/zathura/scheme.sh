@@ -6,8 +6,8 @@ tell() { dbus-send --session --dest="$bus" --type=method_call /org/pwmt/zathura 
 # shellcheck disable=SC2154  # bg and fg come from the palette file
 case "$2" in
   desktop) . "$HOME/.cache/theme/colors.sh"; light=$bg; dark=$fg ;;   # the current palette
-  paper)   light='#f1e7d2'; dark='#2b261b' ;;                          # cream and ink
-  night)   light='#0b0c10'; dark='#c9ccd6' ;;                          # black and soft white
+  paper)   light='#ece7df'; dark='#1e1d1b' ;;                          # archival cream and ink
+  night)   light='#000000'; dark='#f5f5f5' ;;                          # OLED black and crisp white
   *)       tell "set recolor false"; exit 0 ;;                         # the document's own colours
 esac
 tell "set recolor-lightcolor \"$light\""       # quoted: a bare # would start a comment

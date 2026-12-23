@@ -2,7 +2,7 @@
 # loka-key FN [ARGS]: a key binding for loka (loka msg FN). If loka does not answer, a
 # fallback where there is one, then loka is restarted.
 fn=$1; shift
-if pgrep -x loka >/dev/null && "$HOME/.local/bin/loka" msg "$fn" "$@" 2>/dev/null; then
+if "$HOME/.local/bin/loka" msg "$fn" "$@" 2>/dev/null; then
     exit 0
 fi
 case "$fn" in

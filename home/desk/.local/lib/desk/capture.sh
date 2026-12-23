@@ -1,9 +1,11 @@
 #!/bin/bash
 # Screenshots and screen recordings.
-#   desk capture shot area|window|screen   -> ~/Pictures/shot-<time>.png, also on the clipboard
+#   desk capture shot area|window|screen|annotate   -> ~/Pictures/shot-<time>.png, also on the clipboard
 #   desk capture rec area|screen [sound]   start recording -> ~/Videos/rec-<time>.mp4 (sound = what the speakers play)
 #   desk capture rec stop                  stop it (also: click the red REC pill on the bar)
 #   desk capture rec toggle                stop if recording, else select an area and start
+#   desk capture text                      read the text in a dragged area onto the clipboard
+#   desk capture zoom                      freeze the screen and zoom in: wheel or + / -, drag, Esc
 #   desk capture menu                      all of the above as tiles
 # grim and slurp; recordings go through loka's record.sh (wf-recorder). Area: drag a rectangle;
 # Esc or right click cancels.
@@ -15,7 +17,7 @@ output() { niri msg -j focused-output 2>/dev/null | jq -r '.name // empty'; }
 
 # x y w h of a dragged rectangle; the frame is 2 px in the accent colour
 select_area() {
-  slurp -w 2 -c "${accent:-#a2bcfe}ff" -b '#00000030' -f '%x %y %w %h' 2>/dev/null
+  slurp -w 1 -c "${accent:-#e4e4e4}ff" -b '#00000030' -f '%x %y %w %h' 2>/dev/null
 }
 
 shot() {
@@ -28,6 +30,12 @@ shot() {
             [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
             sleep 0.15                                   # let the selection frame leave the screen
             grim -g "${x},${y} ${w}x${h}" "$f" ;;
+    annotate) geom=$(select_area) || exit 0
+              read -r x y w h <<< "$geom"
+              [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
+              sleep 0.15
+              grim -g "${x},${y} ${w}x${h}" - | satty --filename - --output-filename "$f"
+              exit 0 ;;
     # niri draws the window alone, without what covers it; it copies the shot and tells loka,
     # which shows it and plays the shutter
     window) niri msg action screenshot-window --path "$f" >/dev/null || exit 1
@@ -38,8 +46,31 @@ shot() {
   notify-send -a capture -t 3500 -i "$f" -h string:sound-name:screen-capture "Screenshot" "on the clipboard · ${f/#$HOME/\~}"
 }
 
+text() {
+  local geom x y w h t
+  command -v tesseract >/dev/null || { notify-send -u critical -a capture "Text reader is not installed" "sudo apt install tesseract-ocr"; exit 1; }
+  geom=$(select_area) || exit 0
+  read -r x y w h <<< "$geom"
+  [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
+  sleep 0.15
+  t=$(grim -s 2 -g "${x},${y} ${w}x${h}" - | tesseract - - -l eng --psm 6 2>/dev/null | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
+  [ -n "$t" ] || { notify-send -a capture -t 2500 "No text found"; exit 0; }
+  printf %s "$t" | "$DESK" copy
+  notify-send -a capture -t 3000 "Text copied" "${t:0:120}"
+}
+
+zoom() {
+  local o; o=$(output)
+  grim ${o:+-o "$o"} - | swayimg -f -c 'info.show=no' -
+}
+
 # Recording is loka's recorder (record.sh), so the bar's REC pill, pause and stop work on it too.
-recording() { [ "$("$REC" status 2>/dev/null)" != idle ]; }
+recording() {
+  local st
+  [ -x "$REC" ] || return 1
+  st=$("$REC" status 2>/dev/null) || return 1
+  [ -n "$st" ] && [ "$st" != idle ]
+}
 
 rec_stop() {
   recording || return 0
@@ -70,12 +101,12 @@ menu() {
     [ "$choice" = 0 ] && rec_stop
     return
   fi
-  choice=$(printf '%s\0' "$(tile 󰆞 area)" "$(tile 󰖯 window)" "$(tile 󰍹 screen)" "$(tile 󰻃 'record area')" "$(tile 󰕧 'record screen')" "$(tile 󰕾 'record + sound')" \
-    | rofi -dmenu -sep '\0' -eh 4 -markup-rows -i -format i -theme tiles -theme-str 'window {width: 900px;} listview {columns: 6;}' -mesg "capture: pictures go to ~/Pictures and the clipboard, recordings to ~/Videos")
+  choice=$(printf '%s\0' "$(tile 󰆞 area)" "$(tile 󰏫 annotate)" "$(tile 󰖯 window)" "$(tile 󰍹 screen)" "$(tile 󰻃 'record area')" "$(tile 󰕧 'record screen')" "$(tile 󰕾 'record + sound')" "$(tile 󰊄 'copy text')" \
+    | rofi -dmenu -sep '\0' -eh 4 -markup-rows -i -format i -theme tiles -theme-str 'window {width: 1200px;} listview {columns: 8;}' -mesg "capture: pictures go to ~/Pictures and the clipboard, recordings to ~/Videos")
   sleep 0.25                                             # the menu fades out first
   case "$choice" in
-    0) shot area ;; 1) shot window ;; 2) shot screen ;;
-    3) rec_start area ;; 4) rec_start screen ;; 5) rec_start screen sound ;;
+    0) shot area ;; 1) shot annotate ;; 2) shot window ;; 3) shot screen ;;
+    4) rec_start area ;; 5) rec_start screen ;; 6) rec_start screen sound ;; 7) text ;;
   esac
 }
 
@@ -87,5 +118,7 @@ case "$1" in
           *)      rec_start "$2" "$3" ;;
         esac ;;
   menu) menu ;;
-  *)    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  text) text ;;
+  zoom) zoom ;;
+  *)    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

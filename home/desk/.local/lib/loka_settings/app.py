@@ -6,15 +6,20 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, NM, Pango
 from .base import (
     APP_ID, CSS, tile, write_defaults,
 )
-from .devices import Battery, Displays, Keyboard, Sound, Trackpad
+from .apps import DefaultApps, StartupApps
+from .devices import Battery, Displays, Keyboard, Trackpad
 from .look import Appearance, Lock, Notifications
 from .net import Bluetooth, Network, Wifi
+from .people import Account, Printers, Updates
+from .sound import Sound
 from .system import About, DateTime, Shortcuts, Storage
+from .windows import Accessibility, Windows
 import loka_settings
 
 
-PANES = [Wifi, Network, Bluetooth, Sound, Displays, Appearance, Notifications, Battery,
-         Lock, Keyboard, Trackpad, Shortcuts, DateTime, Storage, About]
+PANES = [Wifi, Network, Bluetooth, Sound, Displays, Appearance, Windows, Notifications, Battery,
+         Lock, Keyboard, Trackpad, Shortcuts, Accessibility, DefaultApps, StartupApps, Printers,
+         DateTime, Account, Updates, Storage, About]
 
 
 # ---------------------------------------------------------------- window
@@ -133,7 +138,9 @@ class Window(Adw.ApplicationWindow):
 ALIASES = {"wi-fi": "wifi", "wireless": "wifi", "ethernet": "network", "hotspot": "network", "vpn": "network", "bt": "bluetooth",
            "audio": "sound", "display": "displays", "theme": "appearance", "world": "appearance", "notification": "notifications",
            "power": "battery", "idle": "lock", "keys": "shortcuts", "mouse": "trackpad", "touchpad": "trackpad", "time": "datetime",
-           "clock": "datetime", "disk": "storage"}
+           "clock": "datetime", "disk": "storage", "volume": "sound", "mixer": "sound", "brightness": "displays",
+           "apps": "defaults", "autostart": "startup", "printer": "printers", "user": "account", "password": "account",
+           "update": "updates", "a11y": "accessibility", "language": "datetime", "region": "datetime"}
 
 
 class App(Adw.Application):

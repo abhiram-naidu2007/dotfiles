@@ -5,11 +5,11 @@ where_niri() {
 import json, sys
 wins = json.load(sys.stdin)
 for w in wins:
-if (w.get("app_id") or "").lower() == "zapfast":
-    ws = w.get("workspace_id")
-    same = sum(1 for x in wins if x.get("workspace_id") == ws)
-    print("found", w["id"], ws, same)
-    raise SystemExit
+    if (w.get("app_id") or "").lower() == "zapfast":
+        ws = w.get("workspace_id")
+        same = sum(1 for x in wins if x.get("workspace_id") == ws)
+        print("found", w["id"], ws, same)
+        raise SystemExit
 print("none", 0, 0, 0)
 '
 }

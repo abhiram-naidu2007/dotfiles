@@ -1,7 +1,7 @@
 -- What you see: start screen, pickers, notifications, key hints, status line, motion.
 return {
   -- snacks: one plugin for the start screen, fuzzy pickers, file tree, notifications,
-  -- indent guides, smooth scrolling, terminal, lazygit and the toggles under <Space>u.
+  -- indent guides, terminal, lazygit and the toggles under <Space>u.
   {
     "folke/snacks.nvim",
     priority = 1000,
@@ -101,8 +101,8 @@ return {
       { "<C-/>", function() Snacks.terminal() end, mode = { "n", "t" }, desc = "Terminal" },
       { "<C-_>", function() Snacks.terminal() end, mode = { "n", "t" }, desc = "which_key_ignore" },
       { "<leader>un", function() Snacks.notifier.hide() end, desc = "Dismiss notifications" },
-      { "]]", function() Snacks.words.jump(vim.v.count1) end, mode = { "n", "t" }, desc = "Next use of this word" },
-      { "[[", function() Snacks.words.jump(-vim.v.count1) end, mode = { "n", "t" }, desc = "Previous use of this word" },
+      { "]]", function() Snacks.words.jump(vim.v.count1) end, mode = { "n" }, desc = "Next use of this word" },
+      { "[[", function() Snacks.words.jump(-vim.v.count1) end, mode = { "n" }, desc = "Previous use of this word" },
     },
     init = function()
       -- no buffer tabs over the start screen
@@ -154,23 +154,22 @@ return {
     keys = { { "<leader>?", function() require("which-key").show({ global = false }) end, desc = "Keys of this buffer" } },
   },
 
-  -- status line and buffer tabs, drawn as pills like the desktop bar
+  -- flat Swiss status line and buffer tabs
   {
     "nvim-lualine/lualine.nvim",
     event = "VeryLazy",
     opts = function()
-      local left, right = "\u{e0b6}", "\u{e0b4}"
       local theme = pcall(require, "lualine.themes.rice") and "rice" or "auto"
       return {
         options = {
           theme = theme,
           globalstatus = true,
           component_separators = "",
-          section_separators = { left = right, right = left },
+          section_separators = "",
           disabled_filetypes = { statusline = { "snacks_dashboard" } },
         },
         sections = {
-          lualine_a = { { "mode", separator = { left = left }, right_padding = 2 } },
+          lualine_a = { { "mode", right_padding = 2 } },
           lualine_b = { "branch", { "diff", symbols = { added = "\u{f0fe} ", modified = "\u{f14b} ", removed = "\u{f146} " } } },
           lualine_c = { { "filename", path = 1 }, "diagnostics" },
           lualine_x = {
@@ -179,11 +178,11 @@ return {
             "filetype",
           },
           lualine_y = { "progress" },
-          lualine_z = { { "location", separator = { right = right }, left_padding = 2 } },
+          lualine_z = { { "location", left_padding = 2 } },
         },
         tabline = {
           lualine_a = {
-            { "buffers", separator = { left = left, right = right }, symbols = { alternate_file = "" }, max_length = function() return vim.o.columns end },
+            { "buffers", symbols = { alternate_file = "" }, max_length = function() return vim.o.columns end },
           },
         },
         extensions = { "lazy", "mason", "oil", "quickfix" },
@@ -209,12 +208,11 @@ return {
   -- markdown rendered in place (headings, tables, code blocks, check boxes)
   { "MeanderingProgrammer/render-markdown.nvim", ft = { "markdown" }, opts = {} },
 
-  -- after five idle minutes, leaves / snow / stars drift over the buffer
   {
     "NStefan002/screenkey.nvim",
     cmd = "Screenkey",
     opts = {
-      win_opts = { row = 1, col = vim.o.columns - 1, anchor = "NE", border = "rounded", title = " keys ", title_pos = "center" },
+      win_opts = { row = 1, col = vim.o.columns - 1, anchor = "NE", border = "single", title = " keys ", title_pos = "center" },
       keys = { ["<leader>"] = "Space" },
       group_mappings = true,
       show_leader = true,
@@ -232,5 +230,6 @@ return {
     },
   },
 
+  -- after five idle minutes, leaves / snow / stars drift over the buffer
   { "folke/drop.nvim", event = "VeryLazy", opts = { theme = "auto", screensaver = 1000 * 60 * 5, filetypes = {} } },
 }

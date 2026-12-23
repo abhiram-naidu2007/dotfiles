@@ -14,30 +14,34 @@ files	docs/intro	intro somewhere below a folder containing docs
 files	pdf: img: vid: audio: doc: code: zip:	only that kind of file; with no word: newest first
 files	dir: file: home: sys:	folders only, files only, only your files, only system files
 files	ext:rs *.png	by extension
-bar	Poke Ball	click: launcher. right click: file search. middle click: new mathematical wallpaper
-bar	globe	click: bookmarks and web search. right click: new browser window. middle: choose profile
+bar	Poke Ball	click: launcher
+bar	globe	click: bookmarks and web search
 bar	workspaces	click to go there; wheel to cycle
 bar	island	hover: date and now playing. click: control centre. it also shows media, REC, notifications and volume
 bar	CPU RAM GPU	load; click: control centre
-bar	Wi-Fi / Bluetooth	click: networks / devices. right click Wi-Fi: connection editor
-bar	speaker	wheel: volume. click: sound page. middle click: mute. right click: mixer
-bar	HP	battery; click: control centre. right click: quick settings
-bar	palette / book	click: theme <-> paper (e-ink). right click: mood and wallpaper menu
-bar	power	click: power page. right click: power menu
-terminal	rice help	everything `rice` can do (worlds, wallpaper, paper, math scenes, math art)
-terminal	rice world NAME [FILE]	switch world: signal velvet prism noir (Super+Shift+T then t picks with cards)
-terminal	rice pick	picker: math scenes and pictures (~/Pictures/wallpapers) in one grid
-terminal	rice mode night|paper	the world's own theme, or e-ink paper
-terminal	rice scene next / rice scene none	next math scene as the wallpaper / back to the picture
+bar	Wi-Fi / Bluetooth	click: networks / devices. right click: Settings Wi-Fi / Settings Bluetooth
+bar	speaker	wheel: volume. click: sound page. middle click: mute. right click: Settings Sound
+bar	BAT	battery; click: control centre. right click: Settings Battery
+bar	power	click / right click: power page
+terminal	Rice	rice world signal|noir|prism · rice mode next · Super+Shift+W (h/l/←→/swipe wall, j/k/↑↓/Tab world, Enter apply, Esc/right-click close)
+terminal	rice world NAME [FILE]	switch world: signal noir prism
+terminal	Super+Shift+W	world & wallpaper card picker: Tab/j/k world, h/l wall, Enter apply, Esc close
+terminal	Super+Shift+T	toggle Night / Paper mode
+terminal	rice pick	picker: pictures from assets/wallpaper and ~/Pictures/wallpapers in one grid
+terminal	rice mode night|paper|next	the world's dark theme, or archival cream paper
 terminal	rice art [kind]	draw a new mathematical wallpaper: attractor harmonograph julia sacks rose
 terminal	evry WORDS	find files anywhere on the disk (same search as the launcher)
 terminal	ev	the same, live, with a preview. Enter open, Alt+Enter cd there, Ctrl+O edit, Ctrl+Y copy path
-terminal	Ctrl+R / Ctrl+T / Alt+C	search history / insert a file / cd into a folder (fzf)
+terminal	Ctrl+R / Ctrl+T / Alt+C	search history (atuin) / insert a file (fzf) / cd into a folder (fzf)
 terminal	ls ll lt cat	eza and bat: icons, git column, tree, syntax colours
 terminal	pdf FILE	open in zathura
 terminal	pokefetch	system information beside a random Pokemon
 terminal	nvim	editor; inside it Space shows its keys, Space t k opens its guide
-terminal	Right arrow	accept the grey suggestion. Alt+Right: one word of it
+terminal	fish	a shell that shows grey suggestions as you type: Right accepts, Alt+Right one word. exit: back to bash
+terminal	Ctrl+Shift+K / J	scroll half a page up / down
+terminal	Ctrl+Shift+Up / Down	jump to the previous / next command
+terminal	Ctrl+Shift+F	search what is on screen and above
+terminal	Ctrl+Shift+S	open everything the terminal has shown in Neovim: search, select and copy there
 nvim	Space	wait a moment: a popup lists every key that can follow
 nvim	Space Space	find a file in this project
 nvim	Space /	search text in all files
@@ -49,8 +53,128 @@ nvim	s + two letters	jump anywhere on screen
 nvim	gd grr K grn gra	definition, references, docs, rename, code action
 nvim	Space c f	format. Space u f: format on save on/off
 nvim	Space g g	lazygit
-nvim	Space t t / t l	a trick to practise / all tricks
+nvim	F1 / Space t l	this list of nvim keys and Vim commands, inside the editor (F1 works while typing too)
+nvim	Space t t	a trick to practise
 nvim	Space t k	the full Neovim guide (docs/nvim.md)
+vim	i a / I A	insert before / after the cursor; at the start / end of the line
+vim	o O	open a new line below / above and start typing
+vim	Esc or Ctrl-[	stop typing, back to normal mode (tap Caps Lock)
+vim	yy p P	copy (yank) the line; paste after / before
+vim	dd 3dd	delete (cut) the line; three lines
+vim	x r{c}	delete one character; replace it with c
+vim	yi" yi( yi{	copy inside quotes, parentheses, braces
+vim	di" di( di{	delete inside quotes, parentheses, braces
+vim	va{ vi{	select a whole block with its braces / only what is inside
+vim	ggVG	select all
+vim	:%y	copy the whole file
+vim	5j 12k d3j	move by the line numbers in the margin; delete this line and three below
+vim	Ctrl-d Ctrl-u	half a page down / up
+vim	Ctrl-e Ctrl-y	scroll one line without moving the cursor
+vim	[Space ]Space	add an empty line above / below, stay in normal mode
+vim	gqap gwap	re-wrap a paragraph or comment at the text width (gw keeps the cursor)
+vim	:42	go to line 42
+vim	:e FILE	open or create a file
+vim	:e!	throw away unsaved changes, reload from disk
+vim	:wa :wqa :qa!	save all; save all and quit; quit and lose changes
+vim	:vs FILE :sp FILE	open a file in a split beside / below
+vim	:noh	clear the search highlight (Esc does it too)
+vim	/\cword /\Cword	search ignoring case / matching case
+vim	:s/old/new/g	replace on this line only
+vim	:!cmd	run a shell command and show its output
+vim	:reg :marks :ju	show registers, marks, the jump list
+vim	:set wrap! :set nu!	switch an option on / off
+vim	:h WORD	built-in help for any key, command or option
+vim	gO	outline: functions and symbols of this file
+vim	Ctrl-s (insert)	signature help: the arguments of the function you are calling
+vim	Ctrl-space (insert)	open completion; Tab walks the list, Enter accepts
+vim	w b e ge	next word, back a word, end of word, end of the previous word
+vim	f{c} t{c} ; ,	jump onto / just before a character on the line; ; repeats, , goes back
+vim	0 ^ $ g_	line start, first non-blank, line end, last non-blank
+vim	{ }	previous / next blank line
+vim	%	jump to the matching bracket
+vim	* #	search the word under the cursor, forward / backward
+vim	gg G 42G	first line, last line, line 42
+vim	H M L	top, middle, bottom of the window
+vim	Ctrl-o Ctrl-i	back / forward through the places you jumped from
+vim	g; g,	back / forward through the places you edited
+vim	gi	insert again where you last left insert mode
+vim	'' ``	back to the line / the exact spot before the last jump
+vim	ma 'a `a	set mark a; jump to its line / its exact spot
+vim	zz zt zb	put the cursor line at the centre / top / bottom of the window
+vim	s{c}{c}	flash: jump to any spot on screen: two characters, then the label
+vim	]f [f ]c [c	next / previous function, next / previous class
+vim	]h [h ]d [d	next / previous changed hunk, next / previous problem
+vim	ciw	change the word under the cursor, from anywhere inside it
+vim	ci" ci( ci{ cit	change inside quotes, parentheses, braces, an HTML tag
+vim	dap yip	delete a paragraph with its blank line; yank a paragraph
+vim	daf vif	delete a whole function; select a function body
+vim	cia daa	change an argument; delete an argument and its comma
+vim	dt, ct)	delete up to a comma; change up to a closing parenthesis
+vim	D C Y	delete, change, yank from here to the end of the line
+vim	cc	change the whole line and keep its indent
+vim	xp ddp	swap two characters; swap two lines
+vim	J gJ	join the next line with / without a space
+vim	gUiw guiw g~~	upper-case a word, lower-case a word, flip the case of a line
+vim	> < =	indent, dedent, re-indent; with a motion: >ap, =ip, gg=G
+vim	gcc gc{motion}	comment a line / a motion: gcap comments a paragraph
+vim	ysiw" cs"' ds"	surround a word with quotes; change them to '; delete them
+vim	gS	split one line of arguments into one per line, or join them back
+vim	Alt+h j k l (visual) / J K	move the visual selection (normal mode Alt+h j k l switches splits and tmux panes)
+vim	.	repeat the last change: make one good edit, then . . .
+vim	u Ctrl-r U	undo, redo, undo every change on the line
+vim	:earlier 5m  :later 5m	travel back / forward in time by minutes
+vim	v V Ctrl-v	select characters, whole lines, a rectangle
+vim	o (visual)	jump to the other end of the selection
+vim	gv	reselect the last selection
+vim	Ctrl-space	grow the selection one syntax node at a time; Backspace shrinks it
+vim	Ctrl-v jj I text Esc	type the same text at the start of every line of a block
+vim	Ctrl-v jj $ A text Esc	append text to the end of every selected line
+vim	vip :sort	sort the lines of a paragraph
+vim	Ctrl-a Ctrl-x	add / subtract 1 from the number under the cursor
+vim	g Ctrl-a (visual)	turn a column of 0 0 0 0 into 1 2 3 4
+vim	"ayy "ap	yank a line into register a; paste from it
+vim	"0p	paste the last yank, even after you deleted something
+vim	Ctrl-r {reg} (insert)	paste a register while typing; Ctrl-r = is a calculator
+vim	Ctrl-r Ctrl-w (command line)	insert the word under the cursor
+vim	qa ... q   @a   @@	record a macro into a; run it; run it again
+vim	5@a   :'<,'>normal @a	run a macro 5 times; run it on every selected line
+vim	qA ... q	append more keys to macro a
+vim	/word  n N	search; next / previous match
+vim	cgn then .	change the next match; . changes each following one
+vim	:%s/old/new/gc	replace in the whole file, asking each time; the preview is live
+vim	:'<,'>s/old/new/g	replace inside the selection only
+vim	:%s//new/g	an empty pattern means: the last search
+vim	:s/\v(\w+) (\w+)/\2 \1/	swap two words with capture groups; \v needs fewer backslashes
+vim	& g&	repeat the last substitute on this line / on every line
+vim	:g/pattern/d	delete every line that matches
+vim	:v/pattern/d	delete every line that does not match
+vim	:g/TODO/normal A !	run normal-mode keys on every matching line
+vim	Space cs	substitute the word under the cursor, pattern already typed
+vim	:w :q :x	write, quit, write only if changed and quit (ZZ does the same)
+vim	q: q/	command / search history as a window you can edit and rerun
+vim	@:	repeat the last : command
+vim	:r !date	insert the output of a shell command
+vim	:'<,'>!sort -u	pass the selection through a shell command
+vim	:%!jq .	reformat the whole buffer with an external tool
+vim	!ip	filter a paragraph through a command (then type the command)
+vim	gf gx	open the file / the URL under the cursor
+vim	Ctrl-^	switch to the buffer you were in before
+vim	-	open the folder of this file as a buffer: rename by editing, dd deletes, :w applies
+vim	:cdo s/a/b/ | update	after a grep sent to quickfix: change every hit
+vim	Ctrl-w v s q o	split right, split below, close the window, keep only this one
+vim	Ctrl-h j k l	move between windows
+vim	Ctrl-w = _ |	equal sizes, full height, full width
+vim	Ctrl-w T	move this window to a tab of its own
+vim	za zR zM	toggle a fold, open all, close all
+vim	Ctrl-w Ctrl-u (insert)	delete the word / the line before the cursor
+vim	Ctrl-o {command} (insert)	run one normal-mode command and stay in insert
+vim	Ctrl-t Ctrl-d (insert)	indent / dedent the current line
+vim	Ctrl-k a* p* (insert)	digraphs: a* is α, p* is π, DG is °, -> is →, RT is √, 2S is ²
+vim	Ctrl-v u2202 (insert)	insert any character by its code point: ∂
+vim	K gd grr	documentation, go to definition, list the references
+vim	grn gra	rename a symbol everywhere; code actions (quick fixes)
+vim	Space cf	format the file or the selection
+vim	Space r	save and run this file (input.txt beside it becomes its input)
 zathura	F1	this list
 zathura	j k / d u / J K	scroll / half a page / whole page (Space and Shift+Space too)
 zathura	gg G 12G	first page, last page, page 12
@@ -68,19 +192,37 @@ zathura	mA 'A	remember this spot as A / jump back to it (any letter)
 zathura	mouse drag	select text: it is copied to the clipboard
 zathura	Ctrl+N	status bar on / off
 zathura	:print :info :bmark NAME	commands (Tab completes)
+zathura	Alt+n	open this PDF in Lekha
+zathura	Ctrl+= / Ctrl+- / Ctrl+0	zoom in / zoom out / fit width
 zathura	r / p / q	reload / print / quit. The page you were on is remembered for every file
 browser	new tab	type in the box: an address opens, anything else is searched. Tiles: your bookmarks bar
 browser	Pokemon	click for another one
 windows	Super + drag	move a floating window. Super + right drag: resize it
+windows	Alt+Tab / Alt+`	recent windows / same app windows (hold Alt)
+windows	Super+Wheel / +Shift+Wheel	workspaces or columns / move column left-right
+windows	Super+Return / Super+Q / Super+;	terminal / close window / drop-down terminal (Super+` too)
+windows	Super+M / Super+Z / Super+Shift+D	music (limusic) / WhatsApp (zapfast) / Do Not Disturb
+windows	Super+B / E / A / V / Z / M	go to the browser / Files / Claude / VS Code / WhatsApp / music, or open it. B E A V again: its next window
+windows	Super+Shift+E	a new Files window. Inside: F4 terminal here, Shift+F4 edit in Neovim, Ctrl+Shift+C copy path(s), Quick Look in menu
+windows	Super+Shift+S	screenshot an area and draw on it (satty): Enter saves and copies, Esc throws it away
 keyboard	Caps Lock	tap: Esc. hold: Ctrl (Ctrl+R, Ctrl+D, Ctrl+W without the corner key)
 keyboard	Right Alt + h j k l	arrows, in every program
 keyboard	Right Alt + u o / i ,	Home End / Page Up Page Down
 keyboard	Right Alt + s d / a f / Space / z	volume down up / previous next track / play-pause / mute
 keyboard	Right Alt + x c	brightness down up
 keyboard	Right Alt + Backspace	Delete
-keyboard	Shift + Right Alt + h l	select while moving (Ctrl too: by word)
+keyboard	Shift + Right Alt + nav keys	select while moving (Ctrl too: by word). Note: use Left Alt for Alt+* shortcuts
 keyboard	Backspace+Esc+Enter	emergency: stops keyd if the keyboard misbehaves
 keyboard	h j k l	always left down up right. Super = windows, Alt = splits and panes, Right Alt = arrows
+keyboard	Super + Shift / Ctrl / Alt	Super+key opens or does it. +Shift: move it, or the other version. +Ctrl: bigger scope (workspaces, monitors, system). +Alt: size and layout
+windows	Super+J K / Super+Shift+J K	focus / move window (into next/prev workspace). Ctrl+J K: workspace. Ctrl+Shift+J K: move workspace
+windows	Super+Ctrl+H L	the monitor on the left / right. With Shift: move the workspace there
+windows	Super+1..0 / +Shift / +Ctrl	go to workspace n / move column there and follow / send silently and stay
+windows	Super+U / Super+Shift+Tab	last workspace, there and back (Super+Tab too) / overview of every workspace
+windows	Super+F / Super+Shift+F / Super+Ctrl+F	maximise the column / fullscreen / widen it into the free space
+windows	Super+S / Print / Alt+Print	screenshot: pick area, window or screen / whole screen / focused window
+windows	Super+Print	capture menu: area, draw, window, screen, recordings
+notes	Super+Shift+N / Super+Ctrl+N	lekha / a quick note from anywhere
 terminal	cd NAME / cdi	cd jumps to the best match of folders you have used (zoxide); cdi picks from a list. z and zi still work
 terminal	t / t NAME	tmux session per project: fuzzy list of sessions and folders, Enter opens or attaches
 terminal	cheat WORDS / cheat -d git	search every key from the terminal / read a whole sheet
@@ -101,6 +243,7 @@ tmux	prefix z / prefix x	zoom the pane / close it
 tmux	prefix s / prefix S / prefix L	sessions and project folders (sesh) / tree of all sessions / last session
 tmux	prefix d	detach: everything keeps running; t brings it back
 tmux	prefix v, then v y	copy mode (vi keys, / searches), select, copy to clipboard
+tmux	prefix g	lazygit popup (90% x 90%) in the current pane's folder
 tmux	prefix r	reload tmux.conf
 git	gs gd gl gc	status, diff, log (15), commit
 git	git add -p	stage piece by piece: y yes, n no, s split, q quit
@@ -137,21 +280,24 @@ git	gsync	fetch, then rebase this branch on its remote
 git	gfixup / gria	pick a recent commit: make a fixup for it / rebase from it, fixups squashed in
 git	gamend	put staged changes into the last commit, same message
 git	grecent / ggone	branches by last commit / delete local branches whose remote is gone (asks first)
-tmux	Alt+S	sessions and project folders popup, no prefix needed
-windows	Super+'	every open window in a list; type to filter, Enter goes there
+keyboard	Super+Shift+/	a picture of the keyboard with every shortcut on its key; same key or Esc closes. keymap FILE.png saves it
+windows	Super+I	control centre (Super+X too). Inside panels: arrows or h j k l move, Enter presses, Esc goes back
+windows	Super+W	every open window in a list; type to filter, Enter goes there
 windows	Super+Shift+P	colour picker: click anywhere, the hex is copied
 power	Super+Ctrl+P	power profile menu: automatic (performance on the charger, balanced on battery, saver under 20 %), or your pick until you plug in or unplug, or kept
 power	power run CMD	terminal: performance while CMD runs (training, builds, games), then back; `power` says what is set and why
-windows	Super+Ctrl+Up / Super+Ctrl+K	overview: every workspace zoomed out; click or arrows and Enter to go
-windows	Super+Ctrl+Down / Super+Ctrl+J	show the desktop (a free workspace); again comes back
+windows	Super+D	show the desktop (a free workspace); again comes back
 glyph	Super+.	one picker for emoji, symbols, kaomoji and snippets; Enter types it into the window, Shift+Enter only copies
 glyph	snippets	~/.config/glyph/snippets.tsv: "keyword<TAB>text"; {date} {time} {weekday} {clipboard} fill in when picked
 plumb	Super+Shift+Enter	send the selected text where it belongs: file:line opens Neovim there, a URL the browser, a DOI or arXiv id the paper, 2*(3+4) or 5 km to mi the answer (copied), #ff8800 its rgb/hsl, ls(1) the man page, else a web search
-plumb	Super+Ctrl+Enter	the same, but choose where from a menu (open, Quick Look, Neovim, search ...)
 ql	ql FILE	Quick Look from a terminal: pictures, PDF pages, video frames, audio wave, code, folders; ql alone shows the clipboard path or newest download
-focus	Super+Alt+F	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
+focus	Super+Shift+Y	25 minutes of focus: notifications held, countdown in the bar (right-click it to stop), a chime at the end
 focus	loka msg focus 50	any length: minutes, or seconds with s (focus 90s); loka msg focus stop ends it
 gesture	two fingers	scroll, naturally (the page follows the fingers, as on a Mac); pressed with two fingers = right click
 gesture	three fingers	sideways through columns, up and down through workspaces, tracking the fingers
 gesture	four fingers up / down	the overview
 corner	top left	the overview (push the pointer into the corner)
+apps	pictures (swayimg)	← → / h l / ScrollLeft/Right next picture · Enter grid (hjkl, Esc close) · i details · Ctrl+C copy image · y copy path · e satty · Delete trash · q/Esc close
+terminal	Ctrl+Shift+N / T / O / E	new window / tab / split right / split below, all in the same folder
+windows	Super+R	click by keyboard: a grid of letters covers the screen, type the two letters to click there. In the browser: letters on every link and button. Esc closes
+windows	Super+Shift+R	the same grid anywhere, then a s d f j k l ; narrow it down: g left click, h right click, b middle click, Space only moves the pointer

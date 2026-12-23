@@ -1,9 +1,12 @@
 #!/bin/bash
-# hint (Super+R): letters on what you can click in the focused window; type one to click it.
-# Only the browser (Thorium) has them: its Hints extension labels links, buttons and fields
-# when it gets Alt+J.
+# hint (Super+R): click anything with letters. In the browser its Hints extension labels links,
+# buttons and fields (Alt+J); in every other program a grid covers the screen: type two letters.
+# hint precise (Super+Shift+R): the grid anywhere, then narrow it down by letters;
+# g left click, h right click, b middle click, Space only moves the pointer.
+pgrep -xu "$EUID" wl-kbptr >/dev/null && exit 0
+[ "${1:-}" = precise ] && exec wl-kbptr -o modes=tile,bisect
 app=$(niri msg -j focused-window | jq -r '.app_id // ""')
 case "${app,,}" in
-  thorium*|chromium*) wtype -M alt j -m alt ;;
-  *) notify-send -a hint -t 2000 -h string:sound-name:outcome-failure "Hints" "only in the browser for now" ;;
+  thorium*|chromium*) exec wtype -M alt j -m alt ;;
+  *) exec wl-kbptr ;;
 esac

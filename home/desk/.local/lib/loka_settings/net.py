@@ -223,16 +223,24 @@ class Wifi(Pane):
                 self.toast(f"Could not join {ssid}: {e.message}")
                 return
 
+            hid = [None]
+
             def watch(a, _p=None):
                 st = a.get_state()
                 if st == NM.ActiveConnectionState.ACTIVATED:
+                    if hid[0] is not None:
+                        a.disconnect(hid[0])
+                        hid[0] = None
                     self.toast(f"Connected to {ssid}")
                 elif st == NM.ActiveConnectionState.DEACTIVATED:
+                    if hid[0] is not None:
+                        a.disconnect(hid[0])
+                        hid[0] = None
                     self.toast(f"Could not join {ssid}" + (": wrong password?" if new else ""))
                     rc = a.get_connection()
                     if new and rc:
                         rc.delete_async(None, None, None)  # leave no broken profile behind
-            ac.connect("notify::state", watch)
+            hid[0] = ac.connect("notify::state", watch)
         return cb
 
     def ask_password(self, ssid, done, hidden=False):
@@ -440,6 +448,13 @@ class Network(Pane):
             self.hs_sw.set_subtitle(s.split(" ", 1)[1].capitalize())
         else:
             self.hs_sw.set_subtitle("Off")
+
+        if s.startswith("unavailable"):
+            self.hs_name.set_sensitive(False)
+            self.hs_pw.set_visible(False)
+            self.hs_code_row.set_visible(False)
+            return
+        self.hs_name.set_sensitive(True)
 
         def details():
             name = out([str(HOME / ".local/bin/hotspot"), "name"])

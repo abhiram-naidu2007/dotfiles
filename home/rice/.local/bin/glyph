@@ -105,7 +105,13 @@ def main():
                        input=shown, capture_output=True, text=True)
     if r.returncode not in (0, 10) or not r.stdout.strip():
         return
-    kind, text, _ = rows[int(r.stdout.strip())]
+    try:
+        idx = int(r.stdout.strip())
+    except ValueError:
+        return
+    if not (0 <= idx < len(rows)):
+        return
+    kind, text, _ = rows[idx]
     remember(text)
     out = fill(text) if kind == "snippet" else text
     subprocess.run([DESK, "copy"], input=out, text=True)

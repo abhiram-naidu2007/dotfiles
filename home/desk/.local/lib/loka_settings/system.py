@@ -33,8 +33,13 @@ def niri_binds():
         if s.startswith("//"):
             c = s.lstrip("/ ").strip()
             if c and (line.startswith("    //") and not line.startswith("        ")):
-                if len(c) < 30 and c[0].islower() and " " not in c.strip(":"):
-                    section = c
+                head = c.split(":", 1)[0].strip()
+                if 0 < len(head) < 30 and not head.startswith(("rofi's", "stack ", "take ", "sound,")):
+                    section = head
+                elif c.startswith("sound, brightness"):
+                    section = "media"
+                elif c.startswith("screenshots:"):
+                    section = "screenshots"
             continue
         depth += s.count("{") - s.count("}")
         if depth <= 0:
@@ -61,8 +66,10 @@ def describe_action(a):
         words = m.group(1).split() + re.findall(r'"([^"]+)"', m.group(2))
         base = os.path.basename(words[0]).removesuffix(".sh")
         rest = [w for w in words[1:] if not w.startswith("-")]
-        if base.startswith("loka") and rest:
+        if base == "loka-key" and rest:
             base, rest = rest[0], rest[1:]
+        elif base.startswith("loka-"):
+            base = base.removeprefix("loka-")
         what = " ".join([base.replace("-", " ")] + [os.path.basename(w).replace("-", " ") for w in rest[:2]])
         return "Open " + what[:1].upper() + what[1:]
     words = a.split()
@@ -136,8 +143,8 @@ class Shortcuts(Pane):
 # -- Date & Time ----------------------------------------------------------------------
 
 class DateTime(Pane):
-    id, title, icon, color, group = "datetime", "Date & Time", "preferences-system-time-symbolic", "gray", 3
-    keywords = "clock 24 hour seconds time zone timezone ntp automatic"
+    id, title, icon, color, group = "datetime", "Date & Language", "preferences-system-time-symbolic", "gray", 4
+    keywords = "clock 24 hour seconds time zone timezone ntp automatic language region locale formats"
 
     def build(self):
         c = shell_cfg()
@@ -150,11 +157,19 @@ class DateTime(Pane):
         g.add(switch_row("Show seconds", "In the menu bar", c["seconds"], lambda on: shell_set(seconds=on)))
         p.add(g)
         z = Adw.PreferencesGroup(title="Time zone")
-        self.ntp = info_row("Set time automatically", "")
+        self.ntp = switch_row("Set time automatically", "From the internet", True, self.set_ntp)
         z.add(self.ntp)
         self.zone = Adw.ComboRow(title="Time zone", enable_search=True)
         z.add(self.zone)
         p.add(z)
+        lg = Adw.PreferencesGroup(title="Language and region")
+        lang = os.environ.get("LANG", "").split(".")[0]
+        fmt = (os.environ.get("LC_TIME") or os.environ.get("LANG", "")).split(".")[0]
+        lg.add(info_row("Language", lang))
+        lg.add(info_row("Formats", fmt))
+        if shutil.which("gnome-language-selector"):
+            lg.add(link_row("Change language and formats…", "Takes effect at the next login", ["gnome-language-selector"]))
+        p.add(lg)
         self.zones = []
         self.zh = None
         bg(lambda: (out(["timedatectl", "show"], 4), out(["timedatectl", "list-timezones"], 6)), self.show)
@@ -174,13 +189,26 @@ class DateTime(Pane):
             return
         info, zones = r
         d = dict(ln.split("=", 1) for ln in info.splitlines() if "=" in ln)
-        self.ntp.value.set_label("On" if d.get("NTP") == "yes" else "Off")
+        self.show_ntp(d.get("NTP") == "yes")
+        self.ntp.set_sensitive(d.get("CanNTP") != "no")
         self.zones = zones.splitlines()
         self.zone.set_model(Gtk.StringList.new([z.replace("_", " ") for z in self.zones]))
         cur = d.get("Timezone", "")
         if cur in self.zones:
             self.zone.set_selected(self.zones.index(cur))
         self.zh = self.zone.connect("notify::selected", self.set_zone)
+
+    def show_ntp(self, on):
+        self.ntp.handler_block(self.ntp.handler_id)
+        self.ntp.set_active(on)
+        self.ntp.handler_unblock(self.ntp.handler_id)
+
+    def set_ntp(self, on):
+        def done(r):
+            if not (r and r[0]):
+                self.show_ntp(not on)
+                self.toast("The clock setting did not change")
+        bg(lambda: run(["timedatectl", "set-ntp", "true" if on else "false"], 60), done)
 
     def set_zone(self, w, _p):
         z = self.zones[w.get_selected()]
@@ -199,7 +227,7 @@ def du(path):
 
 
 class Storage(Pane):
-    id, title, icon, color, group = "storage", "Storage", "drive-harddisk-symbolic", "gray", 3
+    id, title, icon, color, group = "storage", "Storage", "drive-harddisk-symbolic", "gray", 4
     keywords = "disk space free used trash cache clean"
 
     def build(self):
@@ -255,7 +283,7 @@ class Storage(Pane):
 # -- About ----------------------------------------------------------------------------
 
 class About(Pane):
-    id, title, icon, color, group = "about", "About", "computer-symbolic", "gray", 3
+    id, title, icon, color, group = "about", "About", "computer-symbolic", "gray", 4
     keywords = "system info hardware cpu chip memory graphics version kernel serial model os"
 
     def build(self):

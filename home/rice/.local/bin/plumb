@@ -183,7 +183,13 @@ def main():
                 input="\n".join(n for n, _ in rs))
         if r.returncode != 0 or not r.stdout.strip():
             return 0
-        rs = [rs[int(r.stdout.strip())]]
+        try:
+            idx = int(r.stdout.strip())
+        except ValueError:
+            return 0
+        if not (0 <= idx < len(rs)):
+            return 0
+        rs = [rs[idx]]
     for name, argv in rs:
         if act(name, argv, text):
             return 0

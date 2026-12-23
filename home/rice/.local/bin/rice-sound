@@ -155,7 +155,8 @@ def fit(x, event):
         x = x[:n].copy()
     # a cut tail fades over 60 ms so it sounds like a decay, a whole sound over 15 ms
     k = min(len(x) // 3, int((0.06 if cut else 0.015) * RATE))
-    x[-k:] *= np.linspace(1, 0, k) ** 2
+    if k > 0:
+        x[-k:] *= np.linspace(1, 0, k) ** 2
     return level(x - x.mean(), db)
 
 
@@ -302,7 +303,8 @@ def kit(folder):
                 if len(x) > n:
                     x = x[:n].copy()
                     k = min(len(x) // 3, int(0.012 * RATE))
-                    x[-k:] *= np.linspace(1, 0, k) ** 2
+                    if k > 0:
+                        x[-k:] *= np.linspace(1, 0, k) ** 2
             parts.append((int(at / 1000 * RATE), x * 10 ** (db / 20)))
         out = np.zeros(max(s + len(x) for s, x in parts))
         for s, x in parts:
@@ -341,18 +343,21 @@ def main(a):
         return 0
     if cmd == "rank" and len(a) >= 3:
         need(a[1])
+        as_json = "--json" in a[2:]
+        files = [f for f in a[2:] if f != "--json"]
         rows = []
-        for f in a[2:]:
+        for f in files:
             try:
                 m = measure(decode(f))
                 rows.append((score(m, a[1]), f, m))
             except (ValueError, subprocess.SubprocessError) as e:
                 print(f"skip {f}: {e}", file=sys.stderr)
-        for s, f, m in sorted(rows, reverse=True):
-            print(f"{s:5.1f}  {m['ms']:5.0f} ms  attack {m['attack_ms']:3.0f} ms  band {m['band']:.2f}"
-                  f"  high {m['high']:.2f}  pitch {m['octaves']:+.2f} oct  {Path(f).name}")
-        if "--json" in a:
-            print(json.dumps([{"score": s, "file": f, **m} for s, f, m in rows]))
+        if as_json:
+            print(json.dumps([{"score": s, "file": f, **m} for s, f, m in sorted(rows, reverse=True)]))
+        else:
+            for s, f, m in sorted(rows, reverse=True):
+                print(f"{s:5.1f}  {m['ms']:5.0f} ms  attack {m['attack_ms']:3.0f} ms  band {m['band']:.2f}"
+                      f"  high {m['high']:.2f}  pitch {m['octaves']:+.2f} oct  {Path(f).name}")
         return 0
     if cmd == "kit" and len(a) in (1, 2):
         kit(Path(a[1]).expanduser() if len(a) == 2 else MACOS)
@@ -414,6 +419,8 @@ def main(a):
         src = OWN / f"{a[1]}.wav"
         src = src if src.exists() else BUILTIN / f"{a[1]}.wav"
         player = shutil.which("pw-play") or shutil.which("paplay")
+        if not player:
+            sys.exit("rice-sound: neither pw-play nor paplay is installed")
         return subprocess.run([player, str(src)]).returncode
     print(__doc__.strip(), file=sys.stderr)
     return 2

@@ -98,7 +98,7 @@ return {
     },
   },
 
-  -- formatting: <Space>cf formats now; <Space>uf turns format-on-save on or off (off at start)
+  -- formatting: <Space>cf formats now; <Space>uf turns format-on-save on or off (on at start)
   {
     "stevearc/conform.nvim",
     event = "BufWritePre",

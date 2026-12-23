@@ -3,11 +3,11 @@ DOT="$HOME/dotfiles"
 B=$'\e[1m' R=$'\e[0m' RED=$'\e[31m' GRN=$'\e[32m' DIM=$'\e[2m'
 
 declare -A AREA=(
-    [shell]="home src/loka/scripts src/lockscreen install.sh"
+    [shell]="home src/loka/scripts install.sh"
     [python]="src/art src/theme home"
     [rust]="src/loka/shell src/evry"
     [niri]="home/niri"
-    [c]="src/mathwall src/evry/rofi src/limusic"
+    [c]="src/evry/rofi src/limusic"
     [systemd]="home/systemd"
     [lua]="home/nvim"
     [nvim]="home/nvim"
@@ -43,15 +43,16 @@ unit() {
 # A built program is a copy: newer source does nothing until it is built and installed again.
 # Each entry: source (a folder or one file), then the installed file.
 BUILDS=("src/loka/shell:$HOME/.local/bin/loka" "src/evry:$HOME/.local/bin/evry"
-        "src/evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" "src/lekha:$HOME/.local/bin/lekha"
-        "src/mathwall:$HOME/.local/bin/mathwall" "src/limusic:$HOME/.local/lib/limusic-rice/rice.so")
+        "src/evry/rofi/act.sh:$HOME/.local/lib/evry/act.sh" "$HOME/lekha:$HOME/.local/bin/lekha"
+        "src/limusic:$HOME/.local/lib/limusic-rice/rice.so")
 STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/dots/built.tsv"
 
 # What the source of a build holds: the tracked files and their contents, as the working tree
 # has them (uncommitted edits count, build output does not). Paths are relative to the source,
 # so moving the folder in the repo changes nothing.
 srchash() {
-    local p="$DOT/$1"
+    local p="$1"
+    [[ $p == /* ]] || p="$DOT/$p"
     if [ -d "$p" ]; then (cd "$p" && git ls-files -z | sort -z | xargs -0 -r sha256sum)
     else (cd "${p%/*}" && sha256sum -- "${p##*/}")
     fi 2>/dev/null | sha256sum | cut -c1-16
@@ -79,7 +80,7 @@ installed() {
             stale=1; continue
         fi
         # never stamped: compare the last commit there with the file's age
-        last=$(git -C "$DOT" log -1 --format=%ct -- "$srcs" 2>/dev/null)
+        last=$(if [[ $srcs == /* ]]; then git -C "$srcs" log -1 --format=%ct 2>/dev/null; else git -C "$DOT" log -1 --format=%ct -- "$srcs" 2>/dev/null; fi)
         inst=$(stat -c %Y "$file")
         if [ -n "$last" ] && [ "$last" -gt "$inst" ]; then
             echo "  ${RED}behind${R} ${file/#$HOME/\~}: $srcs changed $(date -d "@$last" '+%b %-d %H:%M'), installed $(date -d "@$inst" '+%b %-d %H:%M')"
@@ -106,6 +107,8 @@ doctor() {
 
     echo "${B}2. services${R}"
     unit loka.service
+    unit niri.service
+    unit power.service
     unit evry-index.timer
 
     echo "${B}3. errors since login${R}"

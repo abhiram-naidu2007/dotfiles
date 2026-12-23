@@ -8,7 +8,7 @@ launch() {
     [ -r "$mesa" ] && export __EGL_VENDOR_LIBRARY_FILENAMES="$mesa"
     rice="$HOME/.local/lib/limusic-rice/rice.so"
     [ -r "$rice" ] && export LD_PRELOAD="$rice${LD_PRELOAD:+:$LD_PRELOAD}"
-    setsid "$HOME/.local/bin/limusic.AppImage" >/dev/null 2>&1 < /dev/null &
+    setsid "$HOME/.local/bin/scoped" "$HOME/.local/bin/limusic.AppImage" >/dev/null 2>&1 < /dev/null &
 }
 pgrep -x limusic-app >/dev/null || { launch; exit 0; }   # the niri config floats it
 exec "$HOME/.local/bin/desk" toggle '.*limusic.*' true

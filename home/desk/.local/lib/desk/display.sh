@@ -13,10 +13,11 @@ if [ "$mode" = menu ]; then
 fi
 # auto (at login) stays quiet when there is nothing to arrange
 [ -z "$ext" ] && { [ -n "$mode" ] && [ "$mode" != auto ] && notify-send -u low -h string:sound-name:outcome-failure "Display" "No external monitor connected"; exit 0; }
+[ -z "$int" ] && { [ "$mode" = laptop ] && exit 0; }
 [ "$mode" = auto ] && mode=extend
 [ "$mode" = mirror ] && { notify-send -h string:sound-name:outcome-success "Display" "niri cannot mirror; extending instead"; mode=extend; }
 case "$mode" in
-  extend)  niri msg output "$int" on; niri msg output "$ext" on ;;
-  monitor) niri msg output "$ext" on; niri msg output "$int" off ;;
-  laptop)  niri msg output "$int" on; niri msg output "$ext" off ;;
+  extend)  [ -n "$int" ] && niri msg output "$int" on; niri msg output "$ext" on ;;
+  monitor) niri msg output "$ext" on; [ -n "$int" ] && niri msg output "$int" off ;;
+  laptop)  [ -n "$int" ] && niri msg output "$int" on; niri msg output "$ext" off ;;
 esac

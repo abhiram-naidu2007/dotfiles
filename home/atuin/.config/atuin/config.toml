@@ -1,0 +1,7 @@
+update_check = false
+auto_sync = false
+style = "compact"
+inline_height = 20
+
+[theme]
+name = "rice"

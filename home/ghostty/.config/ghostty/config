@@ -8,8 +8,8 @@ freetype-load-flags = hinting,force-autohint,light
 # the physical size of Ghostty's default 13 pt on a Mac
 font-size = 11
 adjust-cell-height = 8%
-window-padding-x = 6
-window-padding-y = 4
+window-padding-x = 12
+window-padding-y = 10
 window-padding-balance = true
 window-padding-color = extend
 window-decoration = false
@@ -21,5 +21,14 @@ gtk-single-instance = true
 mouse-hide-while-typing = true
 unfocused-split-opacity = 0.85
 copy-on-select = clipboard
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = no-bell,notify
+notify-on-command-finish-after = 10s
 scrollback-limit = 10000000
+config-file = ?trail
+keybind = ctrl+shift+k=scroll_page_fractional:-0.5
+keybind = ctrl+shift+j=scroll_page_fractional:0.5
+keybind = ctrl+shift+arrow_up=jump_to_prompt:-1
+keybind = ctrl+shift+arrow_down=jump_to_prompt:1
+keybind = ctrl+shift+s=write_scrollback_file:open,plain
 config-file = ?opacity

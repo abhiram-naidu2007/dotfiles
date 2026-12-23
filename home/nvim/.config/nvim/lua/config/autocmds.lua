@@ -20,6 +20,18 @@ on("BufReadPost", {
 -- the file changed on disk (git, a formatter, another editor): reload it
 on({ "FocusGained", "TermClose", "TermLeave" }, { name = "checktime", command = "checktime" })
 
+on({ "FocusLost", "BufLeave" }, {
+  name = "autosave",
+  callback = function(ev)
+    local b = vim.bo[ev.buf]
+    if vim.g.autosave == false or not b.modified or b.buftype ~= "" or b.readonly or vim.fn.filereadable(vim.api.nvim_buf_get_name(ev.buf)) == 0 then return end
+    local format = vim.g.autoformat
+    vim.g.autoformat = false
+    vim.api.nvim_buf_call(ev.buf, function() vim.cmd("silent! update") end)
+    vim.g.autoformat = format
+  end,
+})
+
 -- keep splits even when the terminal is resized
 on("VimResized", { command = "tabdo wincmd =" })
 
@@ -53,6 +65,17 @@ on("FileType", {
   callback = function()
     vim.opt_local.wrap = true
     vim.opt_local.spell = true
+  end,
+})
+
+-- code: comments break at 80 while typing, code itself never does (the formatter's job)
+on("FileType", {
+  name = "comment_width",
+  callback = function(ev)
+    local prose = { markdown = true, typst = true, text = true, gitcommit = true, tex = true }
+    if vim.bo[ev.buf].buftype ~= "" or prose[ev.match] then return end
+    if vim.bo[ev.buf].textwidth == 0 then vim.bo[ev.buf].textwidth = 80 end
+    vim.opt_local.formatoptions:remove("t")
   end,
 })
 

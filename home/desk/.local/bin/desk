@@ -6,18 +6,19 @@
 #   desk title                title of the focused window
 #   desk size                 WIDTHxHEIGHT of the focused screen, in logical pixels
 #   desk logout               end the session
-#   desk raise APP CMD...     focus the newest window of APP, else start CMD
+#   desk raise APP CMD...     go to APP's last used window, again for its next one, else start CMD
 #   desk toggle APP CMD...    bring APP's window here, or park it when it has focus
 #   desk windows              pick any window by name (rofi) and go to it
+#   desk pin                  keep the focused window in view on every workspace; again to let it go
 #   desk desktop              show the empty workspace (the desktop); again to go back
 # APP is a regular expression for the whole app-id, case ignored.
 # The bigger ones are scripts in ~/.local/lib/desk, run as `desk NAME ARGS`:
 #   osd vol|mic|bri ...       volume, microphone and brightness keys, with the island's meter
 #   capture shot|rec|menu     screenshots and screen recordings
 #   display auto|menu|...     external monitor layout
-#   power                     the power menu         dropterm   the drop-down terminal
+#   dropterm                  the drop-down terminal
 #   music                     limusic                browser    a Thorium profile
-#   look                      worlds, math art, showcase, kaomoji
+#   updates                   a quiet notice when security updates are waiting
 set -uo pipefail
 
 LIB="$HOME/.local/lib/desk"
@@ -41,7 +42,7 @@ niri_ws() {
 
 start() {
   command -v "$1" >/dev/null || { notify-send -u critical -a desk -h string:sound-name:outcome-failure "$1 is not installed"; exit 1; }
-  setsid "$@" >/dev/null 2>&1 < /dev/null &
+  setsid "$HOME/.local/bin/scoped" "$@" >/dev/null 2>&1 < /dev/null &
 }
 
 case "${1:-}" in
@@ -62,7 +63,11 @@ case "${1:-}" in
   raise)
     need_niri raise; [ $# -ge 3 ] || usage
     app=$2; shift 2
-    id=$(niri_win "$app")
+    id=$(niri msg -j windows | jq -r --arg a "$app" '
+      [.[] | select(.app_id != null and (.app_id | test("^(" + $a + ")$"; "i")))] | sort_by(.id) as $w
+      | ($w | map(.is_focused) | index(true)) as $i
+      | if $i != null then $w[($i + 1) % ($w | length)].id
+        else ($w | max_by([.focus_timestamp.secs // 0, .focus_timestamp.nanos // 0]) | .id // empty) end')
     if [ -n "$id" ]; then niri msg action focus-window --id "$id"; else start "$@"; fi ;;
   toggle)
     # niri has no hidden scratchpad: the window is parked on the empty workspace at the bottom
@@ -82,6 +87,24 @@ case "${1:-}" in
     id=$(niri msg -j windows | jq -r '.[] | "\(.id)\t\(.app_id // "?")  \(.title // "")"' \
       | rofi -dmenu -i -p windows -display-columns 2 -display-column-separator '\t' | cut -f1)
     [ -n "$id" ] && niri msg action focus-window --id "$id" ;;
+  pin)
+    need_niri pin
+    pins="${XDG_RUNTIME_DIR:-/tmp}/niri-pins-${WAYLAND_DISPLAY:-}"
+    read -r id floating < <(niri msg -j focused-window | jq -r '"\(.id // "") \(.is_floating // false)"')
+    [ -n "$id" ] || exit 0
+    if grep -qx "$id" "$pins" 2>/dev/null; then
+      sed -i "/^$id$/d" "$pins"
+      notify-send -a desk -t 1800 "Unpinned" "stays on this workspace"
+    else
+      echo "$id" >> "$pins"
+      if [ "$floating" != true ]; then
+        niri msg action move-window-to-floating --id "$id"
+        niri msg action set-window-width --id "$id" 36%
+        niri msg action set-window-height --id "$id" 40%
+        niri msg action move-floating-window --id "$id" -x 62% -y 57% 2>/dev/null
+      fi
+      notify-send -a desk -t 1800 "Pinned" "follows you to every workspace"
+    fi ;;
   desktop)
     # niri always keeps an empty workspace at the bottom of each screen: that is the desktop
     need_niri desktop

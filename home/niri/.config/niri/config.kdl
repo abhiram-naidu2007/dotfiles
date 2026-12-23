@@ -7,9 +7,9 @@ input {
         xkb {
             layout "us"
         }
-        // 220 ms before a held key repeats, then 50 a second
-        repeat-delay 220
-        repeat-rate 50
+        // 250 ms before a held key repeats, then 40 a second (fallback; input.kdl overrides)
+        repeat-delay 250
+        repeat-rate 40
         numlock
     }
     touchpad {
@@ -42,8 +42,7 @@ output "eDP-1" {
 }
 
 layout {
-    // no gaps: every pixel goes to windows
-    gaps 0
+    gaps 6
     center-focused-column "on-overflow"
     always-center-single-column
     default-column-width { proportion 0.5; }
@@ -56,16 +55,9 @@ layout {
     focus-ring {
         off
     }
-    // colours come from the wallpaper (theme/templates/niri-colors, included below)
-    border {
-        width 2
-    }
+    // colours come from ~/.cache/theme/niri.kdl (src/theme/templates/niri-colors)
     shadow {
-        on
-        softness 30
-        spread 4
-        offset x=0 y=6
-        color "#00000070"
+        off
     }
 }
 
@@ -76,8 +68,16 @@ include optional=true "~/.cache/theme/niri.kdl"
 // values override the ones above, and its touchpad and mouse sections replace them whole
 // (niri does not merge pointing-device sections). Without the file the input block above holds.
 include optional=true "~/.config/niri/input.kdl"
+include optional=true "~/.config/niri/desktop.kdl"
 
-// Mission Control: Super+Ctrl+Up, the top-left hot corner, or four fingers up.
+blur {
+    passes 3
+    offset 3
+    noise 0.02
+    saturation 1.4
+}
+
+// Mission Control: Super+Shift+Tab, the top-left hot corner, or four fingers up/down.
 overview {
     zoom 0.5
 }
@@ -99,14 +99,30 @@ gestures {
 }
 
 animations {
+    workspace-switch {
+        spring damping-ratio=0.9 stiffness=1300 epsilon=0.0005
+    }
+    window-open {
+        spring damping-ratio=0.82 stiffness=1000 epsilon=0.001
+    }
+    window-close {
+        duration-ms 90
+        curve "cubic-bezier" 0.3 0.0 0.8 0.15
+    }
     horizontal-view-movement {
-        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+        spring damping-ratio=1.0 stiffness=1400 epsilon=0.0005
     }
     window-movement {
-        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+        spring damping-ratio=0.88 stiffness=1300 epsilon=0.0005
     }
     window-resize {
-        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+        spring damping-ratio=1.0 stiffness=1400 epsilon=0.0005
+    }
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=1400 epsilon=0.0005
+    }
+    config-notification-open-close {
+        spring damping-ratio=0.8 stiffness=1400 epsilon=0.001
     }
 }
 
@@ -121,9 +137,8 @@ recent-windows {
     }
 }
 
+// The pointer goes away while typing, and after three still seconds.
 cursor {
-    xcursor-theme "catppuccin-mocha-peach-cursors"
-    xcursor-size 24
     hide-when-typing
     hide-after-inactive-ms 3000
 }
@@ -170,13 +185,29 @@ spawn-sh-at-startup "~/.local/bin/niri-fill"
 // Lock after 10 minutes, screen off a second later, and always before sleep; the times come
 // from Settings > Lock Screen (~/.config/loka/idle.env)
 spawn-at-startup "loka-idle"
+spawn-at-startup "thunar" "--daemon"
+spawn-sh-at-startup "command -v kdeconnect-indicator >/dev/null && exec scoped kdeconnect-indicator"
 
 // ---- windows
 
-// Rounded corners everywhere, 12 px.
+// Rounded corners everywhere (radius comes from ~/.cache/theme/niri.kdl, e.g. 0 in Noir).
 window-rule {
-    geometry-corner-radius 12
     clip-to-geometry true
+    draw-border-with-background false
+    background-effect {
+        blur true
+    }
+}
+
+window-rule {
+    match is-focused=false
+    exclude app-id=r#"^mpv$"#
+    exclude app-id=r#"^steam_app_"#
+    exclude app-id=r#"^gamescope$"#
+    exclude app-id=r#"^swayimg$"#
+    exclude title=r#"YouTube"#
+    exclude title=r#"^(?i)picture.in.picture$"#
+    opacity 0.88
 }
 
 // Password managers never show up in screenshots or screen shares.
@@ -200,9 +231,25 @@ window-rule {
     match app-id=r#"^ql$"#
     match app-id=r#"(?i)pavucontrol"#
     match app-id=r#"(?i)nm-connection-editor"#
+    match app-id=r#"(?i)blueman-(manager|sendto|adapters)"#
+    match app-id=r#"^org\.kde\.kdeconnect\.(app|sms)$"#
     match app-id=r#"(?i)xfce4-.*settings"#
     match app-id=r#"(?i)limusic"#
-    match title="^Picture-in-Picture$"
+    match app-id=r#"^swayimg$"#
+    open-floating true
+}
+
+window-rule {
+    match title=r#"^(?i)picture.in.picture$"#
+    open-floating true
+    open-focused false
+    default-column-width { proportion 0.3; }
+    default-window-height { proportion 0.3; }
+    default-floating-position x=24 y=24 relative-to="bottom-right"
+}
+
+window-rule {
+    match app-id=r#"(?i)satty"#
     open-floating true
 }
 
@@ -228,19 +275,21 @@ window-rule {
     variable-refresh-rate true
 }
 
-// Blur behind menus only: rofi and notifications. Blur over windows that
+// Blur behind menus only: rofi and mako (fallback notifications). Blur over windows that
 // move all the time costs a lot (niri docs); behind a still wallpaper it is computed once.
 layer-rule {
+    match namespace="^wallpaper$"
+    place-within-backdrop true
+}
+
+layer-rule {
     match namespace="^rofi$"
-    match namespace="^notifications$"
     background-effect {
         blur true
     }
-    shadow {
-        on
-    }
-    geometry-corner-radius 16
 }
+
+// rofi and notifications corner radii come from ~/.cache/theme/niri.kdl (0 in Noir, 4 in Signal/Prism).
 
 // loka's surfaces (namespaces loka, loka-island, loka-menu, loka-walls, loka-catcher) draw their
 // own shape and shadow: niri adds none.
@@ -254,106 +303,107 @@ layer-rule {
 // ---- keys (Mod = Super; inside a nested niri window, Mod = Alt)
 
 binds {
-    Mod+Slash { show-hotkey-overlay; }
+    Mod+Slash hotkey-overlay-title="Search all keys & commands" { spawn-sh "~/.config/rofi/scripts/launcher.sh keys"; }
+
+    Mod+Shift+Slash hotkey-overlay-title="Picture of all keys" { spawn "keymap"; }
 
     // apps
     Mod+Return hotkey-overlay-title="Terminal" { spawn "ghostty"; }
-    Ctrl+Alt+T { spawn "ghostty"; }
     Mod+Space hotkey-overlay-title="Launcher" { spawn-sh "~/.config/rofi/scripts/launcher.sh apps"; }
     Mod+O hotkey-overlay-title="Find files" { spawn-sh "~/.config/rofi/scripts/launcher.sh files"; }
-    Mod+Shift+O { spawn-sh "~/.config/rofi/scripts/launcher.sh docs"; }
-    Mod+U { spawn-sh "~/.config/rofi/scripts/launcher.sh web"; }
-    Mod+Equal { spawn-sh "~/.config/rofi/scripts/launcher.sh calc"; }
     // rofi's window tab only sees X11 windows: the list comes from niri itself
-    Mod+W { spawn "desk" "windows"; }
-    Mod+Shift+T hotkey-overlay-title="Look: worlds, math art, showcase" { spawn-sh "desk look"; }
+    Mod+W hotkey-overlay-title="Go to a window" { spawn "desk" "windows"; }
+    Mod+Shift+W hotkey-overlay-title="Wallpaper and world" { spawn "loka-key" "worlds"; }
+    Mod+Shift+T hotkey-overlay-title="Toggle night / paper mode" { spawn-sh "rice mode next"; }
     Mod+B hotkey-overlay-title="Browser" { spawn-sh "desk raise Thorium-browser thorium-browser"; }
-    Mod+Shift+B { spawn-sh "desk browser"; }
-    Mod+Alt+B { spawn "thorium-browser" "--new-window"; }
+    Mod+Shift+B hotkey-overlay-title="Browser profile picker" { spawn-sh "desk browser"; }
     Mod+Z hotkey-overlay-title="WhatsApp" { spawn "loka-zapfast"; }
-    Mod+Shift+Z { spawn "zapfast" "quit"; }
-    Mod+E { spawn-sh "xdg-open ~"; }
-    Mod+I hotkey-overlay-title="Settings" { spawn "loka-settings"; }
-    Mod+Comma { spawn "loka-settings"; }
+    Mod+E hotkey-overlay-title="Files" { spawn-sh "desk raise thunar thunar ~"; }
+    Mod+Shift+E hotkey-overlay-title="New Files window" { spawn-sh "thunar ~"; }
+    Mod+A hotkey-overlay-title="Claude" { spawn-sh "desk raise '(com.anthropic.)?claude.*' claude-desktop"; }
+    Mod+V hotkey-overlay-title="VS Code" { spawn-sh "desk raise 'code.*' code"; }
+    Mod+Comma hotkey-overlay-title="Settings" { spawn "loka-settings"; }
     Mod+X hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
+    Mod+I hotkey-overlay-title="Control centre" { spawn "loka-key" "controls"; }
     Mod+N hotkey-overlay-title="Notifications" { spawn "loka-key" "notifications"; }
     Mod+Shift+N hotkey-overlay-title="Notes" { spawn-sh "desk raise lekha lekha"; }
-    Mod+Alt+N hotkey-overlay-title="Quick note" { spawn-sh "lekha --capture"; }
+    Mod+Ctrl+N hotkey-overlay-title="Quick note" { spawn-sh "lekha --capture"; }
     Mod+Y hotkey-overlay-title="Calendar" { spawn "loka-key" "calendar"; }
     Mod+Shift+D hotkey-overlay-title="Do not disturb" { spawn "loka-key" "dnd"; }
     Mod+C hotkey-overlay-title="Clipboard history" { spawn "loka-key" "clipboard"; }
-    Mod+Alt+F hotkey-overlay-title="Focus timer" { spawn "loka" "msg" "focus"; }
+    Mod+Shift+Y hotkey-overlay-title="Focus timer" { spawn "loka" "msg" "focus"; }
     Mod+Period hotkey-overlay-title="Emoji and symbols" { spawn "glyph"; }
     Mod+Shift+Return hotkey-overlay-title="Send selection where it belongs" { spawn "plumb"; }
-    Mod+Ctrl+Return { spawn "plumb" "--menu"; }
     Mod+Shift+P hotkey-overlay-title="Pick a colour" { spawn-sh "niri msg pick-color | sed -n 's/^Hex: //p' | tr -d '\\n' | wl-copy && notify-send -a niri -t 2000 -h string:sound-name:outcome-success \"$(wl-paste)\" copied"; }
 
-    Mod+Apostrophe hotkey-overlay-title="Go to a window" { spawn "desk" "windows"; }
     Mod+R hotkey-overlay-title="Hints: click by letter" { spawn "hint"; }
-    Mod+Ctrl+Down hotkey-overlay-title="Show the desktop" { spawn "desk" "desktop"; }
-    Mod+Ctrl+J { spawn "desk" "desktop"; }
+    Mod+Shift+R hotkey-overlay-title="Hints: exact spot, right click" { spawn "hint" "precise"; }
+    Mod+Shift+O hotkey-overlay-title="Pin window on every workspace" { spawn "desk" "pin"; }
+    Mod+D hotkey-overlay-title="Show the desktop" { spawn "desk" "desktop"; }
     Mod+P hotkey-overlay-title="Display layout" { spawn-sh "desk display menu"; }
 
     // Mission Control
-    Mod+Ctrl+Up repeat=false { toggle-overview; }
-    Mod+Ctrl+K repeat=false { toggle-overview; }
+    Mod+Shift+Tab repeat=false hotkey-overlay-title="Overview" { toggle-overview; }
 
-    // screenshots: Print the screen, Super+Shift+S an area (or window) in niri's own picker;
+    // screenshots: Print the screen, Super+S an area (or window) in niri's own picker;
     // Super+Print the capture menu (window, recordings), Super+Ctrl+R start or stop recording
-    Print { screenshot-screen; }
-    Mod+Shift+S { screenshot; }
-    Mod+Print { spawn-sh "desk capture menu"; }
-    Mod+Ctrl+R { spawn-sh "desk capture rec toggle"; }
+    Print hotkey-overlay-title="Screenshot screen" { screenshot-screen; }
+    Mod+S hotkey-overlay-title="Screenshot picker" { screenshot; }
+    Alt+Print hotkey-overlay-title="Screenshot window" { screenshot-window; }
+    Mod+Print hotkey-overlay-title="Capture menu" { spawn-sh "desk capture menu"; }
+    Mod+Shift+S hotkey-overlay-title="Screenshot and draw on it" { spawn "desk" "capture" "shot" "annotate"; }
+    Mod+Ctrl+S hotkey-overlay-title="Copy text from the screen" { spawn "desk" "capture" "text"; }
+    Mod+Ctrl+Z hotkey-overlay-title="Zoom into the screen" { spawn "desk" "capture" "zoom"; }
+    Mod+Ctrl+R hotkey-overlay-title="Toggle screen recording" { spawn-sh "desk capture rec toggle"; }
 
     // session
     Mod+Shift+Escape hotkey-overlay-title="Lock" { spawn "desk" "lock"; }
-    Mod+Escape hotkey-overlay-title="Power menu" { spawn-sh "desk power"; }
+    Mod+Escape hotkey-overlay-title="Power menu" { spawn "loka-key" "powermenu"; }
     Mod+Grave hotkey-overlay-title="Drop-down terminal" { spawn-sh "desk dropterm"; }
+    Mod+Semicolon hotkey-overlay-title="Drop-down terminal" { spawn-sh "desk dropterm"; }
     Mod+M hotkey-overlay-title="Music" { spawn-sh "desk music"; }
     Mod+Ctrl+P hotkey-overlay-title="Power profile" { spawn-sh "~/.local/bin/power menu"; }
-    Mod+Shift+E { quit; }
-    Mod+Alt+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    Mod+Alt+Escape allow-inhibiting=false hotkey-overlay-title="Toggle shortcut inhibit" { toggle-keyboard-shortcuts-inhibit; }
 
     // windows
-    Mod+Q repeat=false { close-window; }
-    Mod+Shift+F { fullscreen-window; }
-    Mod+Shift+M { maximize-column; }
-    Mod+Shift+Space { toggle-window-floating; }
-    Mod+Alt+Space { switch-focus-between-floating-and-tiling; }
-    Mod+T { toggle-column-tabbed-display; }
-    Mod+Alt+R { switch-preset-column-width; }
-    Mod+Alt+C { center-column; }
+    Mod+Q repeat=false hotkey-overlay-title="Close window" { close-window; }
+    Mod+Shift+F hotkey-overlay-title="Fullscreen" { fullscreen-window; }
+    Mod+F hotkey-overlay-title="Maximize column" { maximize-column; }
+    Mod+Shift+Space hotkey-overlay-title="Float / tile window" { toggle-window-floating; }
+    Mod+Alt+Space hotkey-overlay-title="Focus floating / tiled" { switch-focus-between-floating-and-tiling; }
+    Mod+T hotkey-overlay-title="Tabbed column" { toggle-column-tabbed-display; }
+    Mod+Alt+R hotkey-overlay-title="Cycle column width" { switch-preset-column-width; }
+    Mod+Alt+C hotkey-overlay-title="Center column" { center-column; }
+    Mod+Ctrl+F hotkey-overlay-title="Expand column" { expand-column-to-available-width; }
 
-    Mod+H     { focus-column-left; }
-    Mod+J     { focus-window-or-workspace-down; }
-    Mod+K     { focus-window-or-workspace-up; }
-    Mod+L     { focus-column-right; }
+    Mod+H     hotkey-overlay-title="Focus column left" { focus-column-left; }
+    Mod+J     hotkey-overlay-title="Focus down / next workspace" { focus-window-or-workspace-down; }
+    Mod+K     hotkey-overlay-title="Focus up / prev workspace" { focus-window-or-workspace-up; }
+    Mod+L     hotkey-overlay-title="Focus column right" { focus-column-right; }
     Mod+Left  { focus-column-left; }
     Mod+Down  { focus-window-or-workspace-down; }
     Mod+Up    { focus-window-or-workspace-up; }
     Mod+Right { focus-column-right; }
 
-    Mod+Shift+H     { move-column-left; }
-    Mod+Shift+J     { move-window-down-or-to-workspace-down; }
-    Mod+Shift+K     { move-window-up-or-to-workspace-up; }
-    Mod+Shift+L     { move-column-right; }
+    Mod+Shift+H     hotkey-overlay-title="Move column left" { move-column-left; }
+    Mod+Shift+J     hotkey-overlay-title="Move window down / next workspace" { move-window-down-or-to-workspace-down; }
+    Mod+Shift+K     hotkey-overlay-title="Move window up / prev workspace" { move-window-up-or-to-workspace-up; }
+    Mod+Shift+L     hotkey-overlay-title="Move column right" { move-column-right; }
     Mod+Shift+Left  { move-column-left; }
     Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
     Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
     Mod+Shift+Right { move-column-right; }
 
     // stack the window into the column on its left, or take it out
-    Mod+V { consume-or-expel-window-left; }
-    Mod+Shift+V { expel-window-from-column; }
-    Mod+BracketLeft  { consume-or-expel-window-left; }
-    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+BracketLeft  hotkey-overlay-title="Stack / unstack window left" { consume-or-expel-window-left; }
+    Mod+BracketRight hotkey-overlay-title="Stack / unstack window right" { consume-or-expel-window-right; }
 
-    Mod+Alt+H { set-column-width "-10%"; }
-    Mod+Alt+L { set-column-width "+10%"; }
-    Mod+Alt+J { set-window-height "+10%"; }
-    Mod+Alt+K { set-window-height "-10%"; }
+    Mod+Alt+H hotkey-overlay-title="Narrow column (-10%)" { set-column-width "-10%"; }
+    Mod+Alt+L hotkey-overlay-title="Widen column (+10%)" { set-column-width "+10%"; }
+    Mod+Alt+J hotkey-overlay-title="Taller window (+10%)" { set-window-height "+10%"; }
+    Mod+Alt+K hotkey-overlay-title="Shorter window (-10%)" { set-window-height "-10%"; }
 
-    // workspaces: digits and the home row
+    // workspaces
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
@@ -364,52 +414,56 @@ binds {
     Mod+8 { focus-workspace 8; }
     Mod+9 { focus-workspace 9; }
     Mod+0 { focus-workspace 10; }
-    Mod+A { focus-workspace 1; }
-    Mod+S { focus-workspace 2; }
-    Mod+D { focus-workspace 3; }
-    Mod+F { focus-workspace 4; }
-    Mod+G { focus-workspace 5; }
+    // Shift moves the column and follows; Ctrl sends it silently and stays (matches Shift+HJKL)
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+Shift+0 { move-column-to-workspace 10; }
+    Mod+Ctrl+1 { move-column-to-workspace 1 focus=false; }
+    Mod+Ctrl+2 { move-column-to-workspace 2 focus=false; }
+    Mod+Ctrl+3 { move-column-to-workspace 3 focus=false; }
+    Mod+Ctrl+4 { move-column-to-workspace 4 focus=false; }
+    Mod+Ctrl+5 { move-column-to-workspace 5 focus=false; }
+    Mod+Ctrl+6 { move-column-to-workspace 6 focus=false; }
+    Mod+Ctrl+7 { move-column-to-workspace 7 focus=false; }
+    Mod+Ctrl+8 { move-column-to-workspace 8 focus=false; }
+    Mod+Ctrl+9 { move-column-to-workspace 9 focus=false; }
+    Mod+Ctrl+0 { move-column-to-workspace 10 focus=false; }
 
-    // take the window along (Ctrl) or send it away and stay (Shift)
-    Mod+Ctrl+A { move-column-to-workspace 1; }
-    Mod+Ctrl+S { move-column-to-workspace 2; }
-    Mod+Ctrl+D { move-column-to-workspace 3; }
-    Mod+Ctrl+F { move-column-to-workspace 4; }
-    Mod+Ctrl+G { move-column-to-workspace 5; }
-    Mod+Shift+1 { move-column-to-workspace 1 focus=false; }
-    Mod+Shift+2 { move-column-to-workspace 2 focus=false; }
-    Mod+Shift+3 { move-column-to-workspace 3 focus=false; }
-    Mod+Shift+4 { move-column-to-workspace 4 focus=false; }
-    Mod+Shift+5 { move-column-to-workspace 5 focus=false; }
-    Mod+Shift+6 { move-column-to-workspace 6 focus=false; }
-    Mod+Shift+7 { move-column-to-workspace 7 focus=false; }
-    Mod+Shift+8 { move-column-to-workspace 8 focus=false; }
-    Mod+Shift+9 { move-column-to-workspace 9 focus=false; }
-    Mod+Shift+0 { move-column-to-workspace 10 focus=false; }
-
-    Mod+Ctrl+Right { focus-workspace-down; }
-    Mod+Ctrl+L     { focus-workspace-down; }
-    Mod+Ctrl+Left  { focus-workspace-up; }
-    Mod+Ctrl+H     { focus-workspace-up; }
-    Mod+Tab        { focus-workspace-previous; }
-    Mod+Ctrl+Shift+H { move-workspace-to-monitor-left; }
-    Mod+Ctrl+Shift+L { move-workspace-to-monitor-right; }
+    Mod+Ctrl+J     hotkey-overlay-title="Next workspace" { focus-workspace-down; }
+    Mod+Ctrl+K     hotkey-overlay-title="Previous workspace" { focus-workspace-up; }
+    Mod+Ctrl+Down  { focus-workspace-down; }
+    Mod+Ctrl+Up    { focus-workspace-up; }
+    Mod+Ctrl+Shift+J hotkey-overlay-title="Move workspace down" { move-workspace-down; }
+    Mod+Ctrl+Shift+K hotkey-overlay-title="Move workspace up" { move-workspace-up; }
+    Mod+Ctrl+H     hotkey-overlay-title="Focus monitor left" { focus-monitor-left; }
+    Mod+Ctrl+L     hotkey-overlay-title="Focus monitor right" { focus-monitor-right; }
+    Mod+Ctrl+Left  { focus-monitor-left; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Ctrl+Shift+H hotkey-overlay-title="Move workspace to monitor left" { move-workspace-to-monitor-left; }
+    Mod+Ctrl+Shift+L hotkey-overlay-title="Move workspace to monitor right" { move-workspace-to-monitor-right; }
+    Mod+Tab        hotkey-overlay-title="Last workspace" { focus-workspace-previous; }
+    Mod+U          hotkey-overlay-title="Last workspace" { focus-workspace-previous; }
 
     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
     Mod+WheelScrollRight { focus-column-right; }
     Mod+WheelScrollLeft  { focus-column-left; }
-    Mod+Shift+WheelScrollDown { focus-column-right; }
-    Mod+Shift+WheelScrollUp   { focus-column-left; }
-    Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
-    Mod+Ctrl+Shift+WheelScrollUp   { move-column-left; }
+    Mod+Shift+WheelScrollDown { move-column-right; }
+    Mod+Shift+WheelScrollUp   { move-column-left; }
 
     // sound, brightness, media: work on the lock screen too. osd.sh speeds up on held keys;
     // loka's island shows the level (a notification with a bar when loka is not running)
     XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "desk osd vol up"; }
     XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "desk osd vol down"; }
     XF86AudioMute         allow-when-locked=true { spawn-sh "desk osd vol mute"; }
-    XF86AudioMicMute      allow-when-locked=true { spawn-sh "desk osd mic"; }
+    XF86AudioMicMute      allow-when-locked=true hotkey-overlay-title="Mute microphone" { spawn-sh "desk osd mic"; }
     XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "desk osd bri up"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn-sh "desk osd bri down"; }
     XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }

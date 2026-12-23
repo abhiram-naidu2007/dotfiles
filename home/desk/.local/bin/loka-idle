@@ -3,16 +3,23 @@
 # The times come from Settings > Lock Screen, kept in ~/.config/loka/idle.env:
 #   LOCK_AFTER=600    seconds idle before the screen locks (0 = never)
 #   OFF_AFTER=601     seconds idle before the screen turns off (0 = never)
+#   SLEEP_BATTERY=0   seconds idle before sleep on battery (0 = never)
+#   SLEEP_AC=0        seconds idle before sleep on the charger (0 = never)
 # The screen always locks before sleep. Settings restarts this script after a change.
 f="${XDG_CONFIG_HOME:-$HOME/.config}/loka/idle.env"
 LOCK_AFTER=600
 OFF_AFTER=601
+SLEEP_BATTERY=0
+SLEEP_AC=0
 # shellcheck source=/dev/null
 [ -r "$f" ] && . "$f"
 lock="$HOME/.local/bin/desk lock"
 args=(-w)
 case $LOCK_AFTER in ''|*[!0-9]*|0) ;; *) args+=(timeout "$LOCK_AFTER" "$lock") ;; esac
 case $OFF_AFTER in ''|*[!0-9]*|0) ;; *) args+=(timeout "$OFF_AFTER" 'niri msg action power-off-monitors') ;; esac
+on_ac='cat /sys/class/power_supply/A*/online 2>/dev/null | grep -q 1'
+case $SLEEP_BATTERY in ''|*[!0-9]*|0) ;; *) args+=(timeout "$SLEEP_BATTERY" "$on_ac || systemctl suspend") ;; esac
+case $SLEEP_AC in ''|*[!0-9]*|0) ;; *) args+=(timeout "$SLEEP_AC" "$on_ac && systemctl suspend") ;; esac
 args+=(before-sleep "$lock" lock "$lock")   # lock: loginctl lock-session
 pkill -xu "$EUID" swayidle 2>/dev/null
 exec swayidle "${args[@]}"

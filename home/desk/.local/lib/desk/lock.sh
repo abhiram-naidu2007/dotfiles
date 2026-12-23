@@ -1,16 +1,21 @@
 #!/bin/bash
-# desk lock: lock the screen with swaylock. -f returns once the screen is locked, so swayidle's
-# before-sleep waits exactly that long. -F shows failed attempts, -e ignores an empty password.
-# Locking never waits for the picture: a missing one locks on plain colour, a stale one is
-# redrawn in the background for the next lock.
-IMG="$HOME/.cache/theme/lock.png"
-SRC="$HOME/dotfiles/src/lockscreen"
-# already locked (a second swaylock would fail and look like an error)
-pgrep -xu "$EUID" swaylock >/dev/null && exit 0
-if [ ! -s "$IMG" ] || [ "$SRC/generate-lockscreen.sh" -nt "$IMG" ] || [ "$SRC/assets/lock-wallpaper-edit.png" -nt "$IMG" ]; then
-    setsid -f nice -n 19 "$SRC/generate-lockscreen.sh" >/dev/null 2>&1 < /dev/null
+# desk lock: lock with hyprlock, falling back to plain swaylock if hyprlock fails to start.
+STATE="${XDG_RUNTIME_DIR:-$HOME/.cache}/desk-lock.state"
+pgrep -xu "$EUID" 'swaylock|hyprlock' >/dev/null && exit 0
+if command -v hyprlock >/dev/null; then
+    rm -f "$STATE"
+    # shellcheck disable=SC2016
+    setsid -f bash -c 'hyprlock -v --no-fade-in 2>&1 | {
+        if grep -qm1 "onLockLocked called"; then echo locked; else echo failed; fi > "$1.new"
+        mv "$1.new" "$1"
+        cat > /dev/null
+    }' _ "$STATE" > /dev/null 2>&1 < /dev/null
+    for ((i = 0; i < 150; i++)); do [ -s "$STATE" ] && break; sleep 0.02; done
+    [ "$(cat "$STATE" 2>/dev/null)" = failed ] || exit 0
 fi
-args=(-f -e -F -c 15192a)
+[ -r "$HOME/.cache/theme/colors.sh" ] && . "$HOME/.cache/theme/colors.sh"
+args=(-f -e -F -c "${bg_hex:-121212}")
+IMG="$HOME/dotfiles/src/lockscreen/assets/lock-wallpaper-edit.png"
 [ -s "$IMG" ] && args+=(-i "$IMG" -s fill)
 swaylock "${args[@]}" && exit 0
 rc=$?

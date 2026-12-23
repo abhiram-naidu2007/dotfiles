@@ -42,6 +42,14 @@ if [ "$1" = --sprite ]; then
   exit
 fi
 
+width=${1:-80}
+if [ -n "$name" ] && (( width >= 66 )); then
+  for _ in {1..30}; do
+    (( cols + 46 <= width )) && break
+    IFS=$'\t' read -r name rows cols <<< "${all[RANDOM % ${#all[@]}]}"; form=regular
+  done
+fi
+
 printf -v hour '%(%-H)T' -1
 if   (( hour >= 5 && hour < 12 )); then hello='good morning! (=^･ω･^=)ﾉ'
 elif (( hour >= 12 && hour < 18 )); then hello='good afternoon (=^-ω-^=)'
@@ -57,7 +65,20 @@ if [ -n "$name" ]; then
 fi
 text+=("${YEL}${hello}${R}")
 
-width=${1:-80}
+tips="${XDG_CACHE_HOME:-$HOME/.cache}/rice/keymap.tsv"
+if command -v keymap >/dev/null && { [ ! -s "$tips" ] || [ "$HOME/.config/niri/config.kdl" -nt "$tips" ]; }; then
+  (keymap --cache >/dev/null 2>&1 &)
+fi
+if [ -s "$tips" ]; then
+  mapfile -t list < <(grep -vE 'Workspace|there$|^Super\+[HJKL]	' "$tips")
+  printf -v day '%(%-j)T' -1
+  text+=("" "${D}keys for today${R}")
+  for n in 0 1; do
+    IFS=$'\t' read -r combo what <<< "${list[(day * 2 + n) * 37 % ${#list[@]}]}"
+    text+=("${B}${combo}${R}  ${D}${what}${R}")
+  done
+fi
+
 if [ -z "$name" ] || (( cols + 46 > width )); then    # no sprite, or a narrow window: text only
   printf '  %s\n' "${text[@]}"
   exit

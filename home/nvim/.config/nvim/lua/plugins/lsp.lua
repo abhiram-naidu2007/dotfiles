@@ -3,7 +3,7 @@
 -- gri implementation, gO symbols, ]d [d next / previous problem, Ctrl+S signature (insert).
 -- mason installs the servers (<Space>m); the ones listed below are installed by themselves.
 return {
-  { "mason-org/mason.nvim", cmd = "Mason", build = ":MasonUpdate", opts = { ui = { border = "rounded" } } },
+  { "mason-org/mason.nvim", cmd = "Mason", build = ":MasonUpdate", opts = { ui = { border = "single" } } },
 
   {
     "neovim/nvim-lspconfig",
@@ -22,14 +22,33 @@ return {
       vim.lsp.config("lua_ls", {
         settings = { Lua = { workspace = { checkThirdParty = false }, completion = { callSnippet = "Replace" }, hint = { enable = true } } },
       })
+      -- `import std;` in C++: only for projects whose compile_commands.json lists the std module
+      vim.lsp.config("clangd", {
+        cmd = function(dispatchers, config)
+          local cmd = { "clangd" }
+          local root = config.root_dir
+          local db = root and io.open(root .. "/compile_commands.json")
+          if db then
+            if db:read("*a"):find("bits/std.cc", 1, true) then vim.list_extend(cmd, { "--experimental-modules-support", "--compile-commands-dir=" .. root }) end
+            db:close()
+          end
+          return vim.lsp.rpc.start(cmd, dispatchers, { cwd = config.cmd_cwd, env = config.cmd_env, detached = config.detached })
+        end,
+      })
       vim.lsp.config("tinymist", { settings = { formatterMode = "typstyle" } })
       if vim.fn.executable("ty") == 1 then vim.lsp.enable("ty") end
 
       -- formatters, installed once in the background
       vim.defer_fn(function()
         local registry = require("mason-registry")
+        local missing = {}
+        for _, name in ipairs({ "stylua", "shfmt", "typstyle" }) do
+          local ok, pkg = pcall(registry.get_package, name)
+          if not ok or not pkg:is_installed() then missing[#missing + 1] = name end
+        end
+        if #missing == 0 then return end
         registry.refresh(function()
-          for _, name in ipairs({ "stylua", "shfmt", "typstyle" }) do
+          for _, name in ipairs(missing) do
             local ok, pkg = pcall(registry.get_package, name)
             if ok and not pkg:is_installed() then pkg:install() end
           end

@@ -4,6 +4,6 @@
 window { width: 1180px; }
 mainbox { padding: 18px; spacing: 14px; }
 listview { lines: 3; columns: 4; fixed-columns: true; spacing: 10px; flow: horizontal; }
-element { orientation: vertical; padding: 8px; spacing: 6px; border-radius: 12px; }
+element { orientation: vertical; padding: 8px; spacing: 6px; border-radius: @r-item; }
 element-icon { size: 150px; horizontal-align: 0.5; }
 element-text { horizontal-align: 0.5; font: "Inter 9"; }

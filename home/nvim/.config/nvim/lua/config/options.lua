@@ -10,11 +10,11 @@ o.showmode = false -- the status line shows it
 o.laststatus = 3 -- one status line for all windows
 o.cmdheight = 1
 o.pumheight = 12
-o.winborder = "rounded"
+o.winborder = "single"
 o.scrolloff = 6
 o.sidescrolloff = 8
-o.wrap = false
-o.linebreak = true -- when wrap is on (<Space>uw), break at words
+o.wrap = true -- long lines fold at the window edge; <Space>uw turns it off
+o.linebreak = true -- fold at words, not in the middle of one
 o.smoothscroll = true
 o.list = true
 o.listchars = { tab = "» ", trail = "·", nbsp = "␣" }

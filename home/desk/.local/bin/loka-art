@@ -1,49 +1,92 @@
 #!/bin/bash
+# loka-art SRC SIZE RADIUS           -> one cached rounded cover path
+# loka-art SRC SIZE:RAD [SIZE:RAD..] -> fetch/trim once, emit one path per line
 set -u
 src=${1:-}
-size=${2:-64}
-radius=${3:-8}
 [ -n "$src" ] || exit 1
+shift
+specs=()
+if [ $# -eq 2 ] && [[ $1 != *:* && $2 != *:* ]]; then
+    specs=("$1:$2")
+elif [ $# -ge 1 ]; then
+    specs=("$@")
+else
+    specs=("64:8")
+fi
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/loka/art"
 mkdir -p "$dir"
-key=$(printf '%s|%s|%s' "$src" "$size" "$radius" | sha1sum | cut -c1-20)
-out="$dir/$key.png"
-if [ -s "$out" ]; then printf '%s\n' "$out"; exit 0; fi
+outs=() sizes=() radii=() missing=0
+for sp in "${specs[@]}"; do
+    sz=${sp%%:*}; rad=${sp#*:}
+    key=$(printf '%s|%s|%s' "$src" "$sz" "$rad" | sha1sum | cut -c1-20)
+    out="$dir/$key.png"
+    outs+=("$out"); sizes+=("$sz"); radii+=("$rad")
+    [ -s "$out" ] || missing=1
+done
+if [ "$missing" -eq 0 ]; then
+    printf '%s\n' "${outs[@]}"
+    exit 0
+fi
 
 tmp=$(mktemp "$dir/.in.XXXXXX")
 trap 'rm -f "$tmp" "$tmp.trim.png"' EXIT
 case "$src" in
     http://*|https://*) curl -fsSL --max-time 8 --max-filesize 20M --proto =http,https --proto-redir =http,https -o "$tmp" "$src" || exit 1 ;;
-    file://*) path=${src#file://}; path=$(printf '%b' "${path//%/\\x}"); cp -- "$path" "$tmp" || exit 1 ;;
+    file://*)
+        path=${src#file://}
+        case "$path" in *%*) path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "$path") ;; esac
+        cp -- "$path" "$tmp" || exit 1 ;;
     /*) cp -- "$src" "$tmp" || exit 1 ;;
     *) exit 1 ;;
 esac
 
-# Album art can come from any web page: only ordinary picture formats are opened, and ImageMagick
-# is told the format, so it never guesses one (SVG, MSL, PostScript ...) from the contents.
+# Only ordinary picture formats are opened, and ImageMagick is told the format explicitly.
 case "$(file -b --mime-type "$tmp")" in
     image/png) fmt=png ;; image/jpeg) fmt=jpeg ;; image/webp) fmt=webp ;; image/gif) fmt=gif ;; image/bmp|image/x-ms-bmp) fmt=bmp ;;
     *) exit 1 ;;
 esac
 src_img="$fmt:${tmp}[0]"
 in="$src_img"
-read -r w h < <(magick identify -format '%w %h\n' "$src_img" 2>/dev/null) || exit 1
-if magick "$src_img" -bordercolor black -border 1 -fuzz 8% -trim +repage "$tmp.trim.png" 2>/dev/null; then
-    read -r tw th < <(magick identify -format '%w %h\n' "$tmp.trim.png")
-    if [ $((tw * th * 2)) -ge $((w * h)) ] && { [ "$tw" -lt "$w" ] || [ "$th" -lt "$h" ]; }; then
-        in="png:$tmp.trim.png"
+read -r w h opaque < <(magick identify -format '%w %h %[opaque]\n' "$src_img" 2>/dev/null) || exit 1
+[ -n "${w:-}" ] && [ -n "${h:-}" ] && [ "$w" -ge 8 ] && [ "$h" -ge 8 ] || exit 1
+# Reject extreme aspect ratios (e.g. Chromium horizontal sprite strips like 6400x64)
+# so the shell falls back to the music-note placeholder instead of drawing a 1px sliver.
+if [ "$w" -gt $((h * 4)) ] || [ "$h" -gt $((w * 4)) ]; then
+    exit 1
+fi
+if [ "$opaque" != False ] && magick "$src_img" -bordercolor black -border 1 -fuzz 8% -trim +repage "$tmp.trim.png" 2>/dev/null; then
+    read -r tw th < <(magick identify -format '%w %h\n' "png:$tmp.trim.png" 2>/dev/null) || true
+    if [ -n "${tw:-}" ] && [ -n "${th:-}" ] && [ $((tw * th * 2)) -ge $((w * h)) ] && { [ "$tw" -lt "$w" ] || [ "$th" -lt "$h" ]; }; then
+        if [ "$tw" -le $((th * 4)) ] && [ "$th" -le $((tw * 4)) ]; then
+            in="png:$tmp.trim.png"
+        fi
     fi
 fi
 
-if [ "$(magick identify -format '%[opaque]' "$src_img" 2>/dev/null)" = False ]; then
-    in="$src_img"; fit="${size}x${size}"
-else
-    fit="${size}x${size}^"
+args=(-respect-parenthesis "$in" -background none -colorspace RGB -write mpr:src +delete)
+tmps=()
+for i in "${!outs[@]}"; do
+    [ -s "${outs[$i]}" ] && continue
+    sz=${sizes[$i]}; rad=${radii[$i]}
+    fit="${sz}x${sz}^"; [ "$opaque" = False ] && fit="${sz}x${sz}"
+    tout="${outs[$i]}.tmp.png"
+    tmps+=("$i:$tout")
+    args+=( \( mpr:src -filter Lanczos -resize "$fit" -colorspace sRGB -gravity center -extent "${sz}x${sz}"
+               \( -size "${sz}x${sz}" xc:none -fill white -draw "roundrectangle 0,0,$((sz - 1)),$((sz - 1)),$rad,$rad" \)
+               -alpha set -compose DstIn -composite -write "PNG32:$tout" \) +delete )
+done
+args+=( null: )
+if [ "${#tmps[@]}" -gt 0 ]; then
+    magick "${args[@]}" || exit 1
+    for pair in "${tmps[@]}"; do
+        tout=${pair#*:}
+        a_mean=$(magick identify -format '%[fx:mean.a]' "png:$tout" 2>/dev/null || echo 1)
+        awk -v a="$a_mean" 'BEGIN { exit !(a + 0 >= 0.02) }' || { rm -f "${tmps[@]#*:}"; exit 1; }
+    done
+    for pair in "${tmps[@]}"; do
+        i=${pair%%:*}; tout=${pair#*:}
+        mv -f "$tout" "${outs[$i]}"
+    done
+    find "$dir" -maxdepth 1 -name '*.png' -printf '%T@ %p\n' 2>/dev/null | sort -rn | tail -n +200 | cut -d' ' -f2- | while IFS= read -r old; do rm -f -- "$old"; done
 fi
-magick "$in" -background none -colorspace RGB -filter Lanczos -resize "$fit" -colorspace sRGB \
-    -gravity center -extent "${size}x${size}" \
-    \( -size "${size}x${size}" xc:none -fill white -draw "roundrectangle 0,0,$((size - 1)),$((size - 1)),$radius,$radius" \) \
-    -alpha set -compose DstIn -composite "$out.tmp.png" || exit 1
-mv -f "$out.tmp.png" "$out"
-ls -t "$dir"/*.png 2>/dev/null | tail -n +200 | xargs -r rm -f
-printf '%s\n' "$out"
+printf '%s\n' "${outs[@]}"

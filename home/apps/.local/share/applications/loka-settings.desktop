@@ -2,11 +2,11 @@
 Type=Application
 Name=Settings
 GenericName=System Settings
-Comment=Wi-Fi, network, Bluetooth, sound, displays, appearance, keyboard, trackpad and more
-Exec=loka-settings %u
+Comment=Wi-Fi, sound, displays, appearance, windows, keyboard, default apps, printers, updates and more
+Exec=loka-settings
 Icon=preferences-system
 Terminal=false
-Categories=Settings;System;
-Keywords=preferences;wifi;network;bluetooth;sound;display;wallpaper;keyboard;trackpad;battery;
+Categories=Settings;
+Keywords=preferences;wifi;network;bluetooth;sound;display;wallpaper;keyboard;trackpad;mouse;battery;volume;mixer;brightness;printer;startup;default apps;accessibility;updates;
 StartupNotify=true
 StartupWMClass=dev.loka.Settings

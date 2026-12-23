@@ -34,7 +34,16 @@ return {
       vim.keymap.set("x", "S", [[:<C-u>lua MiniSurround.add('visual')<CR>]], { silent = true, desc = "Surround selection" })
       vim.keymap.set("n", "yss", "ys_", { remap = true, desc = "Surround line" })
       require("mini.pairs").setup() -- closes brackets and quotes
-      require("mini.move").setup() -- Alt+h j k l moves the line or the selection
+      -- Alt+h/j/k/l in normal mode belongs to vim-tmux-navigator (splits + tmux panes);
+      -- keep mini.move for visual-mode selection shifting only.
+      require("mini.move").setup({
+        mappings = {
+          line_left = "",
+          line_right = "",
+          line_down = "",
+          line_up = "",
+        },
+      })
       require("mini.splitjoin").setup() -- gS: one line of arguments <-> one per line
       local hi = require("mini.hipatterns")
       hi.setup({

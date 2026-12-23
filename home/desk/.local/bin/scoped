@@ -1,0 +1,3 @@
+#!/bin/sh
+[ $# -ge 1 ] || { echo "usage: scoped CMD [ARG...]" >&2; exit 2; }
+exec systemd-run --user --scope --quiet --collect --slice=app.slice -u "app-$(systemd-escape -- "${1##*/}")-$$" -- "$@"

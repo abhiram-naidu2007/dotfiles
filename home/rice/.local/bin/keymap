@@ -1,0 +1,194 @@
+#!/usr/bin/python3 -I
+"""keymap: a picture of the keyboard with every niri shortcut on its key.
+
+  keymap              show it full screen; the same key, Esc or q closes it
+  keymap FILE.png     draw it into a file
+  keymap --list       print each shortcut and what it does
+  keymap --cache      the same list, into ~/.cache/rice/keymap.tsv (rice-greet reads it)
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = HOME / ".config/niri/config.kdl"
+PALETTE = Path(os.environ.get("KEYMAP_PALETTE", HOME / ".cache/theme/palette.json"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "rice"
+BIND = re.compile(r"^\s+((?:Mod|Alt|Print)[A-Za-z0-9+]*)\s+(.*?)\{")
+TITLE = re.compile(r'hotkey-overlay-title="([^"]+)"')
+SIGNS = {"Return": "Enter", "Escape": "Esc", "Slash": "/", "Comma": ",", "Period": ".", "Grave": "`",
+         "BracketLeft": "[", "BracketRight": "]", "Semicolon": ";", "Print": "PrtSc"}
+LAYERS = (((), "fg"), (("Shift",), "accent"), (("Ctrl",), "accent2"), (("Alt",), "yellow"), (("Ctrl", "Shift"), "dim"))
+ROWS = (
+    (("Esc", 1.25), *((k, 1) for k in "`1234567890"), ("PrtSc", 1.25)),
+    (("Tab", 1.5), *((k, 1) for k in "QWERTYUIOP[]")),
+    (("Caps", 1.8), *((k, 1) for k in "ASDFGHJKL;"), ("Enter", 1.7)),
+    (("Shift", 2.3), *((k, 1) for k in "ZXCVBNM,./"), ("Shift", 1.2)),
+    (("Ctrl", 1.5), ("Super", 1.5), ("Alt", 1.5), ("Space", 5), ("Right Alt", 1.5), ("Ctrl", 2.5)),
+)
+NOTES = {"Caps": "tap: Esc\nhold: Ctrl", "Right Alt": "hold: H J K L\nare the arrows"}
+UNITS, WIDTH, HEIGHT = 13.5, 1920, 1080
+
+
+def shortcuts():
+    out, inside = [], False
+    for line in CONFIG.read_text().splitlines():
+        inside = inside or line.startswith("binds {")
+        m = BIND.match(line) if inside else None
+        if not m:
+            continue
+        *mods, key = m[1].split("+")
+        key = SIGNS.get(key, key)
+        title = TITLE.search(m[2])
+        if title:
+            what = title[1]
+        elif key.isdigit():
+            what = {(): "Workspace " + (key if key != "0" else "10"), ("Shift",): "Move there",
+                    ("Ctrl",): "Send there"}[tuple(x for x in mods if x != "Mod")]
+        else:
+            continue
+        out.append((mods, key, what))
+    return out
+
+
+def colours():
+    c = {"crust": "#0f0f10", "surface": "#242426", "surface1": "#343437", "fg": "#e8e8ea", "dim": "#8c8c92",
+         "accent": "#ff5a4f", "accent2": "#7fb8c9", "yellow": "#d5b360"}
+    try:
+        c.update({k: v for k, v in json.loads(PALETTE.read_text()).items() if k in c})
+    except (OSError, ValueError):
+        pass
+    return {k: tuple(int(v[i:i + 2], 16) / 255 for i in (1, 3, 5)) for k, v in c.items()}
+
+
+def wrap(cr, text, width, most):
+    lines = [""]
+    for word in text.split():
+        trial = (lines[-1] + " " + word).strip()
+        if lines[-1] and cr.text_extents(trial).x_advance > width:
+            lines.append(word)
+        else:
+            lines[-1] = trial
+    if len(lines) > most:
+        lines = [*lines[:most - 1], lines[most - 1] + "\N{HORIZONTAL ELLIPSIS}"]
+    return lines
+
+
+def draw(path):
+    import cairo
+
+    c = colours()
+    keys = {}
+    for mods, key, what in shortcuts():
+        if "Mod" in mods:
+            layer = tuple(sorted(m for m in mods if m != "Mod"))
+            keys.setdefault(key, {})[layer] = what
+    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, WIDTH, HEIGHT)
+    cr = cairo.Context(surface)
+
+    def font(size, bold=False):
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(size)
+
+    def text(x, y, s, colour):
+        cr.set_source_rgb(*c[colour])
+        cr.move_to(x, y)
+        cr.show_text(s)
+
+    cr.set_source_rgb(*c["crust"])
+    cr.paint()
+    font(30, True)
+    text(48, 66, "Keyboard", "fg")
+    x = 250
+    for name, colour in (("Super", "fg"), ("+ Shift: move it, or other version", "accent"), ("+ Ctrl: bigger reach", "accent2"),
+                         ("+ Alt: size and layout", "yellow"), ("+ Ctrl + Shift: move the workspace", "dim")):
+        font(16, True)
+        text(x, 64, name, colour)
+        x += cr.text_extents(name).x_advance + 34
+    gap, left, top = 8, 48, 100
+    unit = (WIDTH - left * 2) / UNITS
+    heights = (142, 200, 238, 176, 134)
+    y = top
+    for row, h in zip(ROWS, heights, strict=True):
+        x = left
+        for key, w in row:
+            have = keys.get(key, {})
+            bw, bh = w * unit - gap, h - gap
+            cr.new_path()
+            for cx, cy, a in ((x + bw - 10, y + 10, -90), (x + bw - 10, y + bh - 10, 0), (x + 10, y + bh - 10, 90), (x + 10, y + 10, 180)):
+                cr.arc(cx, cy, 10, a * 3.14159265 / 180, (a + 90) * 3.14159265 / 180)
+            cr.close_path()
+            if have:
+                cr.set_source_rgb(*c["surface"])
+                cr.fill()
+            else:
+                cr.set_source_rgb(*c["surface1"])
+                cr.set_line_width(1)
+                cr.stroke()
+            font(20, True)
+            text(x + 11, y + 28, key, "fg" if have else "dim")
+            ty = y + 48
+            font(13)
+            for note in NOTES.get(key, "").split("\n"):
+                text(x + 11, ty, note, "dim")
+                ty += 16
+            if have:
+                ty = y + 48
+            for layer, colour in LAYERS:
+                if layer not in have:
+                    continue
+                font(13, not layer)
+                for line in wrap(cr, have[layer], bw - 18, 2):
+                    text(x + 11, ty, line, colour)
+                    ty += 15
+                ty += 3
+            x += w * unit
+        y += h
+    font(15)
+    spare = [k for row in ROWS for k, _ in row if len(k) == 1 and k not in keys]
+    free = f"Free: {' '.join(spare)}.   " if spare else ""
+    text(left, HEIGHT - 32, free + "Super + / searches every key and command.   Esc closes.", "dim")
+    surface.write_to_png(str(path))
+
+
+def show():
+    out = subprocess.run(["niri", "msg", "-j", "windows"], capture_output=True, text=True, check=False).stdout
+    mine = [w["id"] for w in json.loads(out or "[]") if w["app_id"] == "keymap"]
+    if mine:
+        for i in mine:
+            subprocess.run(["niri", "msg", "action", "close-window", "--id", str(i)], check=False)
+        return
+    CACHE.mkdir(parents=True, exist_ok=True)
+    png = CACHE / "keymap.png"
+    made = png.stat().st_mtime if png.exists() else 0
+    if any(p.exists() and p.stat().st_mtime > made for p in (CONFIG, PALETTE, Path(__file__).resolve())):
+        draw(png)
+    os.execvp("swayimg", ["swayimg", "--fullscreen", "--class=keymap", str(png)])
+
+
+def listing():
+    return "".join("+".join([*("Super" if m == "Mod" else m for m in mods), key]) + "\t" + what + "\n" for mods, key, what in shortcuts())
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        show()
+    elif args[0] == "--list":
+        sys.stdout.write(listing())
+    elif args[0] == "--cache":
+        CACHE.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE / f"keymap.{os.getpid()}"
+        tmp.write_text(listing())
+        tmp.replace(CACHE / "keymap.tsv")
+    elif args[0].startswith("-"):
+        print((__doc__ or "").strip())
+    else:
+        draw(args[0])
+
+
+if __name__ == "__main__":
+    main()

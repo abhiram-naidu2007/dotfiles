@@ -19,9 +19,12 @@ A profile changed anywhere else (another app, powerprofilesctl) also counts as y
 until the next plug or unplug. While a program holds a profile (power run, a game started
 with powerprofilesctl launch), nothing is switched until it lets go.
 
+The terminal's cursor trail follows the charger too: on with it, off on battery.
+
   power watch    the part that runs in the background (power.service): it sleeps until the
                  kernel reports a charger or battery change; no polling
 """
+import html
 import json
 import os
 import socket
@@ -137,6 +140,7 @@ def evaluate(quiet=False):
     """Bring the profile in line with the rules. Returns True while a program holds a profile."""
     st = load()
     src, pct = source(), battery()
+    trail(src)
     cur, held = active(), holds()
     if held:
         return True                         # never fight a hold; look again when it ends
@@ -153,6 +157,17 @@ def evaluate(quiet=False):
     st.update(applied=want, seen=src)
     save(st)
     return False
+
+
+def trail(src):
+    """The terminal's cursor trail redraws all the time: only while the charger is in."""
+    f = Path.home() / ".config/ghostty/trail"
+    want = "custom-shader = shaders/trail.glsl\n" if src == "ac" else ""
+    if not f.parent.is_dir() or (f.exists() and f.read_text() == want):
+        return
+    f.write_text(want)
+    reload = "pkill -USR2 -xu $(id -u) ghostty"          # Ghostty applies a shader one reload late
+    subprocess.run(["sh", "-c", f"{reload} && sleep 1.5 && {reload}"], capture_output=True, timeout=10)
 
 
 # ---- commands
@@ -214,7 +229,7 @@ def menu():
     if mode == "set":
         mark.update({k: NAMES[k] == cur for k in ("performance", "balanced", "saver")})
     lines = [f"{'● ' if mark.get(k) else '   '}{title}  <span alpha='55%'>{hint}</span>" for k, title, hint in rows]
-    mesg = "  ·".join(status())
+    mesg = html.escape("  ·  ".join(status()))
     r = subprocess.run(["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i", "-p", "power", "-mesg", mesg],
                        input="\n".join(lines), capture_output=True, text=True)
     i = r.stdout.strip()
@@ -253,7 +268,7 @@ def watch():
             except BlockingIOError:
                 pass
             sock.setblocking(True)
-        except socket.timeout:
+        except (socket.timeout, OSError):
             pass
         try:
             pending = evaluate()

@@ -3,11 +3,21 @@ Type=Application
 Name=Lekha Notes
 GenericName=Notes
 Comment=Notes with text, handwriting and drawings on one page
-Exec=desk raise lekha lekha
+Exec=lekha %f
 TryExec=lekha
 Icon=accessories-notes
 Terminal=false
 Categories=Office;
-Keywords=notes;notebook;handwriting;ink;pen;sketch;checklist;todo;lekha;
+MimeType=application/pdf;application/epub+zip;application/x-xopp;
+Keywords=notes;notebook;handwriting;ink;pen;sketch;checklist;todo;annotate;pdf;epub;book;lekha;
 StartupNotify=true
 StartupWMClass=lekha
+Actions=new;quick;
+
+[Desktop Action new]
+Name=New Note
+Exec=lekha --new
+
+[Desktop Action quick]
+Name=Quick Note
+Exec=lekha --capture

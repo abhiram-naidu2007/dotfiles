@@ -15,13 +15,21 @@ function M.watch()
   jobs[buf] = vim.fn.jobstart({ "typst", "watch", file, pdf }, {
     on_stderr = function(_, lines)
       local text = table.concat(lines, "\n")
-      if text:find("error") then vim.schedule(function() vim.notify(text, vim.log.levels.ERROR, { title = "typst" }) end) end
+      if text:lower():find("error") then vim.schedule(function() vim.notify(text, vim.log.levels.ERROR, { title = "typst" }) end) end
     end,
     on_exit = function() jobs[buf] = nil end,
   })
-  vim.defer_fn(function()
-    if vim.uv.fs_stat(pdf) then vim.fn.jobstart({ "zathura", pdf }, { detach = true }) end
-  end, 900)
+  local tries = 0
+  local function open_when_ready()
+    if not jobs[buf] then return end
+    if vim.uv.fs_stat(pdf) then
+      vim.fn.jobstart({ "zathura", pdf }, { detach = true })
+    elseif tries < 20 then
+      tries = tries + 1
+      vim.defer_fn(open_when_ready, 500)
+    end
+  end
+  vim.defer_fn(open_when_ready, 500)
   vim.api.nvim_create_autocmd({ "BufDelete", "VimLeavePre" }, {
     buffer = buf,
     once = true,

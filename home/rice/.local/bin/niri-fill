@@ -5,14 +5,19 @@ niri gives every new window a column of half the screen, so a lone window leaves
 half empty. This keeps:
   one tiled column on a workspace     -> it fills the screen
   a second window opens next to it    -> both are halves
-Widths you set yourself (Super+Alt+R, Super+Shift+M, dragging) are left alone: only columns
-this tool sized are ever resized again. It sleeps until niri reports windows opening, closing
-or moving (niri msg event-stream); started by the niri config.
+Widths you set yourself (Super+Alt+R, Super+Alt+H/L, dragging) are left alone: only columns
+this tool sized are ever resized again. Tracks niri's event-stream directly in memory so
+focus/title changes spawn zero subprocesses.
 """
 import json
 import subprocess
+import os
+import re
 import sys
+import threading
 import time
+from pathlib import Path
+
 
 FULL, HALF = "100%", "50%"
 
@@ -30,15 +35,116 @@ def act(*args):
     niri("action", *args)
 
 
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "niri-apps.json"
+PINS = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"niri-pins-{os.environ.get('WAYLAND_DISPLAY', '')}"
+PIP = re.compile(r"^picture.in.picture$", re.I)
+NOT_REOPENED = re.compile(r"ghostty|dropterm|dev\.loka|^ql$|capture|swayimg|satty|polkit|pinentry|gcr", re.I)
+
+
+def pinned(w):
+    if PIP.match(w.get("title") or ""):
+        return True
+    try:
+        return str(w["id"]) in PINS.read_text().split()
+    except OSError:
+        return False
+
+
+def desktop_ids():
+    ids = {}
+    roots = [Path.home() / ".local/share"] + [Path(d) for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+    roots.append(Path("/var/lib/snapd/desktop"))
+    for root in roots:
+        for f in (root / "applications").glob("*.desktop"):
+            ids.setdefault(f.stem.lower(), f)
+            try:
+                m = re.search(r"^StartupWMClass=(.+)$", f.read_text(errors="replace"), re.M)
+            except OSError:
+                continue
+            if m:
+                ids.setdefault(m[1].strip().lower(), f)
+    return ids
+
+
+class Apps:
+    def __init__(self):
+        try:
+            self.last = json.loads(STATE.read_text())
+        except (OSError, ValueError):
+            self.last = []
+        self.saved = None
+        self.waiting = {}
+        self.until = 0
+
+    def save(self, windows, index):
+        now = sorted({(w["app_id"], index.get(w.get("workspace_id"), 1)) for w in windows.values() if w.get("app_id") and not NOT_REOPENED.search(w["app_id"])})
+        if now == self.saved or not now:
+            return
+        self.saved = now
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(now))
+        tmp.replace(STATE)
+
+    def offer(self, windows):
+        ids = desktop_ids()
+        openable = {w.get("app_id") for w in windows.values()}
+        todo = [(a, n) for a, n in self.last if a not in openable and a.lower() in ids]
+        if not todo:
+            return
+        names = ", ".join(dict.fromkeys(ids[a.lower()].stem.split(".")[-1].replace("-", " ") for a, _ in todo))
+        r = subprocess.run(["notify-send", "-a", "Desktop", "-t", "20000", "-A", "open=Reopen", "Reopen your apps?", names], capture_output=True, text=True)
+        if r.stdout.strip() != "open":
+            return
+        self.until = time.monotonic() + 40
+        for a, n in todo:
+            self.waiting.setdefault(a, []).append(n)
+        for a in dict.fromkeys(a for a, _ in todo):
+            subprocess.Popen(["gio", "launch", str(ids[a.lower()])], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def place(self, w):
+        spots = self.waiting.get(w.get("app_id"))
+        if spots and time.monotonic() < self.until:
+            act("move-window-to-workspace", "--window-id", str(w["id"]), "--focus", "false", str(spots.pop(0)))
+
+
 class Fill:
     def __init__(self):
-        self.seen = {w["id"] for w in query("windows") or []}   # windows from before we started
-        self.ours = {}                                         # window id -> width we gave it
-        self.ncols = {}                                        # workspace id -> columns last seen
+        self.windows = {}     # window id -> window dict
+        self.workspaces = {}  # workspace id -> output name
+        self.index = {}
+        self.outputs = {}     # output name -> logical width
+        for o in (query("outputs") or {}).values():
+            w = (o.get("logical") or {}).get("width")
+            if o.get("name") and w:
+                self.outputs[o["name"]] = w
+        self.seen = set()
+        self.ours = {}        # window id -> width we gave it
+        self.ncols = {}       # workspace id -> columns last seen
+        self.focused_id = None
+
+    def seed_windows(self, wins):
+        self.windows = {w["id"]: w for w in wins}
+        if not self.seen:
+            self.seen = set(self.windows)
+            for w in wins:
+                if w.get("is_focused"):
+                    self.focused_id = w["id"]
+
+    def seed_workspaces(self, wss):
+        self.workspaces = {ws["id"]: ws.get("output") for ws in wss}
+        self.index = {ws["id"]: ws["idx"] for ws in wss}
+
+    def follow(self, ws):
+        out = self.workspaces.get(ws)
+        for w in self.windows.values():
+            here = w.get("workspace_id")
+            if w.get("is_floating") and here != ws and self.workspaces.get(here) == out and pinned(w):
+                act("move-window-to-workspace", "--window-id", str(w["id"]), "--focus", "false", str(self.index.get(ws, 1)))
 
     def tiled(self, ws):
         cols = {}
-        for w in query("windows") or []:
+        for w in self.windows.values():
             pos = (w.get("layout") or {}).get("pos_in_scrolling_layout")
             if w.get("workspace_id") == ws and not w.get("is_floating") and pos:
                 cols.setdefault(pos[0], []).append(w)
@@ -46,22 +152,22 @@ class Fill:
 
     @staticmethod
     def is_full(w, screen):
-        # tiles are a little narrower than the screen (borders, struts): 90 % counts as full
         return (w.get("layout") or {}).get("tile_size", (0, 0))[0] > 0.9 * screen
 
-    def step(self):
-        focus = query("focused-window")
-        out = query("focused-output") or {}
-        screen = (out.get("logical") or {}).get("width") or 1920
+    def step(self, wid=None):
+        fid = wid if wid is not None else self.focused_id
+        focus = self.windows.get(fid)
         if not focus or focus.get("is_floating") or focus.get("workspace_id") is None:
             return
-        cols = self.tiled(focus["workspace_id"])
-        new = focus["id"] not in self.seen
+        ws = focus["workspace_id"]
+        out_name = self.workspaces.get(ws)
+        screen = self.outputs.get(out_name) or 1920
+        cols = self.tiled(ws)
+        new = fid not in self.seen
         self.seen |= {w["id"] for c in cols.values() for w in c}
         mine = lambda c: all(w["id"] in self.ours for w in c)
-        # act only when windows came or went: a title or focus change never touches a width
-        changed = self.ncols.get(focus["workspace_id"]) != len(cols)
-        self.ncols[focus["workspace_id"]] = len(cols)
+        changed = self.ncols.get(ws) != len(cols)
+        self.ncols[ws] = len(cols)
         if not (new or changed):
             return
         if len(cols) == 1:
@@ -72,22 +178,21 @@ class Fill:
                 for w in only:
                     self.ours[w["id"]] = FULL
         elif len(cols) == 2 and new:
-            other = [c for c in cols.values() if focus["id"] not in {w["id"] for w in c}][0]
-            # only if that column is still full: a width you set yourself is yours
+            other = [c for c in cols.values() if fid not in {w["id"] for w in c}][0]
             if mine(other) and all(self.ours[w["id"]] == FULL and self.is_full(w, screen) for w in other):
-                # the lone column we had made full: both become halves (the new one first, then
-                # the other, then focus comes back to the new window)
                 act("set-column-width", HALF)
                 left = min(cols) != (focus.get("layout") or {}).get("pos_in_scrolling_layout", (0,))[0]
                 act("focus-column-left" if left else "focus-column-right")
                 act("set-column-width", HALF)
-                act("focus-window", "--id", str(focus["id"]))
+                act("focus-window", "--id", str(fid))
                 for w in other + [focus]:
                     self.ours[w["id"]] = HALF
 
     def closed(self, wid):
+        w = self.windows.pop(wid, None)
         self.ours.pop(wid, None)
         self.seen.discard(wid)
+        return w.get("workspace_id") if w else None
 
 
 def main():
@@ -95,23 +200,53 @@ def main():
         print(__doc__.strip())
         return 0
     fill = Fill()
+    apps = Apps()
+    offered = False
     p = subprocess.Popen(["niri", "msg", "-j", "event-stream"], stdout=subprocess.PIPE, text=True)
-    pending = 0.0
     for line in p.stdout:
         try:
             ev = json.loads(line)
         except ValueError:
             continue
-        if "WindowClosed" in ev:
-            fill.closed(ev["WindowClosed"]["id"])
-        if any(k in ev for k in ("WindowOpenedOrChanged", "WindowClosed", "WindowFocusChanged")):
-            if time.monotonic() - pending > 0.05:
-                pending = time.monotonic()
-                time.sleep(0.05)                                # a new window's first layout settles
-                try:
-                    fill.step()
-                except (subprocess.SubprocessError, ValueError, KeyError, IndexError, OSError) as e:
-                    print(f"niri-fill: {e}", file=sys.stderr, flush=True)
+        try:
+            if "WorkspacesChanged" in ev:
+                fill.seed_workspaces(ev["WorkspacesChanged"]["workspaces"])
+            elif "WindowsChanged" in ev:
+                fill.seed_windows(ev["WindowsChanged"]["windows"])
+                if not offered:
+                    offered = True
+                    threading.Thread(target=apps.offer, args=(dict(fill.windows),), daemon=True).start()
+            elif "WorkspaceActivated" in ev:
+                fill.follow(ev["WorkspaceActivated"]["id"])
+            elif "WindowLayoutsChanged" in ev:
+                for wid, layout in ev["WindowLayoutsChanged"]["changes"]:
+                    if wid in fill.windows:
+                        fill.windows[wid]["layout"] = layout
+            elif "WindowFocusChanged" in ev:
+                fill.focused_id = ev["WindowFocusChanged"]["id"]
+            elif "WindowOpenedOrChanged" in ev:
+                w = ev["WindowOpenedOrChanged"]["window"]
+                wid = w["id"]
+                prev = fill.windows.get(wid)
+                fill.windows[wid] = w
+                if w.get("is_focused"):
+                    fill.focused_id = wid
+                if prev is None:
+                    apps.place(w)
+                apps.save(fill.windows, fill.index)
+                if prev is None or prev.get("workspace_id") != w.get("workspace_id") or prev.get("is_floating") != w.get("is_floating"):
+                    fill.step(wid)
+            elif "WindowClosed" in ev:
+                ws = fill.closed(ev["WindowClosed"]["id"])
+                if ws is not None:
+                    cols = fill.tiled(ws)
+                    if len(cols) == 1:
+                        only = next(iter(cols.values()))
+                        fill.step(only[0]["id"])
+                    else:
+                        fill.ncols[ws] = len(cols)
+        except (subprocess.SubprocessError, ValueError, KeyError, IndexError, OSError) as e:
+            print(f"niri-fill: {e}", file=sys.stderr, flush=True)
     return p.wait()
 
 

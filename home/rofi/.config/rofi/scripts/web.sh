@@ -22,11 +22,12 @@ if [ "${ROFI_RETV:-0}" = 0 ]; then
             ' "$f"
         done > "$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
     fi
-    printf '\0markup-rows\x1ftrue\n\0message\x1f<b>⏎</b> open bookmark     no match: an address opens, anything else is searched     <b>yt gh w te aw pkg maps tr mal dex ai</b> + words\n'
+    printf '\0markup-rows\x1ftrue\n\0message\x1f<b>⏎</b> open bookmark     no match: an address opens, anything else is searched     <b>g ddg yt gh w te aw pkg maps tr mal dex ai</b> + words\n'
     cat "$CACHE"
     exit 0
 fi
 
+if [ "${ROFI_RETV:-0}" -ge 10 ]; then exit 0; fi
 if [ "$ROFI_RETV" = 1 ] && [ -n "$ROFI_INFO" ]; then          # a bookmark
     profile=${ROFI_INFO%%$'\t'*}; url=${ROFI_INFO#*$'\t'}
     setsid thorium-browser --profile-directory="$profile" "$url" >/dev/null 2>&1 &

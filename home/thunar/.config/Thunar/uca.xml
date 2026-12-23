@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1791978262290917-1</unique-id>
+	<command>ghostty --working-directory=%f</command>
+	<description>Ghostty in this folder</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>nvim</icon>
+	<name>Open in Neovim</name>
+	<submenu></submenu>
+	<unique-id>1791978262290917-2</unique-id>
+	<command>ghostty -e nvim %F</command>
+	<description>Edit the selected files in Neovim</description>
+	<range></range>
+	<patterns>*</patterns>
+	<text-files/>
+	<other-files/>
+</action>
+<action>
+	<icon>edit-copy</icon>
+	<name>Copy Path</name>
+	<submenu></submenu>
+	<unique-id>1791978262290917-3</unique-id>
+	<command>sh -c 'printf %%s "$*" | wl-copy' _ %F</command>
+	<description>Put the selected path(s) on the clipboard</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>document-preview</icon>
+	<name>Quick Look</name>
+	<submenu></submenu>
+	<unique-id>1791978262290917-4</unique-id>
+	<command>ql %f</command>
+	<description>Preview this file in Quick Look</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

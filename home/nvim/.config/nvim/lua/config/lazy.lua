@@ -14,9 +14,9 @@ require("lazy").setup({
   install = { colorscheme = { "rice", "habamax" } },
   checker = { enabled = false },
   change_detection = { notify = false },
-  ui = { border = "rounded" },
+  ui = { border = "single" },
   performance = {
-    rtp = { disabled_plugins = { "gzip", "netrwPlugin", "rplugin", "tarPlugin", "tohtml", "tutor", "zipPlugin" } },
+    rtp = { disabled_plugins = { "gzip", "netrwPlugin", "rplugin", "tarPlugin", "tohtml", "zipPlugin" } },
   },
 })
 

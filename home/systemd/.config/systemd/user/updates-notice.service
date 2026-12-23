@@ -1,0 +1,8 @@
+[Unit]
+Description=Say when security updates are waiting
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/desk updates
+Nice=19
+IOSchedulingClass=idle

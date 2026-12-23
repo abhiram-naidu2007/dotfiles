@@ -11,6 +11,11 @@ set selection-notification  false
 set adjust-open             best-fit  # open with the whole page in view; s = fit width, a = whole page
 set guioptions              "s"       # status bar: file name and page; Ctrl+N hides it
 set font                    "Inter 10.5"
+# Pages look steady: the last image of a page stays up while a new one is drawn, with no
+# "Loading..." text. (zathura redraws every page that comes into view; no setting stops that.)
+set render-loading          false
+set page-cache-size         30
+set page-thumbnail-size     8388608   # big enough for a page at full screen width
 set page-v-padding          8
 set page-h-padding          8
 set scroll-step             80
@@ -40,6 +45,7 @@ map D       toggle_page_mode          # one page <-> two side by side
 map r       reload
 map R       rotate
 map p       print
+map <A-n>   exec "lekha $FILE"        # write on this PDF in Lekha (its own copy; a PDF it has opens again)
 map <C-n>   toggle_statusbar
 map <C-=>   zoom in
 map <C-->   zoom out
@@ -47,3 +53,16 @@ map <C-0>   adjust_window width
 map [fullscreen] i recolor
 map [fullscreen] u scroll half-up
 map [fullscreen] d scroll half-down
+map [fullscreen] D toggle_page_mode
+map [fullscreen] r reload
+map [fullscreen] R rotate
+map [fullscreen] p print
+map [fullscreen] <A-n> exec "lekha $FILE"
+map [fullscreen] <A-1> exec "sh -c '~/.config/zathura/scheme.sh $DBUS desktop'"
+map [fullscreen] <A-2> exec "sh -c '~/.config/zathura/scheme.sh $DBUS paper'"
+map [fullscreen] <A-3> exec "sh -c '~/.config/zathura/scheme.sh $DBUS night'"
+map [fullscreen] <A-4> exec "sh -c '~/.config/zathura/scheme.sh $DBUS own'"
+map [fullscreen] <C-n> toggle_statusbar
+map [fullscreen] <C-=> zoom in
+map [fullscreen] <C--> zoom out
+map [fullscreen] <C-0> adjust_window width
