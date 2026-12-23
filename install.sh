@@ -233,6 +233,8 @@ user() {
   if command -v xfconf-query >/dev/null; then
     run xfconf-query -c thunar-volman -p /automount-drives/enabled -n -t bool -s true
     run xfconf-query -c thunar-volman -p /automount-media/enabled -n -t bool -s true
+    run xfconf-query -c thunar -p /last-show-hidden -n -t bool -s false
+    run xfconf-query -c thunar -p /last-menubar-visible -n -t bool -s false
   fi
   run xdg-mime default thorium-browser.desktop text/html x-scheme-handler/http x-scheme-handler/https
   [ -f "$HOME/.local/share/applications/lekha.desktop" ] && run xdg-mime default lekha.desktop application/epub+zip application/x-xopp

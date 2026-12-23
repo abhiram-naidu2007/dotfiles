@@ -260,10 +260,57 @@ def palette(wallpaper, mode="night", world=None):
         dim_inactive="0.16" if dark else "0.07",
         glass="eb" if dark else "f0",
     )
+    if FOLDERS.exists():
+        out["icon_theme"] = "Rice-" + folder_colours(out)["#5294e2"].lstrip("#") + ("" if dark else "-paper")
     out["_ratio_fg_bg"] = round(contrast(p["fg"], bg), 1)
     out["_ratio_accent_bg"] = round(contrast(p["accent"], bg), 1)
     out["_ratio_crust_accent"] = round(contrast(p["crust"], p["accent"]), 1)
     return out
+
+
+FOLDERS = Path("/usr/share/icons/Papirus/48x48/places/folder-blue.svg")
+
+
+def folder_colours(p):
+    mix = lambda a, b, t: hexc(tuple(x + (y - x) * t for x, y in zip(rgb(p[a]), rgb(p[b]))))
+    front = mix("dim", "accent", 0.45)
+    return {"#5294e2": front, "#4877b1": hexc(tuple(v * 0.72 for v in rgb(front))), "#1d344f": p["crust"]}
+
+
+def folder_icons(p):
+    """An icon theme of its own that holds only the folders, in this palette, and takes the rest
+    from Papirus. The colour is in the name: programs that are open reload icons when the name changes."""
+    name, home = p["icon_theme"], Path.home() / ".local/share/icons"
+    if not name.startswith("Rice-") or (home / name / "index.theme").exists():
+        return
+    base, colours = "Papirus-Dark" if p["variant"] == "dark" else "Papirus-Light", folder_colours(p)
+    tmp = home / f".{name}.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    sizes = (22, 24, 32, 48, 64)
+    for size in sizes:
+        out = tmp / f"{size}x{size}/places"
+        out.mkdir(parents=True)
+        for f in Path(f"/usr/share/icons/{base}/{size}x{size}/places").iterdir():
+            if "blue" in f.name or f.suffix != ".svg" or not f.exists():
+                continue
+            body = f.read_text()
+            if "#5294e2" in body:
+                for old, new in colours.items():
+                    body = body.replace(old, new)
+                (out / f.name).write_text(body)
+    dirs = [f"{s}x{s}/places" for s in sizes]
+    index = [f"[Icon Theme]\nName={name}\nComment=Papirus with folders in the desktop's colours\nInherits={base},hicolor\nDirectories={','.join(dirs)}\n"]
+    for s, d in zip(sizes, dirs):
+        index.append(f"[{d}]\nContext=Places\nSize={s}\n" + ("Type=Scalable\nMinSize=64\nMaxSize=256\n" if s == 64 else "Type=Fixed\n"))
+    (tmp / "index.theme").write_text("\n".join(index))
+    shutil.rmtree(home / name, ignore_errors=True)
+    tmp.rename(home / name)
+
+
+def old_folder_icons(p):
+    for d in (Path.home() / ".local/share/icons").glob("Rice-*"):
+        if d.name != p["icon_theme"]:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def cursor_size():
@@ -358,5 +405,7 @@ if __name__ == "__main__":
         write(cache / "palette.json", json.dumps(pal))
         # the same palette for shell scripts: . ~/.cache/theme/colors.sh; echo $accent
         write(cache / "colors.sh", "".join(f"{k.lstrip('_')}='{v}'\n" for k, v in pal.items()))
+        folder_icons(pal)
         render(pal)
         gsettings_sync(pal)
+        old_folder_icons(pal)
