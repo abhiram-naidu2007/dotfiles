@@ -8,7 +8,7 @@ case "$1" in
     exec batcat --paging=always --style=plain "$f" ;;
   -h|--help)
     echo "cheat [words]      search every key and command (same list as Super+/)"
-    echo "cheat -d git       read a whole sheet: git keyboard nvim bash"
+    echo "cheat -d git       read a whole sheet: git keyboard nvim bash apps"
     exit 0 ;;
 esac
 {

@@ -22,6 +22,7 @@ APT_PKGS=(rofi starship stow fonts-inter
           imagemagick libnotify-bin iw feh swayimg kdeconnect
           pipewire-pulse wireplumber pavucontrol blueman
           papirus-icon-theme gnome-themes-extra thunar thunar-volman
+          bubblewrap desktop-file-utils
           python3-gi gir1.2-adw-1 gir1.2-nm-1.0
           zathura zathura-pdf-poppler zathura-djvu zathura-cb poppler-utils
           fzf bat eza zoxide chafa qalc jq golang-go ninja-build

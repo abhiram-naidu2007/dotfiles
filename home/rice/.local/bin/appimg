@@ -1,0 +1,289 @@
+#!/usr/bin/python3 -I
+"""appimg: install a downloaded AppImage like a normal app: command, icon and launcher entry.
+
+appimg add FILE [--name NAME] [--sha256 HASH]   install it, or replace the installed version
+appimg list                                     what appimg installed
+appimg remove NAME                              undo it; the AppImage goes to the trash
+
+The file moves to ~/Applications and NAME becomes a command in ~/.local/bin.
+Unpacking runs in a sandbox with no network and no view of your home folder.
+The app itself is not sandboxed when you start it, so check where a file came from.
+"""
+import argparse
+import filecmp
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOME = Path.home()
+APPS = HOME / "Applications"
+BIN = HOME / ".local/bin"
+ENTRIES = HOME / ".local/share/applications"
+ICONS = HOME / ".local/share/icons/hicolor"
+STATE = HOME / ".local/state/appimg"
+NAME = re.compile(r"[a-z0-9][a-z0-9._+-]{0,63}")
+
+
+def die(msg):
+    sys.exit(f"appimg: {msg}")
+
+
+def present(p):
+    return p.exists() or p.is_symlink()
+
+
+def sha256(p):
+    with open(p, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def load(name):
+    if not NAME.fullmatch(name):
+        die(f"bad name: {name!r} (use small letters, digits and . _ + -)")
+    p = STATE / f"{name}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def write(p, data):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".appimg-new")
+    tmp.write_bytes(data)
+    tmp.replace(p)
+
+
+def trash(p):
+    if subprocess.run(["gio", "trash", "--", str(p)]).returncode:
+        print(f"appimg: could not move {p} to the trash, so it stays there", file=sys.stderr)
+        return False
+    return True
+
+
+def unpack(src, out):
+    hidden = [x for d in ("/home", "/root", "/run", "/tmp", "/media", "/mnt", "/var") for x in ("--tmpfs", d)]
+    r = subprocess.run(
+        ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/", "/",
+         "--dev", "/dev", "--proc", "/proc", *hidden, "--ro-bind", str(src), "/run/app", "--bind", str(out), "/run/out",
+         "--chdir", "/run/out", "/run/app", "--appimage-extract"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace", timeout=300)
+    root = out / "squashfs-root"
+    if r.returncode or not root.is_dir():
+        die(f"could not unpack {src.name}; nothing was installed\n{r.stderr[-600:]}")
+    return root.resolve()
+
+
+def inside(root, p):
+    return p.is_file() and p.resolve().is_relative_to(root)
+
+
+def find_entry(root):
+    found = [p for d in (root, root / "usr/share/applications") for p in sorted(d.glob("*.desktop")) if inside(root, p)]
+    if not found:
+        die("this AppImage has no launcher entry inside; nothing was installed")
+    return found[0]
+
+
+def main_keys(text):
+    keys, group = {}, ""
+    for line in text.splitlines():
+        if line.startswith("["):
+            group = line.strip()
+        elif group == "[Desktop Entry]" and "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            keys.setdefault(k.strip(), v.strip())
+    return keys
+
+
+def program(command):
+    words = shlex.split(command)
+    if words and os.path.basename(words[0]) == "env":
+        words = [w for w in words[1:] if not re.match(r"[A-Za-z_]\w*=", w)]
+    return words[0] if words else ""
+
+
+def find_icon(root, icon):
+    names = [f"{icon}.png", f"{icon}.svg"] if icon and "/" not in icon else []
+    themed = [p for n in names for p in root.glob(f"usr/share/icons/hicolor/*/apps/{n}") if inside(root, p)]
+
+    def size(p):
+        m = re.match(r"(\d+)x", p.parent.parent.name)
+        return int(m[1]) if m else 0
+
+    exact = [p for p in themed if size(p) == 256]
+    vector = [p for p in themed if p.suffix == ".svg"]
+    loose = [p for p in [root / n for n in names] + [root / ".DirIcon"] if inside(root, p)]
+    for p in exact + vector + sorted(themed, key=size, reverse=True) + loose:
+        head = p.read_bytes()[:4096]
+        if head.startswith(b"\x89PNG"):
+            return p, "256x256/apps", ".png"
+        if b"<svg" in head or p.suffix == ".svg":
+            return p, "scalable/apps", ".svg"
+    return None
+
+
+def rewrite(text, name, icon):
+    out, command = [], shlex.quote(str(BIN / name))
+    for line in text.splitlines():
+        key = line.split("=", 1)[0].strip()
+        if key in ("TryExec", "DBusActivatable", "X-AppImg-Name"):
+            continue
+        if key == "Icon" and icon:
+            line = f"Icon={name}"
+        elif key == "Exec":
+            value = line.split("=", 1)[1].strip()
+            old = program(value)
+            line = "Exec=" + re.sub(rf"(^|\s)\"?{re.escape(old)}\"?(?=\s|$)", lambda m: m[1] + command, value, count=1)
+        out.append(line)
+        if line.strip() == "[Desktop Entry]":
+            out.append(f"X-AppImg-Name={name}")
+    return "\n".join(out) + "\n"
+
+
+def default_app(mime):
+    r = subprocess.run(["gio", "mime", mime], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    m = re.search(r"^Default application for .*: (\S+\.desktop)$", r.stdout, re.M)
+    return m[1] if m else None
+
+
+def refresh():
+    if (ICONS / "index.theme").exists():
+        subprocess.run(["gtk-update-icon-cache", "-qft", str(ICONS)], check=False)
+    subprocess.run(["update-desktop-database", "-q", str(ENTRIES)], check=False)
+
+
+def add(a):
+    src = Path(a.file).expanduser().resolve()
+    if not src.is_file():
+        die(f"no such file: {src}")
+    with open(src, "rb") as f:
+        magic = f.read(11)
+    if magic[:4] != b"\x7fELF" or magic[8:11] != b"AI\x02":
+        die(f"{src.name} is not an AppImage (type 2); nothing was changed")
+    digest = sha256(src)
+    if a.sha256 and a.sha256.lower().removeprefix("sha256:") != digest:
+        die(f"checksum does not match; nothing was changed\n  expected {a.sha256}\n  file has {digest}")
+    src.chmod(src.stat().st_mode | 0o100)
+
+    cache = HOME / ".cache"
+    cache.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="appimg-", dir=cache) as tmp:
+        root = unpack(src, Path(tmp))
+        found = find_entry(root)
+        text = found.read_text(errors="replace")
+        keys = main_keys(text)
+        if not keys.get("Exec") or not keys.get("Name"):
+            die("the launcher entry inside has no Name or Exec; nothing was installed")
+        guess = os.path.basename(program(keys["Exec"]))
+        if guess.lower() in ("", "apprun", "sh", "bash"):
+            guess = keys["Name"]
+        name = a.name or re.sub(r"[^a-z0-9._+-]+", "-", guess.lower().removesuffix(".appimage")).strip("-.")
+        old = load(name)
+        icon = find_icon(root, keys.get("Icon", ""))
+        dest, link, entry = APPS / src.name, BIN / name, ENTRIES / found.name
+        pic = ICONS / icon[1] / (name + icon[2]) if icon else None
+
+        mine = {Path(old[k]) for k in ("file", "link", "entry", "icon") if old and old[k]}
+        ours = {src, dest.resolve()} if dest.exists() and dest.samefile(src) else {src}
+        if present(dest) and dest not in mine and not (dest.exists() and dest.samefile(src)):
+            die(f"{dest} already exists and appimg did not put it there")
+        if present(link) and link not in mine and not (link.is_symlink() and link.resolve() in ours):
+            die(f"{link} already exists and is something else; pick another command with --name")
+        other = shutil.which(name)
+        if other and Path(other) != link and not present(link):
+            die(f"the command {name} already exists: {other}; pick another with --name")
+        if present(entry) and entry not in mine:
+            used = shutil.which(program(main_keys(entry.read_text(errors="replace")).get("Exec", "")))
+            if not used or Path(used).resolve() not in ours:
+                die(f"{entry} already exists and starts something else")
+        if pic and present(pic) and pic not in mine and not filecmp.cmp(pic, icon[0], shallow=False):
+            die(f"{pic} already exists and is a different picture")
+
+        mimes = [m for m in keys.get("MimeType", "").split(";") if m]
+        before = {m: default_app(m) for m in mimes}
+        state = {"name": name, "title": keys["Name"], "version": keys.get("X-AppImage-Version", ""), "sha256": digest,
+                 "file": str(dest), "link": str(link), "entry": str(entry), "icon": str(pic) if pic else None}
+
+        for d in (APPS, BIN, ENTRIES):
+            d.mkdir(parents=True, exist_ok=True)
+        if present(dest) and not dest.samefile(src) and not trash(dest):
+            die("the old version is in the way; nothing was changed")
+        if not present(dest):
+            shutil.move(src, dest)
+        write(STATE / f"{name}.json", json.dumps(state, indent=1).encode())
+        fresh = BIN / f".{name}.appimg-new"
+        fresh.unlink(missing_ok=True)
+        fresh.symlink_to(dest)
+        fresh.replace(link)
+        if pic:
+            write(pic, icon[0].read_bytes())
+        write(entry, rewrite(text, name, bool(pic)).encode())
+
+        for p in mine - {dest, link, entry, pic}:
+            if present(p):
+                trash(p)
+    refresh()
+    for m, app in before.items():
+        if app and default_app(m) != app:
+            subprocess.run(["gio", "mime", m, app], stdout=subprocess.DEVNULL, check=False)
+    print(f"{'updated' if old else 'installed'} {keys['Name']} {state['version']}".rstrip())
+    print(f"  file      {dest}\n  command   {name}\n  launcher  {entry}\n  icon      {pic or 'none found'}")
+    print(f"  sha256    {digest}{'  (matches)' if a.sha256 else '  (compare with the download page)'}")
+
+
+def show(_):
+    rows = [json.loads(p.read_text()) for p in sorted(STATE.glob("*.json"))]
+    for s in rows:
+        print(f"{s['name']:<18} {s['version'] or '-':<12} {s['file']}{'' if Path(s['file']).exists() else '  MISSING'}")
+    if not rows:
+        print("nothing installed with appimg yet")
+
+
+def remove(a):
+    s = load(a.name)
+    if not s:
+        die(f"{a.name} was not installed with appimg (see: appimg list)")
+    file, link, entry = Path(s["file"]), Path(s["link"]), Path(s["entry"])
+    if present(file) and not trash(file):
+        die("nothing was removed")
+    if link.is_symlink() and link.readlink() == file:
+        link.unlink()
+    if entry.is_file() and main_keys(entry.read_text(errors="replace")).get("X-AppImg-Name") == a.name:
+        entry.unlink()
+    if s["icon"]:
+        Path(s["icon"]).unlink(missing_ok=True)
+    (STATE / f"{a.name}.json").unlink()
+    refresh()
+    print(f"removed {s['title']}; {file.name} is in the trash, the app's own settings are untouched")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="appimg", usage=__doc__, add_help=False)
+    ap.add_argument("-h", "--help", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("add")
+    p.add_argument("file")
+    p.add_argument("--name")
+    p.add_argument("--sha256")
+    p.set_defaults(run=add)
+    sub.add_parser("list").set_defaults(run=show)
+    p = sub.add_parser("remove")
+    p.add_argument("name")
+    p.set_defaults(run=remove)
+    a = ap.parse_args()
+    if not a.cmd:
+        print(__doc__.strip())
+        return
+    for tool in ("bwrap", "gio", "update-desktop-database", "gtk-update-icon-cache"):
+        if not shutil.which(tool):
+            die(f"{tool} is missing")
+    a.run(a)
+
+
+if __name__ == "__main__":
+    main()

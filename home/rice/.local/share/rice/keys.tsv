@@ -301,3 +301,4 @@ apps	pictures (swayimg)	← → / h l / ScrollLeft/Right next picture · Enter g
 terminal	Ctrl+Shift+N / T / O / E	new window / tab / split right / split below, all in the same folder
 windows	Super+R	click by keyboard: a grid of letters covers the screen, type the two letters to click there. In the browser: letters on every link and button. Esc closes
 windows	Super+Shift+R	the same grid anywhere, then a s d f j k l ; narrow it down: g left click, h right click, b middle click, Space only moves the pointer
+apps	appimg add FILE	install a downloaded AppImage: command, icon, launcher entry; again with a newer file to update; appimg list, appimg remove NAME (cheat -d apps)

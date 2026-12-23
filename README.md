@@ -72,6 +72,18 @@ rice wall ~/Pictures/x.png   # set a wallpaper; Prism recolours to match it
 
 Open windows update straight away. The colours are generated from `src/theme/templates/`, so change those rather than the generated files, which get overwritten.
 
+## Adding apps
+
+Anything from apt, snap or a `.deb` shows up in the launcher by itself. An AppImage doesn't: it's just a file until something registers it, so I wrote `appimg` for that.
+
+```sh
+appimg add ~/Downloads/App.AppImage   # command, icon and launcher entry; again with a newer file to update
+appimg list
+appimg remove app
+```
+
+It checks the download against a SHA-256 if you give it one, and unpacks it without network or access to your files. More in [docs/apps.md](docs/apps.md).
+
 ## When something breaks
 
 ```sh
@@ -93,7 +105,7 @@ home/     config files, linked into ~
 src/      the programs: loka, evry, theme, art, limusic, thorium
 system/   the few files that go under /etc
 assets/   wallpapers, one folder per world
-docs/     markdown cheat sheets for the keyboard, Neovim, git and bash
+docs/     markdown cheat sheets for the keyboard, Neovim, git, bash and installing apps
 tests/    the hidden Neovim, niri and shortcut tests
 ```
 
