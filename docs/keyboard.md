@@ -22,8 +22,7 @@ Config: `~/dotfiles/system/keyd/default.conf`, installed to `/etc/keyd/default.c
 ## Desktop keys (Super+/ lists all)
 ![Every shortcut on its key](keyboard.png)
 
-`Super+Shift+/` shows this picture full screen, drawn from the real config in the colours of the current world. A new terminal shows two keys a day to learn.
-
+`Super+Shift+/` shows this picture full screen, drawn from the real config in the colours of the current world.
 One grammar: `Super`+key opens or does it. `Shift` moves it or gives the other version. `Ctrl` reaches further: workspaces, monitors, the system. `Alt` changes size and layout.
 
 | Key | Does |

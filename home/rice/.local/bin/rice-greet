@@ -65,20 +65,6 @@ if [ -n "$name" ]; then
 fi
 text+=("${YEL}${hello}${R}")
 
-tips="${XDG_CACHE_HOME:-$HOME/.cache}/rice/keymap.tsv"
-if command -v keymap >/dev/null && { [ ! -s "$tips" ] || [ "$HOME/.config/niri/config.kdl" -nt "$tips" ]; }; then
-  (keymap --cache >/dev/null 2>&1 &)
-fi
-if [ -s "$tips" ]; then
-  mapfile -t list < <(grep -vE 'Workspace|there$|^Super\+[HJKL]	' "$tips")
-  printf -v day '%(%-j)T' -1
-  text+=("" "${D}keys for today${R}")
-  for n in 0 1; do
-    IFS=$'\t' read -r combo what <<< "${list[(day * 2 + n) * 37 % ${#list[@]}]}"
-    text+=("${B}${combo}${R}  ${D}${what}${R}")
-  done
-fi
-
 if [ -z "$name" ] || (( cols + 46 > width )); then    # no sprite, or a narrow window: text only
   printf '  %s\n' "${text[@]}"
   exit

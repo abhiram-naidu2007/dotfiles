@@ -4,7 +4,6 @@
   keymap              show it full screen; the same key, Esc or q closes it
   keymap FILE.png     draw it into a file
   keymap --list       print each shortcut and what it does
-  keymap --cache      the same list, into ~/.cache/rice/keymap.tsv (rice-greet reads it)
 """
 import json
 import os
@@ -179,11 +178,6 @@ def main():
         show()
     elif args[0] == "--list":
         sys.stdout.write(listing())
-    elif args[0] == "--cache":
-        CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = CACHE / f"keymap.{os.getpid()}"
-        tmp.write_text(listing())
-        tmp.replace(CACHE / "keymap.tsv")
     elif args[0].startswith("-"):
         print((__doc__ or "").strip())
     else:

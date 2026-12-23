@@ -14,6 +14,6 @@
 - Ctrl+R history search, Ctrl+T insert a file, Alt+C cd into a folder (fzf).
 - `ls` `ll` `lt` are eza (icons, git column, tree); `cat` is bat (syntax colours). Both use the terminal's palette.
 - Typing a folder name alone cds into it (autocd). `**` matches any depth (globstar).
-- `pokefetch`: system info beside a random Pokémon. `rice-greet`: the greeting again, with two shortcuts to learn today.
+- `pokefetch`: system info beside a random Pokémon. `rice-greet`: the greeting again.
 - `keymap`: the keyboard with every desktop shortcut on its key. `keymap file.png` saves it, `keymap --list` prints it.
 - `pdf file.pdf`: zathura.
