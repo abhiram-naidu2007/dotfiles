@@ -22,6 +22,8 @@ bar	CPU RAM GPU	load; click: control centre
 bar	Wi-Fi / Bluetooth	click: networks / devices. right click: Settings Wi-Fi / Settings Bluetooth
 bar	speaker	wheel: volume. click: sound page. middle click: mute. right click: Settings Sound
 bar	BAT	battery; click: control centre. right click: Settings Battery
+bar	window title	click: the window page
+bar	REC / focus / Do Not Disturb	shown while on. REC: click for the recorder, right click to finish. focus: right click stops it. Do Not Disturb: click for notifications
 bar	power	click / right click: power page
 terminal	Rice	rice world signal|noir|prism · rice mode next · Super+Shift+W (h/l/←→/swipe wall, j/k/↑↓/Tab world, Enter apply, Esc/right-click close)
 terminal	rice world NAME [FILE]	switch world: signal noir prism
@@ -35,6 +37,9 @@ terminal	ev	the same, live, with a preview. Enter open, Alt+Enter cd there, Ctrl
 terminal	Ctrl+R / Ctrl+T / Alt+C	search history (atuin) / insert a file (fzf) / cd into a folder (fzf)
 terminal	ls ll lt cat	eza and bat: icons, git column, tree, syntax colours
 terminal	pdf FILE	open in zathura
+terminal	dots doctor	failing checks, crashed services, programs older than their source; dots undo HASH reverts one commit
+terminal	jail --read FILE -- PROGRAM FILE	open a file you do not trust: no network, none of your other files
+terminal	hotspot on|off|qr	share the internet over Wi-Fi; qr prints the join code
 terminal	pokefetch	system information beside a random Pokemon
 terminal	nvim	editor; inside it Space shows its keys, Space t k opens its guide
 terminal	fish	a shell that shows grey suggestions as you type: Right accepts, Alt+Right one word. exit: back to bash
@@ -48,6 +53,8 @@ nvim	Space /	search text in all files
 nvim	Space e	file tree. - opens the folder of this file as an editable list
 nvim	Space f e	any file on the disk
 nvim	Space r	save and run this file (a .typ file: live PDF in zathura)
+nvim	Space U	undo tree
+nvim	Space g v / Space g H	every change side by side (Space g q closes) / history of this file
 nvim	Space w	write. Space b d closes the buffer. Tab / Shift+Tab switch buffers
 nvim	s + two letters	jump anywhere on screen
 nvim	gd grr K grn gra	definition, references, docs, rename, code action
@@ -225,7 +232,7 @@ windows	Super+Print	capture menu: area, draw, window, screen, recordings
 notes	Super+Shift+N / Super+Ctrl+N	lekha / a quick note from anywhere
 terminal	cd NAME / cdi	cd jumps to the best match of folders you have used (zoxide); cdi picks from a list. z and zi still work
 terminal	t / t NAME	tmux session per project: fuzzy list of sessions and folders, Enter opens or attaches
-terminal	cheat WORDS / cheat -d git	search every key from the terminal / read a whole sheet
+terminal	cheat WORDS / cheat -d git / cheat -p git	search every key from the terminal / read a whole sheet / open it as a PDF (git keyboard nvim bash)
 terminal	Ctrl+P / Ctrl+N	history search for what you typed (same as Up / Down)
 terminal	Ctrl+A Ctrl+E	start / end of line
 terminal	Ctrl+W / Alt+D / Ctrl+U Ctrl+K	delete word back / word forward / to start / to end
@@ -262,6 +269,7 @@ git	git push -u origin HEAD	push a new branch and track it
 git	git rebase -i HEAD~3	squash, reword or reorder the last 3 commits
 git	git worktree add ../NAME BRANCH	second checkout of the repo; no stash needed
 git	git bisect start / good / bad	binary search for the commit that broke something
+git	n / N in a diff	next / previous file (delta); q closes
 git	lazygit (Space g g)	space stage, c commit, P push, p pull, ? every key
 gh	gh auth status	am I logged in
 gh	gh repo clone OWNER/REPO	clone
@@ -286,6 +294,11 @@ windows	Super+W	every open window in a list; type to filter, Enter goes there
 windows	Super+Shift+P	colour picker: click anywhere, the hex is copied
 power	Super+Ctrl+P	power profile menu: automatic (performance on the charger, balanced on battery, saver under 20 %), or your pick until you plug in or unplug, or kept
 power	power run CMD	terminal: performance while CMD runs (training, builds, games), then back; `power` says what is set and why
+windows	Super+G	showcase: btop, a Pokemon with system details, clock and calendar on a free workspace; again closes it
+windows	Super+Shift+O	pin the window: it floats and follows you to every workspace; again lets it go
+windows	Super+Ctrl+S / Super+Ctrl+Z	copy the text in a dragged area (English) / freeze the screen and zoom in
+windows	Super+Shift+Space / Super+Alt+Space	float or tile the window / move focus between floating and tiled
+windows	Super+Alt+Esc	let a game or virtual machine have every shortcut; again takes them back
 windows	Super+D	show the desktop (a free workspace); again comes back
 glyph	Super+.	one picker for emoji, symbols, kaomoji and snippets; Enter types it into the window, Shift+Enter only copies
 glyph	snippets	~/.config/glyph/snippets.tsv: "keyword<TAB>text"; {date} {time} {weekday} {clipboard} fill in when picked

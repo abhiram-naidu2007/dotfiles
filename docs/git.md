@@ -9,7 +9,9 @@ gc -m "fix: ..."           commit
 git pull --rebase          catch up without a merge commit
 git push                   (new branch: git push -u origin HEAD)
 ```
-In Neovim: `Space g g` lazygit (`space` stage, `c` commit, `P` push, `p` pull, `?` keys), `]h` `[h` walk changes, `Space g a` stage a hunk, `Space g r` undo it, `Space g b` blame.
+In Neovim: `Space g g` lazygit (`space` stage, `c` commit, `P` push, `p` pull, `?` keys), `]h` `[h` walk changes, `Space g a` stage a hunk, `Space g r` undo it, `Space g b` blame, `Space g v` every change side by side, `Space g H` history of this file.
+
+Diffs open in delta: `n` / `N` jump to the next / previous file, `q` closes.
 
 ## Helpers (bash functions & aliases)
 `gsync` fetch and rebase on the remote · `gfixup` fixup commit for a picked commit · `gria` rebase from a picked commit with fixups squashed · `gamend` (alias) amend, same message · `grecent` branches by date · `ggone` delete branches whose remote is gone (asks).

@@ -14,6 +14,8 @@ Config: `~/dotfiles/home/nvim/.config/nvim` (linked to `~/.config/nvim`). Almost
 | `Space e` or `Ctrl+N` | file tree. `-` opens the current folder as a buffer (rename = edit the name, `dd` deletes, `:w` applies) |
 | `Space f e` | **Everything**: any file on the disk (same index as the desktop launcher; `pdf:` `notes/` work) |
 | `Space f r` `f h` `f k` `f s` `f d` `f u` | recent files, help, key maps, symbols, problems, undo history |
+| `Space f w` `f l` `f p` `f t` `f R` | word under the cursor, lines of this file, projects, TODO notes, the last picker again |
+| `Space U` | undo tree |
 | `Space w` / `Ctrl+S` | write |
 | `Space b d` | close buffer. `Space b o` closes the others |
 | `Space r` | **run this file** (python, rust, c, c++, lua, sh, js). `input.txt` beside it is fed in. In a `.typ` file: live PDF in zathura |
@@ -21,17 +23,20 @@ Config: `~/dotfiles/home/nvim/.config/nvim` (linked to `~/.config/nvim`). Almost
 | `Space s v` `s h` `s x` `s e` | split right, split below, close split, equal sizes. `Ctrl+h j k l` or `Alt+h j k l` moves between splits; `Alt` also crosses into tmux panes |
 | `s` + two characters | jump anywhere on screen (flash). `S` selects by syntax node |
 | `gd` `grr` `K` `grn` `gra` | definition, references, docs, rename, code action |
+| `gri` `gy` `gD` `gO` | implementations, type, declaration, outline of this file |
+| `Space c s` `c R` `c i` `c o` `c h` `c l` | substitute the word under the cursor, rename the file, who calls this, what this calls, swap the argument with the previous / next |
 | `Space R …` (Rust files) | `r` run a target or test, `d` debug one, `l` run the last again, `t` pick a test, `m` expand macro, `e` explain the error, `D` full compiler message, `c` open Cargo.toml. Clippy checks on every save. In `Cargo.toml`, `K` on a crate shows its versions |
 | `Ctrl+Space` / `Backspace` | select the syntax node under the cursor; again grows it, Backspace shrinks it. Built in: `van`, `]n` `[n` |
 | `Space c f` | format. Files format on save; `Space u f` turns that off and on |
 | `Space S` | search and replace in all files, live preview (grug-far). In visual mode: the selection |
 | `Space x x` `x X` `x s` `x r` | problems in the project, in this file, symbols outline, definitions and references (trouble). `]q` `[q` walk the open list |
 | `Space c d` | explain the problem on this line. `]d` `[d` next / previous problem |
-| `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g a` stage it, `Space g r` undo it, `Space g b` blame, `Space g v` diffview |
+| `Space g g` | lazygit. `]h` `[h` next / previous change, `Space g h` show it, `Space g a` stage it, `Space g r` undo it, `Space g b` blame, `Space g v` diffview (`Space g q` closes it), `Space g H` history of this file, `Space g B` open on GitHub |
 | `F9` `F5` `F10` `F11` `Shift+F11` `Shift+F5` | debugger, as in VS Code: breakpoint, start / continue, step over, step into, step out, stop. Same on `Space d b` `d c` `d o` `d i` `d O` `d t`. Python uses debugpy; C, C++ and Rust use gdb. In C / C++, `F5` offers "Build and debug this file" (`-g -O0`), "Debug a program" and "Attach" |
 | `Space T t` `T f` `T a` `T l` `T d` | tests (pytest, cargo): nearest, this file, all, last again, debug nearest. `T s` test tree, `T o` output, `]t` `[t` next / previous failed test |
 | `Space u …` | toggles: `w` wrap, `s` spelling, `d` diagnostics, `h` inlay hints, `z` zen, `a` animations |
-| `Space q s` | restore the session of this folder |
+| `Space q s` `q l` | restore the session of this folder / the last one |
+| `Space ?` `Space l` `Space m` | keys of this buffer, plugins, language servers |
 
 Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` opens it, `Ctrl+E` closes it.
 
@@ -41,7 +46,8 @@ Completion: `Enter` accepts, `Tab` / `Shift+Tab` walk the list, `Ctrl+Space` ope
 | `Space t t` | one trick to practise (also on the start screen) |
 | `F1` or `Space t l` | every Vim command and nvim key, searchable by key or by what it does |
 | `Super+/` then `vim` | the same list in rofi; `cheat vim` in a terminal. All three read `~/.local/share/rice/keys.tsv`: add your own there |
-| `Space t k` | this file |
+| `Space t k` | this file. `cheat -p nvim` in a terminal opens it as a PDF |
+| `Space u k` | show the keys you press |
 
 ## Learning plan
 One trick a day from `Space t t`; `nvim +Tutor` once a week until it feels slow.

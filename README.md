@@ -58,6 +58,7 @@ The right hand does most of the work: `j` and `k` step through windows and works
 | PrtSc, Super+S | Screenshot of the screen, or of an area |
 | Super+Shift+W | World & wallpaper card picker (`Tab`/`j`/`k` world, `h`/`l` wall, `Enter` apply, `Esc` close) |
 | Super+Shift+T | Toggle Night / Paper mode |
+| Super+G | Showcase: system monitor, a Pokémon, clock and calendar |
 | Super+Esc | Power menu |
 
 Caps Lock works as Esc when tapped and Ctrl when held. Holding Right Alt turns `h j k l` into arrow keys in every program. On the trackpad, three fingers move between windows and workspaces and four fingers open the overview.
@@ -105,7 +106,7 @@ home/     config files, linked into ~
 src/      the programs: loka, evry, theme, art, limusic, thorium
 system/   the few files that go under /etc
 assets/   wallpapers, one folder per world
-docs/     markdown cheat sheets for the keyboard, Neovim, git, bash and installing apps
+docs/     cheat sheets for the keyboard, Neovim, git, bash and installing apps (PDF versions in docs/typst)
 tests/    the hidden Neovim, niri and shortcut tests
 ```
 

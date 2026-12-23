@@ -37,18 +37,20 @@ One grammar: `Super`+key opens or does it. `Shift` moves it or gives the other v
 | `Super+Return` / `Super+Q` / `Super+;` (or `` Super+` ``) | terminal (ghostty) / close window / drop-down terminal |
 | `Super+E` / `Super+A` / `Super+V` | go to Files (Thunar) / Claude / VS Code if open, else open it. Again: its next window. `Super+Shift+E`: a new Files window |
 | `Super+M` / `Super+Z` | music (limusic) / WhatsApp (zapfast) |
+| `Super+G` | showcase: system monitor, a Pokémon, clock and calendar on an empty workspace. Again closes it |
 | `Super+D` / `Super+Shift+D` | show the desktop / Do Not Disturb |
 | `Super+F` / `Super+Shift+F` / `Super+Ctrl+F` | maximise the column / fullscreen / widen it into the free space |
 | `Super+T` | the column as tabs, or split again |
 | `Super+[` / `Super+]` | put the window into the column on its left / right |
 | `Super+Alt+H J K L` | resize. `Super+Alt+R` preset widths, `Super+Alt+C` centre |
 | `Super+Shift+Space` | float / tile the window. `Super+Alt+Space` moves focus between floating and tiled |
+| `Super+Shift+O` | pin: the window floats and follows you to every workspace. Again lets it go |
 | `Super+W` | every open window in a list: type to filter, Enter goes there |
 | `Super+Space` / `Super+O` | launcher / find files |
 | `Super+B` | go to Thorium if it is open, else open it. Again: its next window. `Super+Shift+B` profile |
 | `Super+N` / `Super+I` / `Super+Y` / `Super+C` | notifications / control centre / calendar / clipboard history. Inside: arrows or `h j k l` move, `Enter` presses, `Esc` goes back |
 | `Super+Shift+N` / `Super+Ctrl+N` | notes (lekha) / a quick note from anywhere |
-| `Super+,` | Settings (`Super+Ctrl+Space` switches keyboard layout when >1 configured) |
+| `Super+,` | Settings (with more than one keyboard layout set there, `Super+Ctrl+Space` switches between them) |
 | `Super+Shift+W` | wallpaper and world cards picker (`loka`): `Tab`/`Shift+Tab`/`j`/`k` world, `h`/`l`/`←`/`→`/swipe wall, `Enter` apply, `Esc`/right-click close |
 | `Super+Shift+T` | toggle Night / Paper mode (`rice mode next`) |
 | `Super+Alt+Esc` | toggle keyboard shortcut inhibit (games / VMs) |
@@ -71,6 +73,7 @@ Config: `~/dotfiles/home/tmux/.config/tmux/tmux.conf`. Start with `t` in any ter
 - `t`: fuzzy list of running sessions and the folders you use (sesh + zoxide). Enter opens or attaches.
 - `Alt+h j k l`: move between panes and Neovim splits.
 - prefix `|` `-` split, `c` new window, `Tab` last window, `z` zoom, `x` close, `d` detach.
+- prefix `h j k l` moves between panes, `H J K L` resizes, `1..9` goes to that window.
 - prefix `s` sessions popup, `S` tree, `L` last session, `g` lazygit popup, `v` copy mode (`v` select, `y` copy), `r` reload. (`Alt+S` was unbound so it never steals TUIs.)
 
 ## Speed habits, in order
@@ -81,4 +84,4 @@ Config: `~/dotfiles/home/tmux/.config/tmux/tmux.conf`. Start with `t` in any ter
 5. `Super+1..5` for workspaces; `Super+B`, `E`, `A`, `V`, `Z`, `M` bring the app forward; `Super+Tab` flips between your two workspaces; `Super+W` finds any window by name.
 6. Anything you do twice a day and have no key for: add it to `keys.tsv` or the niri config, never memorise a mouse path.
 
-Search everything: `Super+/` on the desktop, `cheat WORDS` in a terminal, `cheat -d git` for a whole sheet.
+Search everything: `Super+/` on the desktop, `cheat WORDS` in a terminal, `cheat -d git` for a whole sheet, `cheat -p keyboard` for a PDF.

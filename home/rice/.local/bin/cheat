@@ -6,9 +6,17 @@ case "$1" in
     f=$(printf '%s\n' "$docs"/*.md | grep -i -- "${2:-.}" | head -1)
     [ -n "$f" ] || { echo "no sheet matches: $2 (sheets: $(cd "$docs" && ls *.md | tr '\n' ' '))"; exit 1; }
     exec batcat --paging=always --style=plain "$f" ;;
+  -p|--pdf)
+    f=$(printf '%s\n' "$docs"/typst/*.typ | grep -v '/template.typ$' | grep -i -- "${2:-keyboard}" | head -1)
+    [ -n "$f" ] || { echo "no PDF sheet matches: $2 (sheets: bash git keyboard nvim)"; exit 1; }
+    make -s -C "$docs/typst" || exit 1
+    f=${f##*/}
+    setsid zathura "$docs/pdf/${f%.typ}.pdf" >/dev/null 2>&1 < /dev/null &
+    exit 0 ;;
   -h|--help)
     echo "cheat [words]      search every key and command (same list as Super+/)"
     echo "cheat -d git       read a whole sheet: git keyboard nvim bash apps"
+    echo "cheat -p git       the same as a two-page PDF: git keyboard nvim bash"
     exit 0 ;;
 esac
 {
