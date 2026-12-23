@@ -40,9 +40,27 @@ check_sh() {
 }
 
 check_py() {
-    mapfile -t f < <({ git ls-files '*.py'; files_with_shebang '^#!.*python'; } | sort -u)
+    local p f=()
+    while IFS= read -r p; do [ -f "$p" ] && f+=("$p"); done < <({ git ls-files '*.py'; files_with_shebang '^#!.*python'; } | sort -u)
     [ ${#f[@]} -eq 0 ] && return 0
-    ruff check --no-cache --isolated --select E9,F --output-format concise "${f[@]}"
+    ruff check --no-cache --isolated --select E9,F --output-format concise "${f[@]}" || return 1
+    # Also syntax-check Python snippets embedded in bash scripts (e.g. loka-zapfast)
+    python3 -I - <<'PY'
+import ast, re, sys
+from pathlib import Path
+bad = 0
+for p in sorted(Path("home").rglob("*")):
+    if not p.is_file() or "__pycache__" in p.parts: continue
+    txt = p.read_text(errors="ignore")
+    if not txt.startswith("#!/bin/bash") and not txt.startswith("#!/bin/sh"): continue
+    for m in re.finditer(r"python3\s+(?:-I\s+)?-c\s+'([^']+)'", txt):
+        try:
+            ast.parse(m.group(1), filename=str(p))
+        except SyntaxError as e:
+            print(f"{p}: embedded python syntax error: {e}")
+            bad = 1
+sys.exit(bad)
+PY
 }
 
 check_rust() {
@@ -58,24 +76,10 @@ check_rust() {
     cargo test --quiet "${prof[@]}" --manifest-path src/loka/shell/Cargo.toml >/dev/null || return 1
 }
 
-check_zig() {
-    local zig
-    zig=$(command -v zig || ls "$HOME"/.local/opt/zig-x86_64-linux-*/zig 2>/dev/null | tail -1)
-    [ -n "$zig" ] || { echo "zig not installed (install.sh build)"; return 1; }
-    (cd src/lekha && "$zig" fmt --check build.zig src && nice "$zig" build test && nice "$zig" build) || return 1
-    # editing behaviour, headless (EGL surfaceless): no window, no screen
-    local t rc=0 f
-    for f in src/lekha/tests/*.lks; do
-        t=$(mktemp -d)
-        LEKHA_DIR=$t src/lekha/zig-out/bin/lekha --render "$t/out.png" --script "$f" 2>&1 | grep -v '^MESA'
-        [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "failed: $f"; rc=1; }
-        rm -rf "$t"
-    done
-    return "$rc"
-}
-
 check_c() {
-    gcc -fsyntax-only -Wall -Wextra -Werror src/mathwall/mathwall.c
+    local flags=()
+    read -r -a flags < <(pkg-config --cflags gio-2.0)
+    gcc -fsyntax-only -Wall -Wextra -Werror src/limusic/rice.c "${flags[@]}"
 }
 
 # ~/REL is there, or a stow package in this repo links it there (a file added in this commit)
@@ -101,11 +105,14 @@ check_niri() {
 }
 
 check_systemd() {
-    local tmp
+    local tmp d
     tmp=$(mktemp -d)
     cp home/systemd/.config/systemd/user/*.service home/systemd/.config/systemd/user/*.timer "$tmp"/
-    sed -i "s#%h#$HOME#g" "$tmp"/*
-    systemd-analyze --user verify "$tmp"/* 2>&1 | grep -F "$tmp" && { rm -rf "$tmp"; return 1; }
+    for d in home/systemd/.config/systemd/user/*.d; do
+        [ -d "$d" ] && cp -r "$d" "$tmp"/
+    done
+    sed -i "s#%h#$HOME#g" "$tmp"/* "$tmp"/*.d/* 2>/dev/null || true
+    systemd-analyze --user verify "$tmp"/*.service "$tmp"/*.timer 2>&1 | grep -F "$tmp" && { rm -rf "$tmp"; return 1; }
     rm -rf "$tmp"
 }
 
@@ -176,7 +183,6 @@ touched '\.sh$|/bin/|/lib/|/scripts/|install\.sh' && stage shell check_sh
 touched '\.py$|/bin/' && stage python check_py
 touched '^src/(loka/shell|evry)/.*\.(rs|toml)$|^src/theme/worlds\.json$' && stage rust check_rust
 touched '\.c$' && stage c check_c
-touched '^src/lekha/' && stage zig check_zig
 touched '^home/niri/' && stage niri check_niri
 touched '^home/systemd/' && stage systemd check_systemd
 touched '^home/nvim/.*\.lua$' && stage lua check_lua

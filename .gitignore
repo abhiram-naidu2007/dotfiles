@@ -2,8 +2,6 @@
 *.log
 __pycache__/
 target/
-src/mathwall/mathwall
 # local wallpaper collections, too big for the repo
 assets/wallpaper/prism/anime
 assets/wallpaper/noir/art
-docs/pdf/
