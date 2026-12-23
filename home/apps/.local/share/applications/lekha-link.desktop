@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lekha link
+Comment=Opens a lekha:// link in Lekha Notes
+Exec=lekha %u
+TryExec=lekha
+Icon=accessories-notes
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/lekha;
+StartupNotify=true

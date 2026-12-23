@@ -238,6 +238,7 @@ user() {
   fi
   run xdg-mime default thorium-browser.desktop text/html x-scheme-handler/http x-scheme-handler/https
   [ -f "$HOME/.local/share/applications/lekha.desktop" ] && run xdg-mime default lekha.desktop application/epub+zip application/x-xopp
+  [ -f "$HOME/.local/share/applications/lekha-link.desktop" ] && run xdg-mime default lekha-link.desktop x-scheme-handler/lekha
   run xdg-mime default nvim-ghostty.desktop text/plain text/markdown text/x-python text/x-csrc text/x-chdr text/x-c++src text/x-c++hdr \
     text/x-rust text/x-lua text/x-tex text/x-makefile text/x-shellscript application/x-shellscript application/json application/toml \
     application/x-yaml text/css text/x-log
