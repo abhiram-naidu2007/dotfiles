@@ -17,13 +17,14 @@
 #   capture shot|rec|menu     screenshots and screen recordings
 #   display auto|menu|...     external monitor layout
 #   dropterm                  the drop-down terminal
+#   showcase                  btop, Pokémon, clock and calendar on an empty workspace; again closes it
 #   music                     limusic                browser    a Thorium profile
 #   updates                   a quiet notice when security updates are waiting
 set -uo pipefail
 
 LIB="$HOME/.local/lib/desk"
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 need_niri() { [ -n "${NIRI_SOCKET:-}" ] || { echo "desk $1: needs the niri session" >&2; exit 2; }; }
 
 # id of the newest window whose app-id matches APP

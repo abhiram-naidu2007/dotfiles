@@ -18,7 +18,7 @@ DOT="$(cd "$(dirname "$0")" && pwd)"
 STOW_PKGS=(apps atuin bash desk fastfetch fish flow fontconfig ghostty git gtk lazygit niri nvim rice rofi systemd thunar tmux zathura)
 APT_PKGS=(rofi starship stow fonts-inter
           policykit-1-gnome brightnessctl playerctl ffmpeg obs-studio network-manager-gnome
-          btop ncal fastfetch fish gawk
+          btop cava ncal fastfetch fish gawk
           imagemagick libnotify-bin iw feh swayimg loupe engrampa kdeconnect
           pipewire-pulse wireplumber pavucontrol blueman
           papirus-icon-theme gnome-themes-extra thunar thunar-volman

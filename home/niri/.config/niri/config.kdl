@@ -361,6 +361,7 @@ binds {
     Mod+R hotkey-overlay-title="Hints: click by letter" { spawn "hint"; }
     Mod+Shift+R hotkey-overlay-title="Hints: exact spot, right click" { spawn "hint" "precise"; }
     Mod+Shift+O hotkey-overlay-title="Pin window on every workspace" { spawn "desk" "pin"; }
+    Mod+G hotkey-overlay-title="Showcase: system, Pokémon, clock, calendar" { spawn "desk" "showcase"; }
     Mod+D hotkey-overlay-title="Show the desktop" { spawn "desk" "desktop"; }
     Mod+P hotkey-overlay-title="Display layout" { spawn-sh "desk display menu"; }
 
