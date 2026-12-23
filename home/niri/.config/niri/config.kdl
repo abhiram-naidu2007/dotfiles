@@ -204,7 +204,8 @@ window-rule {
     exclude app-id=r#"^mpv$"#
     exclude app-id=r#"^steam_app_"#
     exclude app-id=r#"^gamescope$"#
-    exclude app-id=r#"^swayimg$"#
+    exclude app-id=r#"^(swayimg|keymap|desk-zoom)$"#
+    exclude app-id=r#"(?i)satty"#
     exclude title=r#"YouTube"#
     exclude title=r#"^(?i)picture.in.picture$"#
     opacity 0.88
@@ -251,6 +252,21 @@ window-rule {
 window-rule {
     match app-id=r#"(?i)satty"#
     open-floating true
+    default-column-width { proportion 0.8; }
+    default-window-height { proportion 0.85; }
+}
+
+// over a fullscreen app a floating window would open behind it
+window-rule {
+    match app-id=r#"^com\.gabm\.satty\.full$"#
+    open-floating false
+    open-fullscreen true
+}
+
+// niri gives a new window no focus while a fullscreen one is in front, unless told to
+window-rule {
+    match app-id=r#"^(com\.gabm\.satty\.full|keymap|desk-zoom)$"#
+    open-focused true
 }
 
 window-rule {

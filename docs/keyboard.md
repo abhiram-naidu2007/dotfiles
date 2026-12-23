@@ -54,6 +54,7 @@ One grammar: `Super`+key opens or does it. `Shift` moves it or gives the other v
 | `Super+Alt+Esc` | toggle keyboard shortcut inhibit (games / VMs) |
 | `Super+P` / `Super+Ctrl+P` | display layout menu / power profile |
 | `Super+S` / `Super+Shift+S` / `Super+Ctrl+R` | screenshot (area, window or screen) / screenshot and draw on it / start or stop recording |
+| `Super+Ctrl+S` / `Super+Ctrl+Z` | read the text in a dragged area onto the clipboard (tesseract, English) / freeze the screen and zoom in |
 | `Print` / `Alt+Print` / `Super+Print` | whole screen / focused window / capture menu |
 | `Super+Shift+Esc` / `Super+Esc` | lock / power menu |
 | `Super+R` | click by keyboard: type the two letters of a spot (in the browser: letters on every link, button and field) |

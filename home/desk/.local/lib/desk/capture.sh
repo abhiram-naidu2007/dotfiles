@@ -15,6 +15,10 @@ REC="$HOME/dotfiles/src/loka/scripts/record.sh"
 # the screen in front, for grim and wf-recorder (empty: all of them / the first one)
 output() { niri msg -j focused-output 2>/dev/null | jq -r '.name // empty'; }
 
+full_window() {
+  [ "$(niri msg -j focused-window 2>/dev/null | jq -r '.layout.window_size | join("x")')" = "$("$DESK" size)" ]
+}
+
 # x y w h of a dragged rectangle; the frame is 2 px in the accent colour
 select_area() {
   slurp -w 1 -c "${accent:-#e4e4e4}ff" -b '#00000030' -f '%x %y %w %h' 2>/dev/null
@@ -30,11 +34,13 @@ shot() {
             [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
             sleep 0.15                                   # let the selection frame leave the screen
             grim -g "${x},${y} ${w}x${h}" "$f" ;;
-    annotate) geom=$(select_area) || exit 0
+    annotate) local full=()
+              full_window && full=(--app-id com.gabm.satty.full)
+              geom=$(select_area) || exit 0
               read -r x y w h <<< "$geom"
               [ -n "$w" ] && [ "$w" -gt 2 ] || exit 0
               sleep 0.15
-              grim -g "${x},${y} ${w}x${h}" - | satty --filename - --output-filename "$f"
+              grim -g "${x},${y} ${w}x${h}" - | satty "${full[@]}" --filename - --output-filename "$f"
               exit 0 ;;
     # niri draws the window alone, without what covers it; it copies the shot and tells loka,
     # which shows it and plays the shutter
@@ -61,7 +67,7 @@ text() {
 
 zoom() {
   local o; o=$(output)
-  grim ${o:+-o "$o"} - | swayimg -f -c 'info.show=no' -
+  grim ${o:+-o "$o"} - | swayimg -f --class=desk-zoom -c 'info.show=no' -
 }
 
 # Recording is loka's recorder (record.sh), so the bar's REC pill, pause and stop work on it too.
