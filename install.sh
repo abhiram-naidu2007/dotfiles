@@ -19,7 +19,7 @@ STOW_PKGS=(apps atuin bash desk fastfetch fish flow fontconfig ghostty git gtk l
 APT_PKGS=(rofi starship stow fonts-inter
           policykit-1-gnome brightnessctl playerctl ffmpeg obs-studio network-manager-gnome
           btop ncal fastfetch fish gawk
-          imagemagick libnotify-bin iw feh swayimg kdeconnect
+          imagemagick libnotify-bin iw feh swayimg loupe engrampa kdeconnect
           pipewire-pulse wireplumber pavucontrol blueman
           papirus-icon-theme gnome-themes-extra thunar thunar-volman
           bubblewrap desktop-file-utils
@@ -219,9 +219,16 @@ user() {
   # 60 MB idle, for nothing here. Phones over MTP and USB disks still mount.
   # Undo: systemctl --user unmask gvfs-afc-volume-monitor gvfs-gphoto2-volume-monitor gvfs-goa-volume-monitor
   run systemctl --user mask --now gvfs-afc-volume-monitor.service gvfs-gphoto2-volume-monitor.service gvfs-goa-volume-monitor.service
-  # Default apps: PDFs in zathura, pictures in swayimg, text in Neovim inside Ghostty
+  # Default apps: PDFs in zathura, pictures in Loupe, text in Neovim inside Ghostty, archives in Engrampa
   run xdg-mime default org.pwmt.zathura.desktop application/pdf image/vnd.djvu application/x-cbz application/x-cbr application/vnd.comicbook+zip
-  run xdg-mime default swayimg.desktop image/png image/jpeg image/gif image/webp image/bmp image/tiff image/avif image/heic image/svg+xml image/x-portable-pixmap
+  run xdg-mime default engrampa.desktop application/zip application/x-tar application/x-compressed-tar application/x-xz-compressed-tar \
+    application/x-bzip-compressed-tar application/x-zstd-compressed-tar application/x-7z-compressed application/vnd.rar application/gzip application/zstd
+  if [ -f /usr/share/applications/libreoffice-writer.desktop ]; then
+    run xdg-mime default libreoffice-writer.desktop application/msword application/rtf application/vnd.oasis.opendocument.text application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    run xdg-mime default libreoffice-calc.desktop text/csv application/vnd.ms-excel application/vnd.oasis.opendocument.spreadsheet application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    run xdg-mime default libreoffice-impress.desktop application/vnd.ms-powerpoint application/vnd.oasis.opendocument.presentation application/vnd.openxmlformats-officedocument.presentationml.presentation
+  fi
+  run xdg-mime default org.gnome.Loupe.desktop image/png image/jpeg image/gif image/webp image/bmp image/tiff image/avif image/heic image/svg+xml image/x-portable-pixmap
   run xdg-mime default thunar.desktop inode/directory
   if command -v xfconf-query >/dev/null; then
     run xfconf-query -c thunar-volman -p /automount-drives/enabled -n -t bool -s true

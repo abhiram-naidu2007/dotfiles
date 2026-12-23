@@ -297,7 +297,8 @@ gesture	two fingers	scroll, naturally (the page follows the fingers, as on a Mac
 gesture	three fingers	sideways through columns, up and down through workspaces, tracking the fingers
 gesture	four fingers up / down	the overview
 corner	top left	the overview (push the pointer into the corner)
-apps	pictures (swayimg)	← → / h l / ScrollLeft/Right next picture · Enter grid (hjkl, Esc close) · i details · Ctrl+C copy image · y copy path · e satty · Delete trash · q/Esc close
+apps	pictures (Loupe)	← → next picture · scroll or pinch to zoom · Ctrl+C copy · Delete trash · Ctrl+W close
+apps	pictures without buttons (swayimg FILE)	← → / h l / ScrollLeft/Right next picture · Enter grid (hjkl, Esc close) · i details · Ctrl+C copy image · y copy path · e satty · Delete trash · q/Esc close
 terminal	Ctrl+Shift+N / T / O / E	new window / tab / split right / split below, all in the same folder
 windows	Super+R	click by keyboard: a grid of letters covers the screen, type the two letters to click there. In the browser: letters on every link and button. Esc closes
 windows	Super+Shift+R	the same grid anywhere, then a s d f j k l ; narrow it down: g left click, h right click, b middle click, Space only moves the pointer

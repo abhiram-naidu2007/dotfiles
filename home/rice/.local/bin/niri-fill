@@ -38,7 +38,7 @@ def act(*args):
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "niri-apps.json"
 PINS = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"niri-pins-{os.environ.get('WAYLAND_DISPLAY', '')}"
 PIP = re.compile(r"^picture.in.picture$", re.I)
-NOT_REOPENED = re.compile(r"ghostty|dropterm|dev\.loka|^ql$|capture|swayimg|satty|polkit|pinentry|gcr", re.I)
+NOT_REOPENED = re.compile(r"ghostty|dropterm|dev\.loka|^ql$|capture|swayimg|loupe|satty|polkit|pinentry|gcr", re.I)
 
 
 def pinned(w):
